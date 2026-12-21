@@ -31,7 +31,9 @@ The key was probably Escape. In Paint a new line stays selected until you click 
 - **Same task again:** stopped at the 30-step limit after 184 s, with the circle and 6 rays drawn. The run never reached the done-check, so it does not show whether a finished sun keeps all its rays. Three batches of drags were cut short with "The drag target changed".
 - **Many-part drawing with the step limit at 15:** stopped at 15 steps, with the ground and one sun ray drawn. "Continue" resumed the same task, and the done-check sent a wrong finish back with 5 parts unmet. Scend then asked for approval, because Paint was open before the resumed run. The test declines every approval, so it ended there.
 
+- **Same task with the step limit at 60, 23:16 UTC:** finished in 151 s with 42 logged steps. All 12 rays stayed, and the last one was still selected in Paint. The done-check passed.
+
 ## Still to confirm
 
-- A finished sun keeps all its rays.
 - "Continue" finishes the drawing once the approval is given.
+- Two batches of drags were cut short with "The drag target changed". The model recovered, but this costs steps.

@@ -142,4 +142,4 @@ if (require.main === module) {
       "/hour",
   );
 }
-module.exports = { hourly, geminiHourly, scenarios, table };
+module.exports = { hourly, geminiHourly, scenarios, table, rates };
