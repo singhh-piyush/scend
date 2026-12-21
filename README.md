@@ -2,9 +2,7 @@
 
 <p align="center">Open apps, click buttons and type across Windows by voice or text.</p>
 
-![Scend Home with Open Downloads in the command bar and a completed local command in the session history](docs/images/hero-1920x1080.png)
-
-<!-- TODO: Link the hero to the 30-second demo when recorded. -->
+[![Scend in Auto mode: the command "Export overdue invoices as CSV" is typed in the bar, Scend clicks Overdue and Export CSV in an invoice app, narrates the $2,450 total and finishes with Done](docs/images/demo.gif)](docs/images/demo.mp4)
 <!-- Add the website link after GitHub Pages is live. -->
 
 ## Download
