@@ -5,6 +5,7 @@
 - Scend now finishes what it starts. For hosted chat models it writes a short done-contract before acting, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
 - Repeating the same action three times forces a new plan. Running out of steps ends as "Budget used up" (now 30 actions).
 - "Continue" resumes the last unfinished task, even after restarting Scend. The task state stays on your computer and holds no typed text.
+- On Windows, opening an app no longer waits for the driver to report back, which took more than four seconds. Scend goes on when the new window is in front.
 - On Windows, "open Notepad and type hello" can run in one go. Scend types into a window it just opened only if that window has an empty text field in focus. Otherwise it looks first, as before.
 - On Windows, the check of the control or text field before a click or typing is faster. Its PowerShell helper stays open instead of starting again for each check.
 

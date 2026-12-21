@@ -120,6 +120,7 @@ const {
 } = require("./controls/scope");
 const front = require("./controls/front");
 const { mayContinue } = require("./controls/new-window");
+const { launched } = require("./controls/early-launch");
 const { closeLabelWorker } = require("./pointing");
 const { watchDisplays } = require("./display-events");
 const { isWorkflow, workflow } = require("./workflows");
@@ -534,6 +535,8 @@ function launchedNow(name, changed) {
     changed() ? front.frontWindow() : null,
   );
 }
+// Settles when the driver has answered the last launch (early-launch.js).
+let answering = null;
 // Whether the steps after a launch may run without showing the model the new
 // window first (new-window.js). Resolves a note for the model, or "".
 async function goOn(step, rest, signal) {
@@ -2713,6 +2716,16 @@ async function execute(steps, localOnly, resolveStep, batch) {
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
     const nativeRead = a === "cua" && readTool(toolName(s));
+    // The driver may queue this step behind a launch it is still answering.
+    // Input must follow its focus check at once, so wait here, before it.
+    if (
+      answering &&
+      !nativeRead &&
+      !["wait", "label", "box", "line"].includes(a)
+    ) {
+      await answering;
+      signal.throwIfAborted();
+    }
     // Bind input to the window present BEFORE the approval panel opens.
     // A native read sends no input, so the window in front doesn't matter.
     if (
@@ -2886,7 +2899,12 @@ async function execute(steps, localOnly, resolveStep, batch) {
         if (back) return back;
       }
       const topBefore = new Set(front.topWindows() ?? []);
-      const opened = await launch(
+      let sent = false;
+      const request = () => {
+        dispatch();
+        sent = true;
+      };
+      const answer = launch(
         cua,
         s.text,
         signal,
@@ -2894,13 +2912,28 @@ async function execute(steps, localOnly, resolveStep, batch) {
         browserContext(checkFocus),
         async (name) => {
           await review("Open " + name + "?");
-          dispatch();
+          request();
         },
         async () => {
           if (!localOnly) await review(s.text);
-          dispatch();
+          request();
         },
       );
+      const settled = answer
+        .catch(() => {})
+        .then(() => {
+          if (answering === settled) answering = null;
+        });
+      answering = settled;
+      const opened =
+        localOnly || process.platform !== "win32"
+          ? await answer
+          : await launched(answer, s.text, {
+              front: front.frontWindow,
+              before: topBefore,
+              sent: () => sent,
+              signal,
+            });
       if (!localOnly) await guard.settle(220);
       signal.throwIfAborted();
       // A packaged app (Notepad, Calculator) can take a second or more to
@@ -2913,6 +2946,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
             ? opened.windows.length
             : null,
           active: opened?.active ?? null,
+          ...(opened?.early && { early: true }),
         },
       });
       if (!localOnly && !opened?.active)
