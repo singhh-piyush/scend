@@ -83,6 +83,7 @@ jobs:
           cd dist
           "./$prefix.AppImage" --appimage-extract > /dev/null
           test -x squashfs-root/scend
+          test -f squashfs-root/resources/app-update.yml
           tar -tzf "$prefix.tar.gz" > "$RUNNER_TEMP/files"
           grep '/resources/app.asar$' "$RUNNER_TEMP/files"
           manifest="latest-linux.yml"
