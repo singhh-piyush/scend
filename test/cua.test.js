@@ -62,24 +62,24 @@ test("desktop coordinates map to physical pixels and always stay inside the disp
     ),
   );
 });
-// Arguments each tool accepts in the pinned Cua Driver 0.76.3 (tools/list).
+// Arguments each tool accepts in the pinned Cua Driver 0.82.1 (tools/list).
 // Its double_click and right_click refuse "scope", so desktop input must
 // never be sent to them.
 const pinnedArgs = {
   click:
-    "action,button,capture_id,count,delivery_mode,element_token,from_zoom,modifier,pid,scope,session,target,ui_tree_revision,window_id,x,y",
+    "button,capture_id,coordinate_frame,count,cursor_id,delivery_mode,element_token,from_zoom,modifier,pid,scope,session,target,ui_tree_revision,window_id,x,y",
   double_click:
-    "delivery_mode,element_token,from_zoom,modifier,pid,session,ui_tree_revision,window_id,x,y",
+    "coordinate_frame,cursor_id,delivery_mode,element_token,from_zoom,pid,session,ui_tree_revision,window_id,x,y",
   right_click:
-    "delivery_mode,element_token,from_zoom,modifier,pid,session,ui_tree_revision,window_id,x,y",
-  move_cursor: "cursor_id,scope,session,target,x,y",
+    "coordinate_frame,cursor_id,delivery_mode,element_token,from_zoom,modifier,pid,session,ui_tree_revision,window_id,x,y",
+  move_cursor: "cursor_id,dwell_ms,scope,session,target,x,y",
   scroll:
-    "amount,by,delivery_mode,direction,element_token,pid,scope,session,target,ui_tree_revision,window_id,x,y",
-  drag: "button,delivery_mode,duration_ms,from_x,from_y,from_zoom,modifier,pid,scope,session,steps,target,to_x,to_y,ui_tree_revision,window_id",
+    "amount,by,coordinate_frame,cursor_id,delivery_mode,direction,element_token,pid,scope,session,target,ui_tree_revision,window_id,x,y",
+  drag: "button,coordinate_frame,cursor_id,delivery_mode,duration_ms,from_x,from_y,from_zoom,modifier,pid,scope,session,steps,target,to_x,to_y,ui_tree_revision,window_id",
   type_text:
-    "delay_ms,delivery_mode,element_token,literal,pid,scope,session,target,text,ui_tree_revision,window_id,x,y",
+    "coordinate_frame,delay_ms,delivery_mode,element_token,literal,pid,scope,session,target,text,ui_tree_revision,window_id,x,y",
   press_key:
-    "delivery_mode,element_token,key,modifiers,pid,scope,session,target,ui_tree_revision,window_id,x,y",
+    "coordinate_frame,delivery_mode,element_token,key,modifiers,pid,scope,session,target,ui_tree_revision,window_id,x,y",
   hotkey:
     "delivery_mode,element_token,keys,pid,scope,session,target,ui_tree_revision,window_id,x,y",
 };

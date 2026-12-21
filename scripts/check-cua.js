@@ -31,7 +31,7 @@ async function test() {
     process.platform,
     process.arch,
   );
-  assert.equal(client.version, "0.76.3");
+  assert.equal(client.version, "0.82.1");
   for (const name of [
     "list_apps",
     "list_windows",
