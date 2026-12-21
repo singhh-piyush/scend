@@ -36,6 +36,7 @@ jobs:
         shell: pwsh
         env:
           IDENTITY: ${{ vars.MS_STORE_IDENTITY || 'app.scend.desktop' }}
+          APP_NAME: ${{ vars.MS_STORE_APP_NAME || 'Scend' }}
           PUBLISHER: ${{ vars.MS_STORE_PUBLISHER }}
           DISPLAY_NAME: ${{ vars.MS_STORE_DISPLAY_NAME }}
         run: |
@@ -46,7 +47,7 @@ jobs:
           } elseif (!$env:PUBLISHER -or !$env:DISPLAY_NAME -or $env:PUBLISHER -eq 'CN=Scend Placeholder') {
             throw 'Set the Scend Partner Center publisher and display name first.'
           }
-          ./packaging/store/Build.ps1 -Identity $env:IDENTITY -Publisher $env:PUBLISHER -DisplayName $env:DISPLAY_NAME -OutputDirectory "$env:RUNNER_TEMP/store"
+          ./packaging/store/Build.ps1 -Identity $env:IDENTITY -AppName $env:APP_NAME -Publisher $env:PUBLISHER -DisplayName $env:DISPLAY_NAME -OutputDirectory "$env:RUNNER_TEMP/store"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: store-x64

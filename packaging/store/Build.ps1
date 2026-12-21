@@ -2,6 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$Identity = 'app.scend.desktop',
+    [string]$AppName = 'Scend',
     [Parameter(Mandatory)][string]$Publisher,
     [Parameter(Mandatory)][string]$DisplayName,
     [Parameter(Mandatory)][string]$OutputDirectory,
@@ -54,7 +55,7 @@ try {
     Copy-Item "$s\license.txt" "$stage\GameBarSDK-LICENSE.txt"
     $proxy=[regex]::Match((Get-Content -Raw "$s\readme.txt"),'(?s)<Extension Category="windows.activatableClass.proxyStub">.*?</Extension>').Value
     if(!$proxy){throw 'no proxy'}
-    $xml=(Get-Content -Raw packaging/store/Manifest.xml).Replace('@PROXY@',$proxy).Replace('@NAME@',[Security.SecurityElement]::Escape($Identity)).Replace('@PUBLISHER@',[Security.SecurityElement]::Escape($Publisher)).Replace('@DISPLAY@',[Security.SecurityElement]::Escape($DisplayName)).Replace('@VERSION@',$version)
+    $xml=(Get-Content -Raw packaging/store/Manifest.xml).Replace('@PROXY@',$proxy).Replace('@NAME@',[Security.SecurityElement]::Escape($Identity)).Replace('@PUBLISHER@',[Security.SecurityElement]::Escape($Publisher)).Replace('@APPNAME@',[Security.SecurityElement]::Escape($AppName)).Replace('@DISPLAY@',[Security.SecurityElement]::Escape($DisplayName)).Replace('@VERSION@',$version)
     [IO.File]::WriteAllText("$stage\AppxManifest.xml",$xml)
     & "$sdk\makeappx.exe" pack /o /d $stage /p "$s\Scend_$($version)_x64.msix" *> "$s\pack.log"
     Get-Content "$s\pack.log" -Tail 6
