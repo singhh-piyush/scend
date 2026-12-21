@@ -127,6 +127,20 @@ async function titleBar(desktop, theme) {
   assert(near(edge, hex("desktop-ground", theme)), theme + " edge " + edge);
   // All three symbols are there and stand out.
   const width = (window.width - strip.left) / 3;
+  // Where symbols were found, to read in the log when one is missing.
+  const marks = [];
+  for (let x = strip.left * scale; x < window.width * scale; x++)
+    for (let y = 3 * scale; y < strip.height * scale; y++)
+      if (Math.abs(lum(at(x / scale, y / scale)) - lum(panel)) > 90) {
+        marks.push(Math.round(x));
+        break;
+      }
+  const seen = JSON.stringify({
+    window,
+    strip,
+    screen: [shot.width, shot.height],
+    marks,
+  });
   for (let i = 0; i < 3; i++) {
     let most = 0;
     for (let x = 0; x < width * scale; x++)
@@ -135,7 +149,7 @@ async function titleBar(desktop, theme) {
           most,
           Math.abs(lum(at(strip.left + i * width + x / scale, y)) - lum(panel)),
         );
-    assert(most > 90, theme + " button " + i + " contrast " + most);
+    assert(most > 90, `${theme} button ${i} contrast ${most} ${seen}`);
   }
 }
 
