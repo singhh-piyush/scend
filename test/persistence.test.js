@@ -188,6 +188,74 @@ function fixture(t, store, script) {
   return { client, judge, seen, done, errors, acts };
 }
 const click = { steps: [{ action: "click", x: 500, y: 500 }] };
+const clickAt = (x) => ({ steps: [{ action: "click", x, y: 500 }] });
+// One reply with several tool calls.
+const together = (...messages) => ({
+  role: "assistant",
+  tool_calls: messages.flatMap((m) => m.tool_calls),
+});
+
+test("calls of one reply run in order until one needs a new look", async (t) => {
+  for (const [pending, expected] of [
+    [() => false, [100, 200, 300]],
+    [(acts) => acts.length === 2, [100, 200]],
+  ]) {
+    const f = fixture(t, new p.TaskStore(tmp(t)), [
+      together(
+        call("plan", { conditions: ["Three boxes ticked"] }),
+        ...[100, 200, 300].map((x) => call("desktop", clickAt(x))),
+      ),
+      text("Ticked."),
+    ]);
+    f.client.needsScreen = () => pending(f.acts);
+    const { request } = f.client;
+    let replies;
+    f.client.request = async (url, options) => {
+      const { messages } = JSON.parse(options.body);
+      if (f.seen.main === 1)
+        replies ??= messages.filter((m) => m.role === "tool");
+      return request(url, options);
+    };
+    f.judge.push({ met: true, evidence: "three ticks" });
+    await f.client.ask("Tick the three boxes");
+    assert.deepEqual(f.errors, []);
+    assert.deepEqual(
+      f.acts.map((steps) => steps[0].x),
+      expected,
+    );
+    assert.equal(f.seen.main, 2, "one reply did all of it");
+    assert.equal(replies.length, 4, "every call gets its result");
+    assert.equal(
+      replies.filter((m) => /Not executed/.test(m.content)).length,
+      3 - expected.length,
+    );
+  }
+});
+
+test("a held call stops the calls after it, and each action counts as a step", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Drawn"] }),
+    together(
+      call("desktop", { steps: [drag] }),
+      call("desktop", { steps: [press("escape")] }),
+      call("desktop", clickAt(300)),
+    ),
+    text("Which colour?"),
+  ]);
+  f.client.needsScreen = () => false;
+  await f.client.ask("Draw a line");
+  assert.deepEqual(f.acts, [[drag]]);
+
+  const g = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Clicked"] }),
+    together(...[1, 2, 3, 4].map((x) => call("desktop", clickAt(x * 100)))),
+  ]);
+  g.client.needsScreen = () => false;
+  g.client.stepLimit = 3;
+  await g.client.ask("Click along the row");
+  assert.equal(g.acts.length, 3);
+  assert.match(g.errors[0], /Budget used up after 3 steps/);
+});
 
 test("a claimed finish that the reviewer rejects goes back to work, then passes", async (t) => {
   const store = new p.TaskStore(tmp(t));
