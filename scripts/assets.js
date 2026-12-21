@@ -1,9 +1,9 @@
 // Renders Scend's icons from the Tide mark in app/tide.js (docs/design
 // Tide.dc.html): the app and installer icon, the tray icons and the Store
 // tiles.
-//   node scripts/assets.js          write every file
+//   node scripts/assets.js          render app, tray and Store icons
 //   node scripts/assets.js --check  fail if assets/icon.svg is out of date
-//   node scripts/assets.js --docs   also render the website's images
+//   node scripts/assets.js --readme render the README hero and social preview
 const fs = require("node:fs");
 const path = require("node:path");
 const { wave } = require("../app/tide");
@@ -78,6 +78,66 @@ if (process.argv.includes("--check")) {
 }
 
 const { Resvg } = require("@resvg/resvg-js");
+// home-v2.png is the Electron Home view from the isolated smoke session,
+// captured at 2x with "Open Downloads" entered after the local label task.
+function readmeImages() {
+  const directory = path.join(root, "docs/images");
+  const home = fs.readFileSync(path.join(directory, "home-v2.png"));
+  // The pinned geist package includes these static TTFs and its OFL license.
+  const fonts = path.join(
+    path.dirname(require.resolve("geist/font/sans")),
+    "fonts/geist-sans",
+  );
+  const fontFiles = ["Regular", "SemiBold"].map((weight) =>
+    path.join(fonts, `Geist-${weight}.ttf`),
+  );
+
+  function save(name, width, height, content) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}">
+      <rect width="100%" height="100%" fill="${black}"/>
+      ${content}
+    </svg>`;
+    const image = new Resvg(svg, {
+      font: { loadSystemFonts: false, fontFiles, defaultFontFamily: "Geist" },
+    }).render();
+    fs.writeFileSync(
+      path.join(directory, `${name}-${width}x${height}.png`),
+      image.asPng(),
+    );
+  }
+
+  save(
+    "hero",
+    1920,
+    1080,
+    `
+    <clipPath id="home"><rect x="120" y="80" width="1680" height="920" rx="24"/></clipPath>
+    <image x="120" y="80" width="1680" height="920" clip-path="url(#home)"
+      xlink:href="data:image/png;base64,${home.toString("base64")}"/>
+    <rect x="120" y="80" width="1680" height="920" rx="24" stroke="${edge}" stroke-width="2" fill="none"/>`,
+  );
+
+  save(
+    "social",
+    1280,
+    640,
+    `
+    ${pill(300, 190, 186, 87, white, 7)}
+    <g font-family="Geist">
+      <text x="525" y="292" font-size="164" font-weight="600" letter-spacing="-8" fill="${white}">Scend</text>
+      <g text-anchor="middle" font-size="44" letter-spacing="-1.2" fill="#a1a1a1">
+        <text x="640" y="394">Desktop control by voice or text,</text>
+        <text x="640" y="451">built for Windows and KDE Plasma.</text>
+      </g>
+    </g>`,
+  );
+}
+
+if (process.argv.includes("--readme")) {
+  readmeImages();
+  process.exit(0);
+}
+
 const render = (svg, width, target) =>
   fs.writeFileSync(
     path.join(root, target),
