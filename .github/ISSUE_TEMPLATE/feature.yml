@@ -1,0 +1,28 @@
+name: Feature request
+description: Describe a specific change and how to tell when it works.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For questions or early ideas, [start a Discussion](https://github.com/singhh-piyush/scend/discussions).
+        Use fictional examples and leave out personal details.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe one task and where you get stuck today.
+    validations:
+      required: true
+  - type: textarea
+    id: change
+    attributes:
+      label: What should Scend do?
+      description: Give a concrete example and the result you would expect. Mention any permissions or approvals involved.
+    validations:
+      required: true
+  - type: input
+    id: discussion
+    attributes:
+      label: Related Discussion
+      description: Link the proposal here if you have already discussed it.

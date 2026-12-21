@@ -1,0 +1,51 @@
+name: Model or provider bug
+description: Report a failed connection, incorrect model response or voice session problem.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use sample data. Remove keys, private prompts, personal paths and screenshots of real work.
+        [Ask questions in Discussions](https://github.com/singhh-piyush/scend/discussions). [Report vulnerabilities privately](https://github.com/singhh-piyush/scend/security/advisories/new).
+  - type: input
+    id: environment
+    attributes:
+      label: Scend version and desktop
+      description: Include the OS, architecture, session and display scale.
+      placeholder: Scend 0.1.0, Windows 11 x64, one display at 125%
+    validations:
+      required: true
+  - type: input
+    id: connection
+    attributes:
+      label: Provider and model
+      description: Use the names from Settings. Omit keys, account details and private server addresses.
+      placeholder: Ollama, qwen3-vl:2b-instruct
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: When did it happen?
+      options:
+        - Setup or sign-in
+        - Text request
+        - Voice or live session
+        - Screen capture or desktop action
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What steps or sample request trigger the bug?
+      description: Include how often it happens and any relevant model settings.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what did Scend do?
+      description: Include the relevant error after removing private details. Skip raw logs.
+    validations:
+      required: true
