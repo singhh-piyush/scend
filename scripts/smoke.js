@@ -1679,6 +1679,7 @@ app
     // bar, and this check is about the screenshot, not the start check.
     const originalActive = driver.active;
     const originalWrite = clipboard.write;
+    const originalSend = bar.webContents.send;
     let items;
     const intercept = async (entries) => {
       items = entries;
@@ -1686,12 +1687,15 @@ app
     try {
       assert.equal(typeof originalWrite, "function");
       // Exercise the actual action guard with simulated controller drift.
+      // The pointer moves once the screenshot is taken. Other readers, such
+      // as the Enter release wait, can sample it any number of times before.
       let offset = 12;
-      let firstRead = true;
-      screen.getCursorScreenPoint = () => {
-        const x = firstRead ? 1 : 1 + offset;
-        firstRead = false;
-        return { x, y: 1 };
+      let moved = false;
+      screen.getCursorScreenPoint = () => ({ x: moved ? 1 + offset : 1, y: 1 });
+      bar.webContents.send = function (channel, name, data) {
+        if (channel === "ui" && name === "media" && data?.kind === "crop")
+          moved = true;
+        return originalSend.apply(this, arguments);
       };
       driver.typing = () => false;
       driver.active = () => null;
@@ -1706,7 +1710,7 @@ app
         width: 1920,
         height: 1080,
       });
-      firstRead = true;
+      moved = false;
       offset = 17;
       items = null;
       await send("screenshot");
@@ -1778,6 +1782,7 @@ app
       driver.typing = originalTyping;
       driver.active = originalActive;
       clipboard.write = originalWrite;
+      bar.webContents.send = originalSend;
       bar.showInactive();
     }
     console.log("Screenshot clipboard item passed");
