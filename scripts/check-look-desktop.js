@@ -10,6 +10,8 @@ const fs = require("node:fs"),
   path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 const args = process.argv.slice(2);
+// Hosted Windows turns animations off, which would skip the ones checked here.
+app.commandLine.appendSwitch("force-prefers-no-reduced-motion");
 const windows = process.platform === "win32";
 const note = "Three things left:\nName the file\nPick a folder\nSave";
 
@@ -25,34 +27,33 @@ async function run() {
     );
   };
 
-  let wrote = false;
+  let shown = "nothing";
+  const calls = [
+    ["plan", { conditions: ["The list is on screen"], todo: ["Write it"] }],
+    // Asks for a far wider block than the words need.
+    ["narrate", { op: "show", id: "note", text: note, x: 80, y: 300, w: 700 }],
+  ];
   const server = http.createServer(async (request, response) => {
     let text = "";
     for await (const chunk of request) text += chunk;
     const body = JSON.parse(text || "{}");
+    // What Scend answered to the text it was asked to show.
+    const told = body.messages?.findLast((m) => m.role === "tool")?.content;
+    if (told) shown = JSON.stringify(told);
     let message = { role: "assistant", content: "Finished." };
     if (!body.tools)
       message.content = JSON.stringify({
         verdicts: [{ met: true, evidence: "stand-in" }],
       });
-    else if (!wrote) {
-      wrote = true;
-      // Asks for a far wider block than the words need.
-      const step = {
-        op: "show",
-        id: "note",
-        text: note,
-        x: 80,
-        y: 300,
-        w: 700,
-      };
+    else if (calls.length) {
+      const [name, input] = calls.shift();
       message = {
         role: "assistant",
         tool_calls: [
           {
-            id: "call-1",
+            id: "call-" + calls.length,
             type: "function",
-            function: { name: "narrate", arguments: JSON.stringify(step) },
+            function: { name, arguments: JSON.stringify(input) },
           },
         ],
       };
@@ -123,6 +124,7 @@ async function run() {
     wait(30000).then(() => "timed out"),
   ]);
   report("the task finishes", said === "Finished.", String(said));
+  console.log("The model is told: " + shown.slice(0, 600));
 
   // The sign in the round mark, and that it is the only one showing.
   const sign = () =>
