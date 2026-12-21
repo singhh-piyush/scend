@@ -121,29 +121,66 @@
     );
   };
 
-  // A sketch comes in its own 0 to 100 square, y down. Keep its shape: fit
-  // the square inside the box and centre it.
-  function fit(box) {
-    const side = Math.min(box.width, box.height);
-    const scale = side / 100;
-    const x = box.x + (box.width - side) / 2,
-      y = box.y + (box.height - side) / 2;
+  // A sketch comes in its own 0 to 100 frame, y down. Keep its shape: fit
+  // the frame inside the box and centre it. aspect is width over height.
+  function fit(box, aspect = 1) {
+    const height = Math.min(box.height, box.width / aspect),
+      width = height * aspect;
+    const x = box.x + (box.width - width) / 2,
+      y = box.y + (box.height - height) / 2;
     return {
-      scale,
-      point: (p) => ({ x: x + p.x * scale, y: y + p.y * scale }),
+      scale: Math.min(width, height) / 100,
+      across: width / 100,
+      down: height / 100,
+      point: (p) => ({
+        x: x + (p.x * width) / 100,
+        y: y + (p.y * height) / 100,
+      }),
     };
   }
-  function sketch(strokes, box) {
-    const { scale, point } = fit(box);
+  // The words in a rectangle, and the room they have.
+  function inRect(s, { across, down, point }) {
+    const { x, y, w, h } = s.rect;
+    const a = point({ x, y }),
+      b = point({ x: x + w, y: y + h });
+    const box = { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
+    const out = { d: roundedRect(box, Math.min(10, box.height * 0.2)) };
+    if (!s.text) return out;
+    const left = s.align === "left";
+    const pad = Math.min(12, box.width * 0.08);
+    return {
+      ...out,
+      text: s.text,
+      words: s.words,
+      left,
+      x: left ? a.x + pad : a.x + box.width / 2,
+      y: a.y + box.height / 2,
+      size: Math.min((s.size ?? 5) * down, box.height * 0.62),
+      room: w * across - 2 * pad,
+    };
+  }
+  function sketch(strokes, box, aspect) {
+    const { scale, across, down, point } = fit(box, aspect);
     return strokes.map((s) => {
       const base = {
         color: s.color,
         fill: s.fill,
-        width: Math.max(1.5, (s.width ?? 2) * scale),
+        // A mock-up has thin lines, a picture bold ones.
+        width: Math.max(1.5, (s.width ?? (aspect ? 0.6 : 2)) * scale),
       };
       if (s.shape === "text") {
-        const p = point(s);
-        return { ...base, text: s.text, ...p, size: (s.size ?? 10) * scale };
+        const left = s.align === "left";
+        const from = s.within ? s.within.x + 1 : 0,
+          to = s.within ? s.within.x + s.within.w - 1 : 100;
+        return {
+          ...base,
+          text: s.text,
+          words: s.words,
+          left,
+          ...point(s),
+          size: (s.size ?? 10) * down,
+          room: (left ? to - s.x : 2 * Math.min(s.x - from, to - s.x)) * across,
+        };
       }
       const closed = s.shape === "polygon" || s.shape === "ellipse";
       const round = s.shape === "ellipse" || s.shape === "arc";
@@ -156,6 +193,7 @@
         ...base,
         d: round || s.smooth ? curve(points, closed) : line(points, closed),
         length: length(points),
+        ...(s.rect && inRect(s, { across, down, point })),
       };
     });
   }
