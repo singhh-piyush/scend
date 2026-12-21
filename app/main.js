@@ -3884,6 +3884,8 @@ function startBench(overrides = {}) {
     provider: () => provider(),
     model: () => modelSettings(config, providerEnv)[provider()] || null,
     stop: () => stop(),
+    // Tokens used so far by the running task, for the bench's spending cap.
+    tokens: () => journal.active?.tokens ?? 0,
   };
 }
 module.exports = { submit, startBench };
