@@ -323,7 +323,8 @@
     height: el.offsetHeight,
   });
   // What new text must keep clear of: other text, what the marks are about,
-  // the bar with its cards, and the agent's cursor.
+  // the bar, and the agent's cursor. Where the bar's cards open is only
+  // avoided when there is room (light), so a label stays by its target.
   function taken(self) {
     const out = [];
     for (const m of marks.values()) {
@@ -332,7 +333,7 @@
       if (m.area && m.solid) out.push(m.area);
     }
     for (const b of globalThis.layerBlocks?.() ?? []) out.push(b);
-    if (state.zone) out.push(state.zone);
+    if (state.zone) out.push(state.zone.pill || state.zone);
     if (state.cursor)
       out.push({
         x: state.cursor.x - 6,
@@ -407,7 +408,7 @@
         {
           screen,
           obstacles: taken(own),
-          light: m.near || [],
+          light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
           side: m.side,
           ...options,
         },
@@ -564,7 +565,7 @@
         : beside(size, target, {
             screen,
             obstacles: taken(own),
-            light: m.near || [],
+            light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
             side: m.side,
           });
       const box = put(el, spot);

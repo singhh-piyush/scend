@@ -77,6 +77,12 @@ async function runPage() {
       if (affinity(handle, mode) && mode[0]) hidden++;
     }
     seen.looks++;
+    const now = performance.now();
+    if (!under) seen.since = 0;
+    else {
+      seen.since ||= now;
+      seen.longest = Math.max(seen.longest, Math.round(now - seen.since));
+    }
     seen.windows = Math.max(seen.windows, shown);
     if (under) seen.under++;
     if (hidden) seen.hidden++;
@@ -90,7 +96,7 @@ async function runPage() {
       await wait(250);
       reply = win.isFocused();
     } else if (m.do === "watch")
-      seen = { looks: 0, windows: 0, under: 0, hidden: 0 };
+      seen = { looks: 0, windows: 0, under: 0, hidden: 0, longest: 0 };
     else if (m.do === "report") {
       reply = { ...seen, title: win.getTitle() };
       seen = null;
@@ -185,7 +191,7 @@ async function run() {
     if (!body.tools)
       message = said(
         JSON.stringify({
-          verdicts: Array(6).fill({ met: true, evidence: "stand-in" }),
+          verdicts: [{ met: true, evidence: "stand-in" }], // one condition
         }),
       );
     else {
@@ -278,6 +284,12 @@ async function run() {
   const task = async (name, request, calls) => {
     if (!(await front()))
       throw Error("The test window could not come to the front.");
+    // The bar as the person sees it. It never takes focus from the page.
+    const bar = BrowserWindow.getAllWindows().find((w) =>
+      w.webContents.getURL().endsWith("bar.html"),
+    );
+    bar.showInactive();
+    await wait(300);
     queue = calls;
     results = [];
     await ask("watch");
@@ -373,11 +385,13 @@ async function run() {
     ],
   ]);
   report("the box is dragged", drag.seen.title === "dropped", drag.seen.title);
-  // The driver lifts the dragged window first. Scend is back within a moment.
+  report("the finish check passes", drag.message === "Finished.", drag.message);
+  // The driver lifts the dragged window first. Scend must be back before a
+  // person sees it go: within about three frames.
   report(
     "Scend stays above the window it drags",
-    drag.seen.windows > 0 && drag.seen.under <= drag.seen.looks * 0.1,
-    drag.seen.under + " of " + drag.seen.looks,
+    drag.seen.windows > 0 && drag.seen.longest <= 50,
+    `${drag.seen.under} of ${drag.seen.looks} looks, at most ${drag.seen.longest} ms`,
   );
   report(
     "Scend stays visible to recorders during a drag",

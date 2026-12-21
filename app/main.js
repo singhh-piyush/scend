@@ -2338,6 +2338,13 @@ function cardsArea(area) {
     ),
     width: review.max,
     height,
+    // The pill alone. A mark's label may use the rest, to stay by its target.
+    pill: {
+      x: pill.x - area.x,
+      y: pill.y - area.y,
+      width: pill.width,
+      height: pill.height,
+    },
   };
 }
 // A display's window for text and drawings, ready. `hidden` says the system
@@ -2840,7 +2847,7 @@ function holdOnTop() {
           driver.raiseReview(win.getNativeWindowHandle());
         } catch {}
   };
-  const timer = setInterval(raise, 40);
+  const timer = setInterval(raise, 10);
   return () => {
     clearInterval(timer);
     raise();
