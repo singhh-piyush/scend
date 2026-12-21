@@ -35,6 +35,16 @@ class CleanShot {
     });
     return child;
   }
+  // Starts the helper ahead of the first picture. Never throws: without it
+  // the caller only loses the picture, not the task.
+  ready() {
+    if (!this.available) return;
+    try {
+      this.helper();
+    } catch {
+      this.failures++;
+    }
+  }
   settle(id, image) {
     const done = this.waiting.get(id);
     if (!done) return;

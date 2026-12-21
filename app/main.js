@@ -2149,7 +2149,7 @@ function readyClickPatch(on) {
   if (!on) return clickShot?.close();
   if (!clickPatches()) return;
   clickShot ??= new CleanShot(captureHelper, 30);
-  if (clickShot.available) clickShot.helper();
+  clickShot.ready();
 }
 async function clickPatch(step) {
   if (!clickPatches() || !Number.isFinite(step.x)) return null;
