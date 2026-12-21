@@ -106,6 +106,7 @@ const {
   Visibility,
   watchActiveWindow,
   keepAboveApps,
+  keepRaising,
 } = require("./visibility");
 const { Guard, needsReview } = require("./controls/guard");
 const {
@@ -2840,18 +2841,10 @@ const QUIET = new Set([
 // This only changes the stacking of Scend's windows: no focus, no input.
 function holdOnTop() {
   if (process.platform !== "win32") return () => {};
-  const raise = () => {
-    for (const win of [overlay, ...layerWindows(), bar])
-      if (win && !win.isDestroyed() && win.isVisible())
-        try {
-          driver.raiseReview(win.getNativeWindowHandle());
-        } catch {}
-  };
-  const timer = setInterval(raise, 10);
-  return () => {
-    clearInterval(timer);
-    raise();
-  };
+  return keepRaising(
+    () => [overlay, ...layerWindows(), bar],
+    (handle) => driver.raiseReview(handle),
+  );
 }
 async function execute(steps, localOnly, resolveStep, batch) {
   // Narration sends no input, so it need not wait for a new screen.
