@@ -41,6 +41,19 @@ async function runPage() {
   const affinity = user.func(
     "int GetWindowDisplayAffinity(uintptr_t, _Out_ uint32_t *)",
   );
+  const title = user.func(
+    "int GetWindowTextW(uintptr_t, _Out_ uint16_t *, int)",
+  );
+  const style = user.func("intptr_t GetWindowLongPtrW(uintptr_t, int)");
+  // The title of a window, and whether Windows keeps it topmost.
+  const name = (handle) => {
+    const text = new Array(64).fill(0);
+    const size = title(handle, text, 64);
+    return (
+      String.fromCharCode(...text.slice(0, size)) +
+      (Number(style(handle, -20)) & 8 ? "" : " (not topmost)")
+    );
+  };
   await app.whenReady();
   const area = screen.getPrimaryDisplay().workArea;
   const win = new BrowserWindow({
@@ -72,7 +85,11 @@ async function runPage() {
       owner(handle, pid);
       if (pid[0] !== process.ppid) continue;
       shown++;
-      if (passed) under++;
+      if (passed) {
+        under++;
+        const key = name(handle);
+        seen.below[key] = (seen.below[key] || 0) + 1;
+      }
       const mode = [0];
       if (affinity(handle, mode) && mode[0]) hidden++;
     }
@@ -96,7 +113,14 @@ async function runPage() {
       await wait(250);
       reply = win.isFocused();
     } else if (m.do === "watch")
-      seen = { looks: 0, windows: 0, under: 0, hidden: 0, longest: 0 };
+      seen = {
+        looks: 0,
+        windows: 0,
+        under: 0,
+        hidden: 0,
+        longest: 0,
+        below: {},
+      };
     else if (m.do === "report") {
       reply = { ...seen, title: win.getTitle() };
       seen = null;
@@ -391,7 +415,7 @@ async function run() {
   report(
     "Scend stays above the window it drags",
     drag.seen.windows > 0 && drag.seen.longest <= 50,
-    `${drag.seen.under} of ${drag.seen.looks} looks, at most ${drag.seen.longest} ms`,
+    `${drag.seen.under} of ${drag.seen.looks} looks, at most ${drag.seen.longest} ms ${JSON.stringify(drag.seen.below)}`,
   );
   report(
     "Scend stays visible to recorders during a drag",
