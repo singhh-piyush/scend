@@ -6,9 +6,10 @@
 // class, a hash that identifies each action, and a few named keys that can
 // undo work (Escape, Delete, Ctrl+Z).
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { setTimeout: delay } = require("node:timers/promises");
+const local = require("./local-checks");
 
 const MAX_CONDITIONS = 6,
   MAX_TODO = 8,
@@ -25,7 +26,7 @@ const planTool = {
   type: "function",
   name: "plan",
   description:
-    "Write the done-contract in the same reply as your first action, then keep your todo list current. conditions: 1-6 short, checkable facts that must be true when the task is done (for a drawing, name its parts, such as a yellow circle with rays for a sun). Give file (an absolute path) when a file must exist. They are fixed after the first call. todo: the remaining steps, newest plan; call again to rewrite it.",
+    "Write the done-contract in the same reply as your first action, then keep your todo list current. conditions: 1-6 short, checkable facts that must be true when the task is done (for a drawing, name its parts, such as a yellow circle with rays for a sun). Where one fits, add a check that Scend can do itself, which is faster than a review: file, contains, gone, open or closed. Use one only if it proves the whole condition. They are fixed after the first call. todo: the remaining steps, newest plan; call again to rewrite it.",
   parameters: {
     type: "object",
     required: ["conditions"],
@@ -42,6 +43,24 @@ const planTool = {
             file: {
               type: "string",
               description: "Absolute path that must exist when done.",
+            },
+            contains: {
+              type: "string",
+              description:
+                "With file: exact text the saved text file must contain.",
+            },
+            gone: {
+              type: "string",
+              description:
+                "Absolute path that must no longer exist, say after a rename or move.",
+            },
+            open: {
+              type: "string",
+              description: "Name of the app whose window must be in front.",
+            },
+            closed: {
+              type: "string",
+              description: "Name of the app that must have no window left.",
             },
           },
         },
@@ -83,6 +102,23 @@ const clip = (value, n) =>
     ? value.replace(/\s+/g, " ").trim().slice(0, n)
     : "";
 
+// The local check of a condition: one kind, and contains only with a file.
+function checks(c) {
+  for (const key of ["file", "gone", "open", "closed"]) {
+    const value = c?.[key];
+    if (typeof value !== "string" || !value.trim() || value.length > 400)
+      continue;
+    const text = key === "file" && c.contains;
+    return {
+      [key]: value.trim(),
+      ...(typeof text === "string" && text.trim() && text.length <= 5000
+        ? { contains: text }
+        : {}),
+    };
+  }
+  return {};
+}
+
 // Normalise whatever the model sent. Strings and objects are both accepted.
 function parsePlan(args) {
   const conditions = (Array.isArray(args?.conditions) ? args.conditions : [])
@@ -91,9 +127,7 @@ function parsePlan(args) {
         ? { text: clip(c, 200) }
         : {
             text: clip(c?.text, 200),
-            ...(typeof c?.file === "string" && c.file.length <= 400
-              ? { file: c.file.trim() }
-              : {}),
+            ...checks(c),
           },
     )
     .filter((c) => c.text)
@@ -103,18 +137,6 @@ function parsePlan(args) {
     .filter(Boolean)
     .slice(0, MAX_TODO);
   return { conditions, todo };
-}
-
-// Existence only. Never reads a file's content.
-function fileExists(file, home = os.homedir()) {
-  const text = String(file || "").replace(/^~(?=$|[\\/])/, home);
-  if (!path.isAbsolute(text) || text.includes("\0")) return false;
-  try {
-    fs.statSync(text);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 const hash = (value) =>
@@ -227,6 +249,7 @@ class TaskState {
     if (first)
       this.contract = conditions.map((c) => ({
         ...c,
+        before: local.before(c),
         met: false,
         evidence: "",
       }));
@@ -309,7 +332,12 @@ class TaskState {
       goal: this.goal,
       status: this.status,
       updated: Date.now(),
-      contract: this.contract,
+      // The text to look for is typed text, which is never saved. Without it
+      // the reviewer decides.
+      contract: this.contract.map(({ contains, file, ...c }) => ({
+        ...c,
+        ...(file && !contains ? { file } : {}),
+      })),
       todo: this.todo,
       steps: this.steps,
       platform: this.platform,
@@ -355,16 +383,28 @@ function readVerdicts(text, count) {
     : null;
 }
 
-// finish is a request. Deterministic checks win, the judge covers the rest.
-async function gate(state, { exists = fileExists, judge }) {
+// finish is a request. Local checks win, the judge covers the rest.
+async function gate(state, { judge, env }) {
   state.ensureContract();
-  const open = [];
-  state.contract.forEach((c, i) => {
-    if (c.file) {
-      c.met = exists(c.file);
-      c.evidence = c.met ? "file exists" : "file not found";
-    } else open.push(i);
-  });
+  let open;
+  const look = () => {
+    open = [];
+    state.contract.forEach((c, i) => {
+      const { met, evidence } = local.check(c, env);
+      c.met = met === true;
+      c.evidence = evidence;
+      if (met === null) open.push(i);
+    });
+    return state.contract.filter((c, i) => !c.met && !open.includes(i));
+  };
+  // An app can still be writing the file.
+  let wrong = look();
+  if (wrong.length) {
+    await delay(300);
+    wrong = look();
+  }
+  // Already known to be unfinished, so there is nothing to ask a model.
+  if (wrong.length) return unfinished(wrong);
   if (open.length) {
     const verdicts = await judge(open.map((i) => state.contract[i]));
     // No review is not a failed review. Sending the model back would make it
@@ -375,7 +415,9 @@ async function gate(state, { exists = fileExists, judge }) {
       state.contract[i].evidence = verdicts[k]?.evidence || "";
     });
   }
-  const failed = state.contract.filter((c) => !c.met);
+  return unfinished(state.contract.filter((c) => !c.met));
+}
+function unfinished(failed) {
   return {
     ok: !failed.length,
     unmet: failed.map((c) => c.text),
@@ -555,7 +597,6 @@ module.exports = {
   finishingPlanTool,
   guide,
   parsePlan,
-  fileExists,
   hash,
   riskOf,
   TaskState,

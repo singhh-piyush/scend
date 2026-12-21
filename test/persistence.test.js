@@ -379,6 +379,25 @@ test("a finish sent with the last action goes straight to the reviewer", async (
   assert.equal(g.done[0].message, "Ticked it now.");
 });
 
+test("a result Scend can check itself needs no reviewer request", async (t) => {
+  const dir = tmp(t);
+  const file = path.join(dir, "todo.txt");
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    together(
+      call("plan", {
+        conditions: [{ text: "Saved", file, contains: "Buy stamps" }],
+        finish: "Saved your note.",
+      }),
+      call("desktop", { steps: [press("primary+s")] }),
+    ),
+  ]);
+  f.client.act = async () => fs.writeFileSync(file, "Buy stamps");
+  await f.client.ask("Save the note");
+  assert.deepEqual(f.errors, []);
+  assert.deepEqual(f.seen, { main: 1, judge: 0 });
+  assert.equal(f.done[0].message, "Saved your note.");
+});
+
 test("an early finish waits when part of the reply did not run", async (t) => {
   const f = fixture(t, new p.TaskStore(tmp(t)), [
     together(
