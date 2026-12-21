@@ -11,6 +11,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 const { token } = require("../app/tokens");
+const { keepAboveApps } = require("../app/visibility");
 
 if (process.platform !== "win32") {
   console.log("The app window check needs Windows.");
@@ -180,24 +181,29 @@ app
     }
     console.log("Window buttons and red Auto mode marks passed at", scale);
 
-    // Leave a reply on screen where the box will pass.
     await run(desktop, "refreshActivity(true).then(home)");
     const send = (text) =>
       run(
         desktop,
         `$("task").value = ${JSON.stringify(text)}; $("ask").requestSubmit()`,
       );
-    await send("visit https://example.com/");
-    const reply = await until("a reply on screen", () => {
-      const win = page("narrate");
-      return win?.isVisible() && win;
+    // The window that holds replies, built the way the app builds it. Real
+    // replies need a model.
+    const reply = new BrowserWindow({
+      ...screen.getPrimaryDisplay().bounds,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      hasShadow: false,
+      show: false,
+      focusable: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
     });
-    await until("the first flight to end", () =>
-      run(overlay, '!document.getElementById("glide")'),
-    );
-    await wait(400);
-    app.emit("second-instance", {}, ["scend"], dir, { waylandOnly: false });
-    await until("the app again", () => desktop.isVisible());
+    keepAboveApps(reply);
+    reply.setIgnoreMouseEvents(true);
+    await reply.loadURL("data:text/html,<title>Reply</title>");
+    reply.showInactive();
     desktop.focus();
     await wait(400);
     // Hold the box at its start, and note what covers the app as it hides.
