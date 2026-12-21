@@ -8,11 +8,11 @@
 
 ## What the logs show
 
-| | First run | After "continue" |
-| --- | --- | --- |
-| Drags refused as repeats | 3 | 3 |
-| Toolbar calls refused as repeats | 0 | 2 |
-| Steps that ended in a new plan | 3 | 5 |
+|                                  | First run | After "continue" |
+| -------------------------------- | --------- | ---------------- |
+| Drags refused as repeats         | 3         | 3                |
+| Toolbar calls refused as repeats | 0         | 2                |
+| Steps that ended in a new plan   | 3         | 5                |
 
 ## Causes
 
