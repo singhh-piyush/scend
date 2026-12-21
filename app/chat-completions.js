@@ -212,7 +212,10 @@ class ChatCompletions {
                 this.nativeCatalog)) || [tool, narrateTool];
           const tools = dialogue
             ? driverTools
-            : [...driverTools, ...(state ? [persistence.planTool] : [])];
+            : [
+                ...driverTools,
+                ...(state ? [persistence.finishingPlanTool] : []),
+              ];
           if (turn.signal.aborted) return;
           this.status("Thinking…");
           const requestSignal = AbortSignal.any([
@@ -299,7 +302,6 @@ class ChatCompletions {
                 state,
                 message.content,
                 turn.signal,
-                requestSignal,
               );
               if (turn.signal.aborted) return;
               if (verdict.unavailable) {
@@ -338,11 +340,7 @@ class ChatCompletions {
               state.status = "done";
             } else if (state)
               state.status = asks(message.content) ? "awaiting_user" : "done";
-            this.history = [
-              ...this.history,
-              { role: "user", content: text || "Previous spoken request" },
-              { role: "assistant", content: message.content },
-            ].slice(-8);
+            this.remember(text, message.content);
             timing.end({ answer: true });
             let answer = message.content;
             if (!dialogue && desktopAsText(answer)) {
@@ -358,6 +356,7 @@ class ChatCompletions {
             throw Error("Unsupported tool request.");
           // plan calls only write the contract and todo list. They never act.
           const planResults = new Map();
+          let finish = null;
           for (const call of allCalls) {
             if (!state || call?.function?.name !== "plan") continue;
             if (typeof call.id !== "string" || seen.has(call.id))
@@ -370,6 +369,8 @@ class ChatCompletions {
               // An unreadable plan saves nothing and the model is told so.
             }
             planResults.set(call.id, state.setPlan(args));
+            if (typeof args?.finish === "string" && args.finish.trim())
+              finish = { id: call.id, answer: args.finish.trim() };
             this.persist?.store?.event(state.id, "plan", {
               conditions: state.contract.length,
               todo: state.todo.length,
@@ -431,7 +432,7 @@ class ChatCompletions {
           // first one that is held, fails to run or leaves a result to look at
           // ends the message: the later calls assumed it had worked.
           const results = new Map();
-          let ran = 0;
+          const ran = new Set();
           for (const [n, batch] of batches.entries()) {
             const read = readOnly(batch);
             if (!read && steps >= stepLimit) break;
@@ -440,7 +441,7 @@ class ChatCompletions {
               results.set(calls[n].id, held);
               break;
             }
-            ran++;
+            ran.add(calls[n].id);
             if (!read) {
               steps++;
               inputs += batch.length;
@@ -466,8 +467,43 @@ class ChatCompletions {
           timing.note({
             tool: calls[0].function?.name,
             calls: calls.length,
-            ran,
+            ran: ran.size,
           });
+          // The model expects this reply to complete the task. Review it now
+          // instead of asking the model to look first. Anything but a clear
+          // yes goes on as usual and doesn't use up a retry.
+          if (
+            finish &&
+            state.contract.length &&
+            state.early < persistence.RETRIES &&
+            !this.bound &&
+            !asks(finish.answer) &&
+            calls.every((c) => ran.has(c.id)) &&
+            // Several steps that end on an unclear result were cut short.
+            !(batches.at(-1).length > 1 && this.needsScreen?.())
+          ) {
+            state.early++;
+            const verdict = await this.finishEarly(
+              state,
+              finish.answer,
+              turn.signal,
+            );
+            if (turn.signal.aborted) return;
+            this.persist?.store?.event(state.id, "verify", {
+              ok: verdict.ok,
+              early: true,
+              ...(verdict.unavailable ? { unavailable: true } : {}),
+            });
+            if (verdict.ok) {
+              state.status = "done";
+              this.remember(text, finish.answer);
+              timing.end({ answer: true, early: true });
+              this.done(finish.answer, true);
+              return;
+            }
+            if (!verdict.unavailable)
+              planResults.set(finish.id, persistence.sendBack(verdict));
+          }
           messages.at(-1).content.splice(1);
           messages.push(
             message,
@@ -513,15 +549,31 @@ class ChatCompletions {
     if (loop === "stop") throw Error(persistence.noProgress);
     return loop && persistence.replan;
   }
+  remember(request, answer) {
+    this.history = [
+      ...this.history,
+      { role: "user", content: request || "Previous spoken request" },
+      { role: "assistant", content: answer },
+    ].slice(-8);
+  }
+  // The same screen goes to the reviewer and to the input checks, which would
+  // otherwise still wait for a look at the last action's result.
+  async finishEarly(state, answer, signal) {
+    const url = await timing.time("frame", () => this.frame());
+    if (signal.aborted || !url) return { ok: false, unavailable: true };
+    await this.observe?.(url, false);
+    if (signal.aborted) return { ok: false, unavailable: true };
+    return this.verifyDone(state, answer, signal, url);
+  }
   // The done-gate for "finish": file checks first, then a fresh screenshot and
   // a separate, sceptical judge call for the rest.
-  verifyDone(state, claim, signal) {
+  verifyDone(state, claim, signal, seen) {
     const endpoint = this.constructor.endpoint ?? this.endpoint;
     this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
     const ask = async ({ system, prompt }) => {
       // In background-window mode the image is only a placeholder.
       if (this.bound) return null;
-      const url = await this.frame();
+      const url = seen || (await this.frame());
       if (signal.aborted || !url) return null;
       const res = await requestModel(this.request, endpoint, {
         method: "POST",
@@ -551,7 +603,9 @@ class ChatCompletions {
       const body = await res.json();
       return body?.choices?.[0]?.message?.content;
     };
-    return persistence.review(state, claim, ask, signal);
+    return timing.time("review", () =>
+      persistence.review(state, claim, ask, signal),
+    );
   }
   failure(error) {
     const text = requestFailure(error);

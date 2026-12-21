@@ -337,6 +337,75 @@ test("one action needs no plan or review, several inputs in one call still do", 
   assert.equal(many.done[0].message, "Typed.");
 });
 
+test("a finish sent with the last action goes straight to the reviewer", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const script = () => [
+    together(
+      call("plan", { conditions: ["Box ticked"], finish: "Ticked the box." }),
+      call("desktop", click),
+    ),
+    text("Ticked it now."),
+  ];
+  const f = fixture(t, store, script());
+  const looked = [];
+  f.client.observe = async (url) => (looked.push(url), "");
+  f.judge.push({ met: true, evidence: "the box is ticked" });
+  await f.client.ask("Tick the box");
+  assert.deepEqual(f.errors, []);
+  assert.deepEqual(f.seen, { main: 1, judge: 1 });
+  assert.equal(looked.length, 2, "the input checks get the reviewed screen");
+  assert.deepEqual(f.done, [
+    { message: "Ticked the box.", outcome: undefined },
+  ]);
+  assert.equal(store.resumable(), null);
+  assert.equal(f.client.history.at(-1).content, "Ticked the box.");
+
+  // Not met: the model hears why, and keeps all its retries.
+  const g = fixture(t, store, script());
+  g.judge.push(
+    { met: false, evidence: "still empty" },
+    { met: true, evidence: "ticked" },
+  );
+  const { request } = g.client;
+  let last;
+  g.client.request = (url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.tools) last = JSON.stringify(body.messages);
+    return request(url, options);
+  };
+  await g.client.ask("Tick the box");
+  assert.deepEqual(g.seen, { main: 2, judge: 2 });
+  assert.match(last, /still empty/);
+  assert.equal(g.done[0].message, "Ticked it now.");
+});
+
+test("an early finish waits when part of the reply did not run", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    together(
+      call("plan", { conditions: ["Both ticked"], finish: "Ticked both." }),
+      call("desktop", clickAt(100)),
+      call("desktop", clickAt(200)),
+    ),
+    text("Which one next?"),
+  ]);
+  f.client.needsScreen = () => true;
+  await f.client.ask("Tick both boxes");
+  assert.equal(f.acts.length, 1);
+  assert.deepEqual(f.seen, { main: 2, judge: 0 });
+
+  // One call whose steps stopped halfway, say when a window opened.
+  const g = fixture(t, new p.TaskStore(tmp(t)), [
+    together(
+      call("plan", { conditions: ["Typed"], finish: "Typed it." }),
+      call("desktop", { steps: [...clickAt(1).steps, ...clickAt(2).steps] }),
+    ),
+    text("Which one next?"),
+  ]);
+  g.client.needsScreen = () => true;
+  await g.client.ask("Type it");
+  assert.deepEqual(g.seen, { main: 2, judge: 0 });
+});
+
 test("the same action repeated stops with no progress and keeps a snapshot", async (t) => {
   const store = new p.TaskStore(tmp(t));
   const script = [call("plan", { conditions: ["Button works"] })];

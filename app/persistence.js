@@ -59,7 +59,24 @@ const planTool = {
   },
 };
 
-const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
+// For connections where Scend decides when to ask the model again. Its last
+// look at a finished task and the review are the same look, so one is enough.
+const finishingPlanTool = {
+  ...planTool,
+  parameters: {
+    ...planTool.parameters,
+    properties: {
+      ...planTool.parameters.properties,
+      finish: {
+        type: "string",
+        description:
+          "Only when the actions in this same reply should complete the task: the short final answer for the person. The reviewer checks the screen straight away and the answer is shown if every condition is met. Leave it out if you still have to read something from the screen.",
+      },
+    },
+  },
+};
+
+const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. When you expect the actions in a reply to complete the task, send plan with finish in that reply. If the same action does not work three times, replan with a different approach.`;
 
 const clip = (value, n) =>
   typeof value === "string"
@@ -180,6 +197,8 @@ class TaskState {
   ledger = [];
   steps = 0;
   retries = 0;
+  // Reviews asked for before the model looked at its last action.
+  early = 0;
   replans = 0;
   resumed = false;
   nudged = false;
@@ -533,6 +552,7 @@ module.exports = {
   REPEATS,
   REPLANS,
   planTool,
+  finishingPlanTool,
   guide,
   parsePlan,
   fileExists,
