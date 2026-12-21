@@ -75,18 +75,23 @@ const hex = (name, theme) =>
 const near = (a, b, by = 10) => a.every((v, i) => Math.abs(v - b[i]) <= by);
 const lum = ([r, g, b]) => (r + g + b) / 3;
 
+const user32 = require("koffi").load("user32.dll");
+const metric = user32.func("int GetSystemMetrics(int)");
+const windowRect = user32.func("int GetWindowRect(uintptr_t, void *)");
+const handle = (win) => win.getNativeWindowHandle().readBigUInt64LE();
+// Where Windows itself says a window is, in physical pixels.
+function physical(win) {
+  const r = Buffer.alloc(16);
+  assert(windowRect(handle(win), r), "No window position");
+  const [x, y, right, bottom] = [0, 4, 8, 12].map((i) => r.readInt32LE(i));
+  return { x, y, width: right - x, height: bottom - y };
+}
+
 // The display in physical pixels, as a person sees it.
 const capture = require("../app/window-free-capture").create();
 function look() {
-  const { bounds } = screen.getPrimaryDisplay();
-  // dipToScreenRect ignores a scale forced on the command line.
   const image = capture.grab(
-    {
-      x: 0,
-      y: 0,
-      width: Math.floor(bounds.width * scale),
-      height: Math.floor(bounds.height * scale),
-    },
+    { x: 0, y: 0, width: metric(0), height: metric(1) },
     [],
   );
   assert(image, "No picture of the screen");
@@ -101,11 +106,10 @@ function look() {
   };
 }
 // Top-level windows, front to back.
-const user32 = require("koffi").load("user32.dll");
 const top = user32.func("uintptr_t GetTopWindow(void *)");
 const next = user32.func("uintptr_t GetWindow(uintptr_t, uint32_t)");
 function front(...wins) {
-  const ids = wins.map((w) => w.getNativeWindowHandle().readBigUInt64LE());
+  const ids = wins.map(handle);
   const order = [];
   for (let h = top(null); h && order.length < 5000; h = next(h, 2)) {
     const i = ids.indexOf(BigInt(h));
@@ -171,6 +175,17 @@ app
     });
     assert.equal(screen.getPrimaryDisplay().scaleFactor, scale);
     desktop.setContentProtection(false);
+    const { bounds, workArea } = screen.getPrimaryDisplay();
+    console.log(
+      JSON.stringify({
+        scale,
+        monitor: [metric(0), metric(1)],
+        bounds,
+        workArea,
+        app: [desktop.getBounds(), physical(desktop)],
+        overlay: [overlay.getBounds(), physical(overlay)],
+      }),
+    );
     // A plain white screen behind Scend.
     const back = new BrowserWindow({
       ...screen.getPrimaryDisplay().bounds,
