@@ -489,9 +489,10 @@ class Subscription {
     this.arm();
     const url = await this.frame();
     if (stopped()) return;
-    const result = await run.review(answer, (request) => {
+    const result = await run.review(answer, async (request) => {
+      const view = await run.view(request, url);
       if (!url || stopped()) throw Error("Stopped");
-      return this.askReviewer(request, url, g);
+      return this.askReviewer(view, view.frame, g);
     });
     if (stopped()) return;
     if (result.again) {
