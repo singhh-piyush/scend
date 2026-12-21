@@ -11,6 +11,8 @@
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.
 - Settings > Advanced has a step limit and a context window size.
 - A task no longer stops with "Unsupported tool request" when DeepSeek, OpenRouter or Vercel AI Gateway sends several tool calls in one reply. Scend runs them in order, checks each one, and looks again as soon as a window opens or a result is unclear.
+- A task no longer stops with "Unsupported tool request" when DeepSeek, OpenRouter or Vercel AI Gateway sends several tool calls in one reply. Scend runs the first action and looks again before the next.
+- Scend now recognizes buttons such as "Unsubscribe", "Cancel subscription", "Cancel booking" and "Close my account" as risky and asks before clicking them, depending on your approval level. A plain "Cancel" still doesn't ask.
 
 ## 0.1.0
 
