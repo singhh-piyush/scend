@@ -1,6 +1,7 @@
 const { Worker } = require("node:worker_threads");
 
 const READ_TIMEOUT = 700;
+const SCREEN_TIMEOUT = 8000;
 const IDLE_TIMEOUT = 120000;
 const MAX_PIXELS = 4_000_000;
 
@@ -56,6 +57,18 @@ function decodeFrame(frame) {
   return { width, height, data: img.toBitmap() };
 }
 
+// The same at the largest size the reader takes: small text reads better.
+function decodeScreen(frame) {
+  const { nativeImage } = require("electron");
+  let img = nativeImage.createFromDataURL(frame);
+  let { width, height } = img.getSize();
+  if (!width || !height) return null;
+  const scale = Math.min(2, Math.sqrt(MAX_PIXELS / (width * height)));
+  img = img.resize({ width: Math.floor(width * scale), quality: "best" });
+  ({ width, height } = img.getSize());
+  return { width, height, data: img.toBitmap() };
+}
+
 // Keep one OCR worker and its engine alive across requests. Requests carry an
 // id so a timed-out or aborted response can never resolve a later request.
 // Only one read runs in the worker at a time: concurrent reads wait in this
@@ -68,6 +81,7 @@ class LabelPool {
     this.timeout = options.timeout ?? READ_TIMEOUT;
     this.idleMs = options.idleMs ?? IDLE_TIMEOUT;
     this.decode = options.decode ?? decodeFrame;
+    this.both = options.both === true;
     this.createWorker =
       options.createWorker ??
       (() =>
@@ -163,6 +177,7 @@ class LabelPool {
           width: request.width,
           height: request.height,
           data: request.data,
+          ...(this.both && { both: true }),
         });
       } catch {
         this.dropWorker(true);
@@ -231,7 +246,7 @@ class LabelPool {
   }
 }
 
-let pool;
+let pool, screenPool;
 
 // Resolve the OCR words of one frame, or null.
 function readWords(frame, signal) {
@@ -240,9 +255,22 @@ function readWords(frame, signal) {
   return pool.read(frame, signal);
 }
 
+// Every word on a screenshot, light or dark, to draw on the right one. It
+// has a worker of its own, so it never delays the reads before a click.
+function readScreen(frame, signal) {
+  if (!frame || signal?.aborted) return Promise.resolve(null);
+  screenPool ??= new LabelPool({
+    timeout: SCREEN_TIMEOUT,
+    decode: decodeScreen,
+    both: true,
+  });
+  return screenPool.read(frame, signal);
+}
+
 function closeLabelWorker() {
   pool?.close();
-  pool = null;
+  screenPool?.close();
+  pool = screenPool = null;
 }
 
 // Find one target on a frame. The demo recorder uses this directly.
@@ -255,6 +283,7 @@ function readLabel(frame, target, signal, read = readWords) {
 module.exports = {
   matchLabel,
   readWords,
+  readScreen,
   readLabel,
   LabelPool,
   closeLabelWorker,

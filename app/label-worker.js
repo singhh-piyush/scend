@@ -5,7 +5,9 @@ const { readFileSync } = require("node:fs");
 const { dirname, join } = require("node:path");
 const { gunzipSync } = require("node:zlib");
 
-function mask({ data, width: w, height: h }) {
+// With `dark`, looks for dark text on a light surface instead. `least` is the
+// dimmest light text it accepts.
+function mask({ data, width: w, height: h }, dark = false, least = 194) {
   // A summed-area table gives a constant-time local contrast check per pixel.
   const stride = w + 1;
   const sum = new Uint32Array(stride * (h + 1));
@@ -34,7 +36,9 @@ function mask({ data, width: w, height: h }) {
         (sum[b + right] - sum[b + left] - sum[a + right] + sum[a + left]) /
         ((right - left) * (bottom - top));
       const i = y * w + x;
-      const ink = gray[i] > 194 && gray[i] > mean + 33 && mean < 165;
+      const ink = dark
+        ? gray[i] < mean - 33 && mean > 90
+        : gray[i] > least && gray[i] > mean + 33 && mean < 165;
       data.fill(ink ? 0 : 255, i * 4, i * 4 + 3);
     }
   }
@@ -107,13 +111,18 @@ async function run(job, get = getEngine) {
   }
   let words = [];
   try {
-    mask(job);
-    instance.loadImage({
-      data: job.data,
-      width: job.width,
-      height: job.height,
-    });
-    words = instance.getTextBoxes("word");
+    // `both`: also read dark text on light surfaces (pointing.js readScreen).
+    for (const dark of job.both ? [false, true] : [false]) {
+      const image = {
+        data: job.both && !dark ? job.data.slice() : job.data,
+        width: job.width,
+        height: job.height,
+      };
+      mask(image, dark, job.both ? 90 : 194);
+      instance.loadImage(image);
+      const found = instance.getTextBoxes("word");
+      words = words.length ? words.concat(found) : found;
+    }
   } catch {
     resetEngine();
     words = [];
