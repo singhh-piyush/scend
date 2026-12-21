@@ -8,6 +8,7 @@
 - On Windows, opening an app no longer waits for the driver to report back, which took more than four seconds. Scend goes on when the new window is in front.
 - On Windows, "open Notepad and type hello" can run in one go. Scend types into a window it just opened only if that window has an empty text field in focus. Otherwise it looks first, as before.
 - On Windows, the check of the control or text field before a click or typing is faster. Its PowerShell helper stays open instead of starting again for each check.
+- Scend now recognizes buttons such as "Unsubscribe", "Cancel subscription", "Cancel booking" and "Close my account" as risky and asks before clicking them, depending on your approval level. A plain "Cancel" still doesn't ask.
 
 ## 0.1.0
 
