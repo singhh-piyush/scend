@@ -1,0 +1,30 @@
+name: Measure capture (temporary)
+on:
+  push:
+    branches: [claude/clean-screenshots]
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run driver
+      - run: node scripts/start.js scripts/check-capture.js shots
+      - name: Again at 1080p
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          node scripts/start.js scripts/check-capture.js shots1080
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: shots
+          path: shots*

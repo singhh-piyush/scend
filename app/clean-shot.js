@@ -4,6 +4,7 @@
 // instead, so other recorders never notice. The picture stays on this
 // computer's memory like any other screenshot. When it isn't available,
 // grab() returns null and the caller protects the windows as before.
+const { windowId } = require("./window-free-capture");
 const TIMEOUT = 2500;
 // The helper leaks about 9 MB for each new list of windows. Start over.
 const CHANGES = 10;
@@ -49,11 +50,12 @@ class CleanShot {
     this.forget();
     child?.kill();
   }
-  // rect: physical pixels inside one display. windows: native handles.
+  // rect: physical pixels inside one display. windows: native handles, as
+  // Electron gives them or as numbers.
   // Resolves { width, height, data } (BGRA) or null.
   async grab(rect, windows) {
     if (!this.available) return null;
-    const list = windows.map((h) => h.readBigUInt64LE().toString()).sort();
+    const list = windows.map((h) => windowId(h).toString()).sort();
     const key = JSON.stringify([rect, list]);
     if (key !== this.key) {
       if (this.changes >= CHANGES && !this.waiting.size) this.close();
