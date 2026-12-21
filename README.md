@@ -7,7 +7,7 @@
 
 ## Download
 
-[Build from source](#build-from-source) to try Scend today. Windows installers will be available on [GitHub Releases](https://github.com/singhh-piyush/scend/releases). Choose **x64** or **ARM64** for your PC and download `SHA256SUMS` from the same release.
+Get [Scend 0.1.0 for Windows](https://github.com/singhh-piyush/scend/releases/tag/v0.1.0): the [x64 installer](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/Scend-0.1.0-win-x64-Setup.exe) for most PCs or the [ARM64 installer](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/Scend-0.1.0-win-arm64-Setup.exe) for Arm PCs. Portable ZIPs are on the same release. Download [`SHA256SUMS`](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/SHA256SUMS) too. On Linux, [build from source](#build-from-source).
 
 The Windows installer is **unsigned**. Check its SHA256 hash before opening it.
 
