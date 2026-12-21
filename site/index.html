@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scend: control Windows by voice or text</title>
+    <meta
+      name="description"
+      content="Scend opens apps, clicks buttons and types across Windows from a command bar you speak or type into. Free and open source under the MIT license."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link rel="canonical" href="https://singhh-piyush.github.io/scend/" />
+    <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+    <link
+      rel="icon"
+      href="assets/favicon-32.png"
+      sizes="32x32"
+      type="image/png"
+    />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+    <link
+      rel="preload"
+      href="assets/geist.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Scend" />
+    <meta
+      property="og:title"
+      content="Scend: control Windows by voice or text"
+    />
+    <meta
+      property="og:description"
+      content="Open apps, click buttons and type across Windows by voice or text. Free and open source."
+    />
+    <meta property="og:url" content="https://singhh-piyush.github.io/scend/" />
+    <meta
+      property="og:image"
+      content="https://singhh-piyush.github.io/scend/images/social-1280x640.png"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="The Scend mark and name on black, with the line: desktop control by voice or text."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Scend: control Windows by voice or text"
+    />
+    <meta
+      name="twitter:description"
+      content="Open apps, click buttons and type across Windows by voice or text. Free and open source."
+    />
+    <meta
+      name="twitter:image"
+      content="https://singhh-piyush.github.io/scend/images/social-1280x640.png"
+    />
+    <meta
+      name="twitter:image:alt"
+      content="The Scend mark and name on black, with the line: desktop control by voice or text."
+    />
+    <script>
+      document.documentElement.classList.add("js");
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="Scend home">
+          <img src="assets/icon.svg" alt="" width="32" height="32" />
+          <span>Scend</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="#features">Features</a>
+          <a href="privacy/">Privacy</a>
+          <a href="https://github.com/singhh-piyush/scend">GitHub</a>
+          <a class="button" href="#download">Download</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <div class="hero">
+        <div class="wrap">
+          <svg
+            class="tide"
+            viewBox="0 0 120 56"
+            width="120"
+            height="56"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <defs>
+              <clipPath id="tide-clip">
+                <rect x="5" y="5" width="110" height="46" rx="23" />
+              </clipPath>
+            </defs>
+            <g clip-path="url(#tide-clip)">
+              <g class="tide-back">
+                <path
+                  transform="translate(0 6)"
+                  fill="#fafafa"
+                  opacity=".3"
+                  d="M0 27 q15 -10 30 0 q15 6 30 0 q15 -12 30 0 q15 8 30 0 q15 -10 30 0 q15 6 30 0 q15 -12 30 0 q15 8 30 0 q15 -10 30 0 q15 6 30 0 q15 -12 30 0 q15 8 30 0 V80 H0 Z"
+                />
+              </g>
+              <g class="tide-front">
+                <path
+                  transform="translate(0 6)"
+                  fill="#fafafa"
+                  d="M0 31 q12 -8 24 0 q12 12 24 0 q12 -6 24 0 q12 10 24 0 q12 -8 24 0 q12 12 24 0 q12 -6 24 0 q12 10 24 0 q12 -8 24 0 q12 12 24 0 q12 -6 24 0 q12 10 24 0 V80 H0 Z"
+                />
+              </g>
+            </g>
+            <rect
+              x="3"
+              y="3"
+              width="114"
+              height="50"
+              rx="25"
+              fill="none"
+              stroke="#fafafa"
+              stroke-width="3.5"
+            />
+          </svg>
+
+          <h1 class="rise">Tell Windows what to do.</h1>
+          <p class="lede rise">
+            Scend opens apps, clicks buttons and types for you from a small bar
+            that floats over whatever you’re working in. Speak or type.
+          </p>
+
+          <div class="actions rise">
+            <a class="button" href="#download">Download for Windows</a>
+            <a
+              class="button ghost"
+              href="https://github.com/singhh-piyush/scend"
+              >View on GitHub</a
+            >
+          </div>
+          <p class="fine rise">Free and open source. MIT license.</p>
+
+          <div class="bar rise" aria-hidden="true">
+            <span class="bar-mark"></span>
+            <span class="bar-text"
+              ><span class="bar-typed">open downloads</span
+              ><span class="caret"></span
+            ></span>
+            <span class="bar-status">Done</span>
+            <kbd class="bar-key">Ctrl Space</kbd>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap">
+        <!--
+      TODO: Swap in the real-UI hero image and the short looping demo when they land.
+      Keep the poster as the still image. Prefer a muted MP4 over a GIF for size:
+        <video class="demo-video" autoplay muted loop playsinline preload="metadata"
+               poster="images/hero-1920x1080.png" width="1920" height="1080"
+               aria-label="Scend opening the Downloads folder from the command bar">
+          <source src="images/demo.mp4" type="video/mp4">
+        </video>
+      With prefers-reduced-motion, main.js pauses autoplaying video.
+    -->
+        <figure class="demo reveal">
+          <div class="frame">
+            <img
+              src="images/hero-1920x1080.png"
+              width="1920"
+              height="1080"
+              alt="Scend Home with “Open Downloads” typed in the command bar and a finished built-in command in the session list."
+            />
+          </div>
+          <figcaption>
+            Home, with a built-in command that ran without an account or a
+            model.
+          </figcaption>
+        </figure>
+      </div>
+
+      <section id="features" aria-labelledby="features-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <h2 id="features-title">One bar for every app</h2>
+            <p>
+              Press the shortcut, say or type the task, and Scend does it in the
+              app you already have open.
+            </p>
+          </div>
+          <ul class="points">
+            <li class="card reveal">
+              <h3>Works across your apps</h3>
+              <p>
+                Open Notepad, switch windows, press a shortcut, scroll a long
+                page or take a screenshot. Type <code>show numbers</code> to
+                label what’s on screen, then <code>click 2</code>.
+              </p>
+            </li>
+            <li class="card reveal">
+              <h3>You stay in control</h3>
+              <p>
+                Choose whether Scend asks before everything, only before risky
+                actions, or not at all. Some actions always wait for you.
+                <kbd>Esc</kbd> pauses, and <b>Stop</b> ends the session.
+              </p>
+            </li>
+            <li class="card reveal">
+              <h3>Choose your model</h3>
+              <p>
+                Exact commands run offline with nothing to set up. Connect a
+                hosted or local model when you want voice or questions about the
+                screen.
+              </p>
+            </li>
+          </ul>
+          <div class="split">
+            <div class="card reveal">
+              <h3>Preview before it acts</h3>
+              <p>
+                Turn on <b>Simulate actions</b> to see the first steps Scend
+                plans before anything moves.
+              </p>
+            </div>
+            <div class="card reveal">
+              <h3>Save a task, run it again</h3>
+              <p>
+                Keep a
+                <a
+                  href="https://github.com/singhh-piyush/scend/blob/main/docs/commands.md#save-and-replay-a-workflow"
+                  >workflow</a
+                >
+                and fill in new values each time you replay it.
+              </p>
+            </div>
+            <div class="card reveal">
+              <h3>Plug in a coding agent</h3>
+              <p>
+                The local
+                <a
+                  href="https://github.com/singhh-piyush/scend/blob/main/docs/mcp.md"
+                  >MCP server</a
+                >
+                asks you before each screen look and each desktop action.
+              </p>
+            </div>
+            <div class="card reveal">
+              <h3>Voice from the keyboard</h3>
+              <p>
+                With the bar focused, <kbd>Ctrl</kbd>+<kbd>D</kbd> starts voice
+                input or toggles the mic.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="start" aria-labelledby="start-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <h2 id="start-title">Your first two minutes</h2>
+            <p>No account and no model needed to start.</p>
+          </div>
+          <ol class="steps">
+            <li class="reveal">
+              <h3>Finish setup</h3>
+              <p>
+                Choose <b>Skip for now</b>, continue past <b>Voice</b>, keep
+                <b>Ask for risky actions</b> and press <b>Start</b>.
+              </p>
+            </li>
+            <li class="reveal">
+              <h3>Run a command</h3>
+              <p>
+                In Home, type <code>open downloads</code> and press
+                <kbd>Enter</kbd>. File Explorer opens your Downloads folder.
+              </p>
+            </li>
+            <li class="reveal">
+              <h3>Use it anywhere</h3>
+              <p>
+                Press the shortcut from setup, usually
+                <kbd>Ctrl</kbd>+<kbd>Space</kbd>, in another app. Try
+                <code>scroll down</code> on a long page.
+              </p>
+            </li>
+            <li class="reveal">
+              <h3>Add a model</h3>
+              <p>
+                Pick a connection in <b>Settings → Model</b>, check
+                <b>Settings → Voice</b>, then ask “Where is the export button?”
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="models" aria-labelledby="models-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <h2 id="models-title">Bring the model you like</h2>
+            <p>
+              Scend and its built-in commands are free. Local models run on your
+              own hardware. Hosted providers may charge for requests, audio and
+              screen updates.
+            </p>
+          </div>
+          <div
+            class="table-scroll models reveal"
+            role="region"
+            aria-labelledby="models-title"
+            tabindex="0"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">If you want</th>
+                  <th scope="col">Connect</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Exact typed commands</th>
+                  <td>Built in, works offline</td>
+                </tr>
+                <tr>
+                  <th scope="row">To use a ChatGPT plan with Codex access</th>
+                  <td>ChatGPT through the Codex CLI</td>
+                </tr>
+                <tr>
+                  <th scope="row">A live voice session</th>
+                  <td>Gemini Live, OpenRouter Live or OpenAI Realtime</td>
+                </tr>
+                <tr>
+                  <th scope="row">A choice of hosted models</th>
+                  <td>OpenRouter, DeepSeek or Vercel AI Gateway</td>
+                </tr>
+                <tr>
+                  <th scope="row">Local vision and speech</th>
+                  <td>Ollama or MonstarX Studio with Whisper</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="more reveal">
+            <a
+              href="https://github.com/singhh-piyush/scend/blob/main/docs/local.md"
+              >Local setup</a
+            >
+            ·
+            <a
+              href="https://github.com/singhh-piyush/scend/blob/main/docs/costs.md"
+              >Provider costs</a
+            >
+          </p>
+        </div>
+      </section>
+
+      <section id="compare" aria-labelledby="compare-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <h2 id="compare-title">Open, so you can check</h2>
+            <p>
+              What to look for in any desktop agent, and where Scend stands.
+            </p>
+          </div>
+          <div
+            class="table-scroll reveal"
+            role="region"
+            aria-labelledby="compare-title"
+            tabindex="0"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">What to check</th>
+                  <th scope="col">Scend</th>
+                  <th scope="col">Closed desktop agents</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Source and review</th>
+                  <td>Read the code and build it yourself</td>
+                  <td>Source access depends on the vendor</td>
+                </tr>
+                <tr>
+                  <th scope="row">Desktop support</th>
+                  <td>Windows, with KDE Plasma in development</td>
+                  <td>Check supported systems and sessions</td>
+                </tr>
+                <tr>
+                  <th scope="row">Offline use</th>
+                  <td>Built-in commands and local models</td>
+                  <td>Check which features need a service</td>
+                </tr>
+                <tr>
+                  <th scope="row">Approvals</th>
+                  <td>Read the rules and test them locally</td>
+                  <td>Check the vendor’s controls and defaults</td>
+                </tr>
+                <tr>
+                  <th scope="row">Testing</th>
+                  <td>Run the Windows task bench yourself</td>
+                  <td>Look for tests you can repeat</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="privacy" aria-labelledby="privacy-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <h2 id="privacy-title">What leaves your computer</h2>
+            <p>It depends on the connection you pick.</p>
+          </div>
+          <div class="split">
+            <div class="card reveal">
+              <h3>Stays on your PC</h3>
+              <ul>
+                <li>Exact built-in commands run locally.</li>
+                <li>
+                  With local Whisper, speech recognition runs on your computer.
+                </li>
+                <li>
+                  Settings, workflow templates and task summaries are stored
+                  locally and can be plain text.
+                </li>
+                <li>Saved API keys use system encryption where available.</li>
+              </ul>
+            </div>
+            <div class="card reveal">
+              <h3>Can go to a hosted model</h3>
+              <ul>
+                <li>Your request, screenshots, audio and action results.</li>
+                <li>
+                  Live models can receive audio and screen updates between
+                  requests.
+                </li>
+                <li>Simulation can still send data to the provider.</li>
+                <li>
+                  Control names and window titles only if you turn that on.
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div class="note reveal">
+            <p>
+              <b>Muting the mic can leave live screen sharing on.</b> Use
+              <b>Stop</b> to end the session.
+            </p>
+          </div>
+          <p class="more reveal">
+            <a href="privacy/">Read the privacy page</a>
+          </p>
+        </div>
+      </section>
+
+      <section id="bench" aria-labelledby="bench-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <h2 id="bench-title">Tested on a real desktop</h2>
+            <p>
+              The desktop bench runs twenty everyday Windows tasks through the
+              real app with your own connection: Calculator, Notepad, Paint,
+              File Explorer and the clipboard. Each result is checked from the
+              system, never by a model. Run it on your PC and compare models
+              yourself.
+            </p>
+          </div>
+          <p class="more reveal">
+            <code>npm run bench:desktop</code> ·
+            <a
+              href="https://github.com/singhh-piyush/scend/blob/main/docs/benchmarks/desktop-bench.md"
+              >How the bench works</a
+            >
+          </p>
+        </div>
+      </section>
+
+      <section id="download" aria-labelledby="download-title">
+        <div class="wrap">
+          <div class="section-head reveal">
+            <h2 id="download-title">Get Scend</h2>
+            <p>
+              Windows installers for x64 and ARM64 are published on GitHub
+              Releases with a <code>SHA256SUMS</code> file. The installer is
+              unsigned, so check its hash before you open it.
+            </p>
+          </div>
+          <div class="split">
+            <div class="card reveal">
+              <h3>Windows installer</h3>
+              <p>
+                Download the installer for your PC and
+                <code>SHA256SUMS</code> from the same release.
+              </p>
+              <p class="actions-left">
+                <a
+                  class="button"
+                  href="https://github.com/singhh-piyush/scend/releases"
+                  >Open GitHub Releases</a
+                >
+              </p>
+              <p>
+                <a href="https://github.com/singhh-piyush/scend#download"
+                  >How to verify the installer</a
+                >
+              </p>
+            </div>
+            <div class="card reveal">
+              <h3>Build from source</h3>
+              <p>Needs Git, Node.js 24, npm and curl.</p>
+              <pre
+                class="cmd"
+              ><code>git clone https://github.com/singhh-piyush/scend.git
+cd scend
+npm ci
+npm run driver
+npm start</code></pre>
+            </div>
+          </div>
+          <p class="more reveal">
+            Known issues: <b>Show Scend in recordings</b> doesn’t fully work in
+            OBS, and Scend’s windows can disappear while the agent drags an
+            item. KDE Plasma on Wayland is
+            <a
+              href="https://github.com/singhh-piyush/scend/blob/main/docs/linux.md"
+              >in development</a
+            >.
+          </p>
+        </div>
+      </section>
+
+      <section class="cta" id="contribute" aria-labelledby="contribute-title">
+        <div class="wrap reveal">
+          <h2 id="contribute-title">Help build it</h2>
+          <p>
+            Next up: KDE Plasma on Wayland, drawing on screen and better local
+            models. Pick a good first issue or bring an idea to Discussions.
+          </p>
+          <div class="actions">
+            <a
+              class="button"
+              href="https://github.com/singhh-piyush/scend/blob/main/CONTRIBUTING.md"
+              >Contribute on GitHub</a
+            >
+            <a
+              class="button ghost"
+              href="https://github.com/singhh-piyush/scend/labels/good%20first%20issue"
+              >Good first issues</a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap">
+        <nav aria-label="Footer">
+          <a href="https://github.com/singhh-piyush/scend">GitHub</a>
+          <a href="privacy/">Privacy</a>
+          <a href="https://github.com/singhh-piyush/scend/blob/main/SECURITY.md"
+            >Security</a
+          >
+          <a
+            href="https://github.com/singhh-piyush/scend/blob/main/CHANGELOG.md"
+            >Changelog</a
+          >
+          <a href="https://github.com/singhh-piyush/scend/issues/new/choose"
+            >Report a bug</a
+          >
+        </nav>
+        <p>
+          Scend is based on
+          <a href="https://github.com/elreco/opendive">OpenDive</a> by elreco, a
+          fork of <a href="https://github.com/saadkamal/opensky">Opensky</a> by
+          Saad Kamal.
+        </p>
+        <p>
+          <a href="https://github.com/singhh-piyush/scend/blob/main/LICENSE"
+            >MIT license</a
+          >
+          ·
+          <a
+            href="https://github.com/singhh-piyush/scend/blob/main/docs/credits.md"
+            >Credits and notices</a
+          >
+        </p>
+        <p>
+          Copyright 2026 Saad Kamal and Opensky contributors.<br />Copyright
+          2026 elreco and OpenDive contributors.<br />Copyright 2026 Scend
+          contributors.
+        </p>
+      </div>
+    </footer>
+    <script src="main.js" defer></script>
+  </body>
+</html>
