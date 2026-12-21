@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Scend privacy</title>
+    <meta
+      name="description"
+      content="What Scend sends to a model connection, what it stores on your computer, and how to reach us."
+    />
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" href="../assets/icon.svg" type="image/svg+xml" />
+    <link
+      rel="icon"
+      href="../assets/favicon-32.png"
+      sizes="32x32"
+      type="image/png"
+    />
+    <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
+    <link rel="stylesheet" href="../style.css" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Scend" />
+    <meta property="og:title" content="Scend privacy" />
+    <meta
+      property="og:description"
+      content="What Scend sends to a model connection, what it stores on your computer, and how to reach us."
+    />
+    <meta
+      property="og:image"
+      content="https://singhh-piyush.github.io/scend/images/social-1280x640.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:image"
+      content="https://singhh-piyush.github.io/scend/images/social-1280x640.png"
+    />
+    <link
+      rel="canonical"
+      href="https://singhh-piyush.github.io/scend/privacy/"
+    />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="../" aria-label="Scend home">
+          <img src="../assets/icon.svg" alt="" width="32" height="32" />
+          <span>Scend</span>
+        </a>
+        <nav class="site-nav" aria-label="Main">
+          <a href="../#features">Features</a>
+          <a href="../privacy/" aria-current="page">Privacy</a>
+          <a href="https://github.com/singhh-piyush/scend">GitHub</a>
+          <a class="button" href="../#download">Download</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="wrap prose">
+      <h1>Privacy</h1>
+      <p class="lede">
+        Scend runs on your computer. What it sends anywhere depends on the
+        connection you choose. Exact built-in commands run locally and send
+        nothing.
+      </p>
+      <p>
+        Use <b>Stop</b> in the bar or tray to end a task and its sharing
+        session. Muting the mic can leave live screen sharing on. If you turned
+        on automatic listening, a session can start when Scend opens.
+      </p>
+
+      <h2>Data sent to a connection</h2>
+      <p>
+        A model request can contain what you typed or said, screenshots, earlier
+        messages and the results of desktop actions. A live model can receive
+        audio and screen updates between requests. With local Whisper, speech
+        recognition happens on your computer, but requests that need a hosted
+        model can still send the transcript and a screenshot. Optional cloud
+        speech can receive up to 3,000 characters of each reply.
+        <a
+          href="https://github.com/singhh-piyush/scend/blob/main/SECURITY.md#what-is-sent"
+          >Security</a
+        >
+        lists the connection details.
+      </p>
+      <p>
+        <b>Share control names with the model</b> is off by default. When it’s
+        on, a model can receive accessibility labels and window titles. Windows
+        tasks can also send hints for up to three folders you mention by path.
+        The first look includes the entries you named. Later hints report
+        additions, removals, renames and size changes at the top level only.
+        Hints leave out unchanged items, full paths, exact sizes and file
+        contents. Screenshots, your request and approved action results can
+        still contain private information.
+      </p>
+
+      <h2>Data stored on your computer</h2>
+      <p>
+        Settings, workflow templates, preference notes and task summaries can be
+        stored as plain text. Saved API keys use system encryption where it’s
+        available. Remove saved keys and clear history before you share an app
+        profile. Any hosted service you connect has its own retention policy for
+        the data Scend sends it.
+      </p>
+
+      <h2>No tracking on this site</h2>
+      <p>
+        This website sets no cookies, runs no analytics and loads nothing from
+        other servers. It is hosted on GitHub Pages, which may keep server logs
+        under
+        <a
+          href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
+          >GitHub’s privacy statement</a
+        >.
+      </p>
+
+      <h2>Reporting</h2>
+      <p>
+        To report model output, include a redacted example and your Scend
+        version. For security issues, see
+        <a href="https://github.com/singhh-piyush/scend/blob/main/SECURITY.md"
+          >Security</a
+        >.
+      </p>
+
+      <h2>Contact</h2>
+      <p>
+        Send privacy and security questions privately through
+        <a href="https://github.com/singhh-piyush/scend/security/advisories/new"
+          >GitHub private vulnerability reporting</a
+        >. For anything else,
+        <a href="https://github.com/singhh-piyush/scend/issues/new/choose"
+          >open an issue</a
+        >.
+      </p>
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Scend is based on
+          <a href="https://github.com/elreco/opendive">OpenDive</a> by elreco, a
+          fork of <a href="https://github.com/saadkamal/opensky">Opensky</a> by
+          Saad Kamal.
+        </p>
+        <p>
+          <a href="https://github.com/singhh-piyush/scend/blob/main/LICENSE"
+            >MIT license</a
+          >
+          ·
+          <a
+            href="https://github.com/singhh-piyush/scend/blob/main/docs/credits.md"
+            >Credits and notices</a
+          >
+        </p>
+        <p>
+          Copyright 2026 Saad Kamal and Opensky contributors.<br />Copyright
+          2026 elreco and OpenDive contributors.<br />Copyright 2026 Scend
+          contributors.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
