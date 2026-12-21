@@ -107,4 +107,26 @@ function keepAboveApps(win, platform = process.platform) {
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 }
 
-module.exports = { Visibility, watchActiveWindow, keepAboveApps };
+// Raises the visible windows, last one on top, again and again until the
+// returned function is called.
+function keepRaising(windows, raise, intervalMs = 10) {
+  const all = () => {
+    for (const win of windows())
+      if (win && !win.isDestroyed() && win.isVisible())
+        // Electron gives the handle as bytes. user32 needs the number: given
+        // the bytes it takes their address, and quietly does nothing.
+        raise(win.getNativeWindowHandle().readBigUInt64LE());
+  };
+  const timer = setInterval(all, intervalMs);
+  return () => {
+    clearInterval(timer);
+    all();
+  };
+}
+
+module.exports = {
+  Visibility,
+  watchActiveWindow,
+  keepAboveApps,
+  keepRaising,
+};
