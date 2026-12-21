@@ -15,10 +15,10 @@ function applyPreferences(saved) {
   displayModel(saved.provider, saved.models[saved.provider]);
 }
 function openSettings(view = "settings", draft) {
-  dive.send("openDesktop", view, draft);
+  scend.send("openDesktop", view, draft);
 }
 
-dive
+scend
   .invoke("settings")
   .then(async (saved) => {
     setUiLanguage(saved.locale);

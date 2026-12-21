@@ -23,16 +23,17 @@ for (const [bridge, files] of [
     bridge + " exposes every required invoke channel and no decision channels",
     () => {
       const source = read(bridge);
+      assert.match(source, /exposeInMainWorld\("scend",/);
       const used = new Set(
         files.flatMap((file) =>
-          [...read(file).matchAll(/dive\s*\.invoke\(\s*"([A-Za-z]+)"/gu)].map(
+          [...read(file).matchAll(/scend\s*\.invoke\(\s*"([A-Za-z]+)"/gu)].map(
             (m) => m[1],
           ),
         ),
       );
       for (const name of used)
         assert.ok(source.includes('"' + name + '"'), name);
-      assert.doesNotMatch(source, /opendive:review|review:opened/);
+      assert.doesNotMatch(source, /scend:review|review:opened/);
       if (bridge === "preload.js")
         assert.doesNotMatch(source, /"save"|"whisperInstall"|"setupProgress"/);
       else {

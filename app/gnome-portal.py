@@ -200,7 +200,7 @@ class Desktop:
     def request(self, interface, method, signature, args, options, done, fail):
         """Send a portal request. The reply arrives later as a signal."""
         self.count += 1
-        token = "opendive%d_%d" % (os.getpid(), self.count)
+        token = "scend%d_%d" % (os.getpid(), self.count)
         sender = self.bus.get_unique_name()[1:].replace(".", "_")
         path = "%s/request/%s/%s" % (PATH, sender, token)
 
@@ -348,7 +348,7 @@ class Desktop:
             "CreateSession",
             "(a{sv})",
             (),
-            {"session_handle_token": V("s", "opendive%d" % os.getpid())},
+            {"session_handle_token": V("s", "scend%d" % os.getpid())},
             created,
             fail,
         )

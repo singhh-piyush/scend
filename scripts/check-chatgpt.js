@@ -94,7 +94,7 @@ app
       } else console.log("Background session. Testing provider only.");
     }
     await onBar(
-      "dive.send('command','Name the color of the sun in this icon in one word. Do not act.')",
+      "scend.send('command','Name the color of the sun in this icon in one word. Do not act.')",
     );
     for (let i = 0; i < 250; i++) {
       await wait(100);
@@ -102,7 +102,7 @@ app
       if (/\b(orange|red|coral|vermilion|amber|gold|yellow)\b/i.test(answer)) {
         if (target) assert(target.isFocused(), "Target did not regain focus");
         console.log("Received correct icon color");
-        await onBar("dive.send('stop')");
+        await onBar("scend.send('stop')");
         await wait(100);
         app.quit();
         return;

@@ -38,7 +38,7 @@ const video = document.createElement("video");
 video.muted = true;
 
 const bar = $("bar");
-const motion = barMotion(bar, dive.send);
+const motion = barMotion(bar, scend.send);
 let modelTitle = "";
 let reviewing = false,
   paused = false,
@@ -91,7 +91,7 @@ function leave() {
       playback.active
     )
       return;
-    dive.send("rest", token);
+    scend.send("rest", token);
     // Reset the inactive layers after the exit, before the next invocation.
     cancelResult();
     notice = "";
@@ -132,7 +132,7 @@ playback.change = (active) => {
 playback.unavailable = () =>
   status(tr("Voice unavailable. Check the reply voice in Settings."));
 function silenceReply() {
-  dive.send("silenceReader");
+  scend.send("silenceReader");
   playback.stop();
 }
 // Ctrl+D mutes. The bar says "Mic off"; it carries no mic button.
@@ -279,7 +279,7 @@ function fail(e) {
 }
 input.oninput = () => {
   refresh();
-  if (!prefs?.wayland && input.value.length === 1) dive.send("warm");
+  if (!prefs?.wayland && input.value.length === 1) scend.send("warm");
 };
 input.onkeydown = (event) => {
   if (
@@ -296,12 +296,12 @@ input.onkeydown = (event) => {
 $("dismiss").onclick = focusInput;
 $("result").onclick = () => {
   leave();
-  dive.send("openDesktop", "home");
+  scend.send("openDesktop", "home");
 };
 $("whisperGuide").onclick = async () => {
   const attempt = whisperAttempt;
   try {
-    await dive.invoke("localGuide", "whisper");
+    await scend.invoke("localGuide", "whisper");
   } catch (error) {
     if (attempt === whisperAttempt) fail(error);
   }
@@ -311,7 +311,7 @@ $("whisperCheck").onclick = async () => {
   $("whisperCheck").disabled = true;
   const attempt = whisperAttempt;
   try {
-    const problem = await dive.invoke("checkWhisper");
+    const problem = await scend.invoke("checkWhisper");
     if (attempt !== whisperAttempt) return;
     if (problem) status(problem, true);
     else status(tr("Whisper ready. Press the mic to talk."));
@@ -349,7 +349,7 @@ function reset() {
 }
 async function startVoice(automatic) {
   const v = version;
-  const session = await dive.invoke("voice", automatic);
+  const session = await scend.invoke("voice", automatic);
   if (v !== version || !session) return;
   clearTimeout(restTimer);
   invoked = true;
@@ -366,7 +366,7 @@ async function startVoice(automatic) {
   for (const track of mic.getAudioTracks()) track.enabled = !muted;
   function audioFailed() {
     if (v !== version) return;
-    dive.send("stop", "microphone");
+    scend.send("stop", "microphone");
     reset();
   }
   const track = mic.getAudioTracks()[0];
@@ -410,7 +410,7 @@ async function startVoice(automatic) {
       refresh();
     }
     // Keep synthesized replies out of a non-Live microphone turn.
-    if (!playback.reading) dive.send("audio", e.data);
+    if (!playback.reading) scend.send("audio", e.data);
     paint = !paint;
     if (!paint || !meter || document.hidden) return;
     meter.getByteFrequencyData(bins);
@@ -436,11 +436,11 @@ $("command").onsubmit = async (e) => {
     clearTimeout(startErrorTimer);
     preview("");
     $("command").classList.add("submitted");
-    dive.send("command", input.value);
+    scend.send("command", input.value);
     input.value = "";
     refresh();
   } else if (prefs?.wayland) return;
-  else if (voice) dive.send("stop");
+  else if (voice) scend.send("stop");
   else await beginVoice();
 };
 // A second press while voice is still connecting would open another
@@ -461,7 +461,7 @@ async function beginVoice(automatic = false) {
     // Stop can close the AudioContext while addModule is still loading.
     // A cancelled start must never shut down the next recording.
     if (requested !== version) return;
-    dive.send("stop");
+    scend.send("stop");
     startErrorTimer = setTimeout(() => {
       invoked = true;
       clearTimeout(restTimer);
@@ -472,11 +472,11 @@ async function beginVoice(automatic = false) {
   }
 }
 
-$("stop").onclick = () => dive.send("stop");
+$("stop").onclick = () => scend.send("stop");
 // Right-click the bar for Stop, Settings and Quit.
 bar.addEventListener("contextmenu", (event) => {
   event.preventDefault();
-  if (event.isTrusted) dive.send("pillMenu");
+  if (event.isTrusted) scend.send("pillMenu");
 });
 document.onkeydown = (e) => {
   if (e.isComposing) return;
@@ -515,16 +515,16 @@ document.onkeydown = (e) => {
     !e.shiftKey
   ) {
     e.preventDefault();
-    if (!e.repeat) dive.send("quit");
+    if (!e.repeat) scend.send("quit");
     return;
   }
   if (e.key === "Escape") {
     if (voice || busy || changing || paused || playback.active)
-      dive.send("stop");
+      scend.send("stop");
     else {
       cancelResult();
       dismissed = true;
-      dive.send("hide");
+      scend.send("hide");
       leave();
     }
   }
@@ -543,7 +543,7 @@ function capture() {
     }
     display = s;
     s.getVideoTracks()[0].onended = () => {
-      if (s === display) dive.send("stop");
+      if (s === display) scend.send("stop");
     };
     video.srcObject = s;
     await video.play();
@@ -630,7 +630,7 @@ async function media(kind, arg, fresh = false) {
   return kind === "crop" ? c.toDataURL() : c.toDataURL("image/jpeg", 0.78);
 }
 
-dive.on("ui", async (name, data, token) => {
+scend.on("ui", async (name, data, token) => {
   if (token !== undefined && token !== generation) {
     generation = token;
     clearTimeout(restTimer);
@@ -769,13 +769,13 @@ dive.on("ui", async (name, data, token) => {
       break;
     case "media":
       try {
-        dive.send(
+        scend.send(
           "result",
           data.id,
           await media(data.kind, data.arg, data.fresh),
         );
       } catch (e) {
-        dive.send("result", data.id, null, e.message);
+        scend.send("result", data.id, null, e.message);
       }
   }
 });

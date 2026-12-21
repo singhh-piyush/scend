@@ -18,7 +18,7 @@ $("guideBack").onclick = () => {
   $("chooseSetup").focus();
 };
 $("guideDocs").onclick = () =>
-  dive
+  scend
     .invoke(
       "localGuide",
       guideRoute === "chat"
@@ -89,8 +89,8 @@ async function suggest(route, choice) {
         const [models, local] = await Promise.all([
           selected() === id && choices.length
             ? choices
-            : dive.invoke("account", false).catch(() => []),
-          dive.invoke("gatewayModels", id),
+            : scend.invoke("account", false).catch(() => []),
+          scend.invoke("gatewayModels", id),
         ]);
         const voiceModel =
           models.find((m) => m.audio && m.preferred) ||
@@ -111,7 +111,7 @@ async function suggest(route, choice) {
               "Audio stays here with Whisper. ChatGPT gets text and screenshots when needed. Plan limits apply.",
             );
       } else {
-        const local = await dive.invoke("localSetup");
+        const local = await scend.invoke("localSetup");
         id = choice || providers.find((p) => local[p]) || "ollama";
         model = local[id];
         speech = local.speech;

@@ -29,7 +29,7 @@ const allowed = [
   "getKey",
   "startTask",
 ];
-contextBridge.exposeInMainWorld("dive", {
+contextBridge.exposeInMainWorld("scend", {
   on(fn) {
     ipc.on("desktop", (_, name, value) => fn(name, value));
   },

@@ -13,7 +13,7 @@ const scendTheme = "app.scend.cursor";
 // ends or pauses.
 const holdMs = 0;
 const endMs = 900;
-// The Sunset theme was replaced by Scend's own; a saved "sunset" means it.
+// Keep the legacy "sunset" value for profiles saved before the Scend theme.
 const cursorTheme = (value) => (value === "default" ? "default" : "scend");
 const env = { DO_NOT_TRACK: "1" };
 for (const k of [

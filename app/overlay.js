@@ -1,5 +1,5 @@
-dive.on("clear", () => document.body.replaceChildren());
-dive.on("mark", (s) => {
+scend.on("clear", () => document.body.replaceChildren());
+scend.on("mark", (s) => {
   if (s.action === "numbers") {
     document.body.replaceChildren(
       ...s.points.map(({ x, y }, i) => {

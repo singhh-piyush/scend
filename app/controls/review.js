@@ -442,8 +442,8 @@ function approve(
       clearTimeout(timer);
       for (const t of timers) clearTimeout(t);
       signal.removeEventListener("abort", cancel);
-      ipcMain.off("opendive:review", respond);
-      ipcMain.off("opendive:painted", painted);
+      ipcMain.off("scend:review", respond);
+      ipcMain.off("scend:painted", painted);
       ipcMain.off("review:opened", opened);
       ipcMain.off("review:height", resized);
       if (registered) globalShortcut.unregister(shortcut);
@@ -512,8 +512,8 @@ function approve(
           cancel();
         }, 24000);
     signal.addEventListener("abort", cancel, { once: true });
-    ipcMain.on("opendive:review", respond);
-    ipcMain.on("opendive:painted", painted);
+    ipcMain.on("scend:review", respond);
+    ipcMain.on("scend:painted", painted);
     ipcMain.on("review:opened", opened);
     ipcMain.on("review:height", resized);
     panel.webContents.once("preload-error", cancel);

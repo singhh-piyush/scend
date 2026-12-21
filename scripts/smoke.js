@@ -428,7 +428,7 @@ app
     await check(
       '!$("replyOptions").hidden && $("speakReplies").checked && !$("geminiVoice").disabled',
     );
-    if (await run('dive.invoke("activity").then(a=>a.windowSupport)')) {
+    if (await run('scend.invoke("activity").then(a=>a.windowSupport)')) {
       await run('$("listWindows").click()');
       await check('$("workWindow").options.length===2');
       await run('$("workWindow").selectedIndex=1;$("workWindow").onchange()');
@@ -442,20 +442,20 @@ app
       console.log("Background target picker and exit passed");
     }
     await run("refreshActivity(true)");
-    await onBar('dive.send("command","scroll down")');
+    await onBar('scend.send("command","scroll down")');
     await checkBar('message.includes("Nothing executed")');
-    const history = await run('dive.invoke("activity")');
+    const history = await run('scend.invoke("activity")');
     assert(history.simulation);
     assert.equal(history.entries[0].steps[0].state, "Preview");
     assert.equal(history.entries[0].steps[0].action, "scroll");
     await onBar(
-      'status("");dive.send("command","visit https://excalidraw.com/")',
+      'status("");scend.send("command","visit https://excalidraw.com/")',
     );
     await checkBar(
       'message.includes("excalidraw.com") && message.includes("Nothing executed")',
     );
     assert.equal(
-      (await run('dive.invoke("activity")')).entries[0].steps[0].state,
+      (await run('scend.invoke("activity")')).entries[0].steps[0].state,
       "Preview",
     );
     await run("listTasks()");
@@ -477,11 +477,11 @@ app
           urls.push(...args.urls);
         };
         await onBar(
-          'status("");dive.send("command","visit https://excalidraw.com/")',
+          'status("");scend.send("command","visit https://excalidraw.com/")',
         );
         await checkBar('message.includes("Website requested")');
         assert.deepEqual(urls, ["https://excalidraw.com/"]);
-        const activity = await run('dive.invoke("activity")');
+        const activity = await run('scend.invoke("activity")');
         assert.equal(activity.entries[0].steps[0].state, "Sent");
         assert.doesNotMatch(JSON.stringify(activity), /excalidraw/i);
         console.log(
@@ -493,19 +493,19 @@ app
       }
     }
     assert.deepEqual(
-      (await run('dive.invoke("activity","clear")')).entries,
+      (await run('scend.invoke("activity","clear")')).entries,
       [],
     );
     await onBar('status("")');
     await run('$("geminiVoice").value="Kore"; $("geminiVoice").onchange()');
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.geminiVoice)'),
+      await run('scend.invoke("settings").then(p=>p.geminiVoice)'),
       "Kore",
     );
     await run('$("speakReplies").click()');
     await check('!$("speakReplies").disabled && $("geminiVoice").disabled');
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.speakReplies)'),
+      await run('scend.invoke("settings").then(p=>p.speakReplies)'),
       false,
     );
     await run('$("speakReplies").click()');
@@ -574,7 +574,7 @@ app
     // preference must work without a saved connection or an API key.
     assert.equal(await run('$("shareControls").checked'), false);
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.shareControls)'),
+      await run('scend.invoke("settings").then(p=>p.shareControls)'),
       false,
     );
     assert.equal(await run('$("pointerMode").value'), "adaptive");
@@ -582,7 +582,7 @@ app
       '$("pointerMode").value="controller"; $("pointerMode").onchange()',
     );
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.pointerMode)'),
+      await run('scend.invoke("settings").then(p=>p.pointerMode)'),
       "controller",
     );
     assert.equal(
@@ -608,7 +608,7 @@ app
           await run('$("' + key + '").click()');
           await check('!$("' + key + '").disabled');
           assert.equal(
-            await run('dive.invoke("settings").then(p=>p.' + key + ")"),
+            await run('scend.invoke("settings").then(p=>p.' + key + ")"),
             enabled,
           );
         }
@@ -663,7 +663,7 @@ app
     for (const theme of ["default", "scend"]) {
       await run(`$("cuaTheme").value="${theme}"; $("cuaTheme").onchange()`);
       assert.equal(
-        await run('dive.invoke("settings").then(p=>p.cuaTheme)'),
+        await run('scend.invoke("settings").then(p=>p.cuaTheme)'),
         theme,
       );
     }
@@ -672,7 +672,7 @@ app
       await check('!$("showCursor").disabled');
       assert.equal(await run('$("cursorOptions").hidden'), !enabled);
       assert.equal(
-        await run('dive.invoke("settings").then(p=>p.showCursor)'),
+        await run('scend.invoke("settings").then(p=>p.showCursor)'),
         enabled,
       );
     }
@@ -690,14 +690,14 @@ app
       await run('$("startAtLogin").checked=true;$("startAtLogin").onchange()');
       await check('!$("startAtLogin").disabled');
       assert.equal(
-        await run('dive.invoke("settings").then(p=>p.startAtLogin)'),
+        await run('scend.invoke("settings").then(p=>p.startAtLogin)'),
         true,
       );
       assert.match(fs.readFileSync(entry, "utf8"), / --login$/m);
       await run('$("startAtLogin").checked=false;$("startAtLogin").onchange()');
       await check('!$("startAtLogin").disabled');
       assert.equal(
-        await run('dive.invoke("settings").then(p=>p.startAtLogin)'),
+        await run('scend.invoke("settings").then(p=>p.startAtLogin)'),
         false,
       );
       assert.equal(fs.existsSync(entry), false);
@@ -705,7 +705,7 @@ app
       const blocking = require("node:path").join(xdg, "autostart");
       fs.rmSync(blocking, { recursive: true, force: true });
       fs.writeFileSync(blocking, "not a folder");
-      const broken = await run('dive.invoke("settings")');
+      const broken = await run('scend.invoke("settings")');
       assert.equal(broken.startAtLogin, false);
       assert.match(broken.startAtLoginError, /autostart/);
       await run("openSettings()");
@@ -713,7 +713,7 @@ app
       assert.match(await run('$("loginError").textContent'), /autostart/);
       await run('$("back").click()');
       fs.rmSync(blocking);
-      const healed = await run('dive.invoke("settings")');
+      const healed = await run('scend.invoke("settings")');
       assert.equal(healed.startAtLoginError, "");
       await run("openSettings()");
       assert.equal(await run('$("startAtLogin").disabled'), false);
@@ -724,7 +724,7 @@ app
       console.log("Start at login needs an installed app on this platform");
     }
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.startedAtLogin)'),
+      await run('scend.invoke("settings").then(p=>p.startedAtLogin)'),
       false,
     );
     await run(
@@ -992,7 +992,7 @@ app
         (await desktop.webContents.capturePage()).toPNG(),
       );
     await run(
-      'closeSettings();dive.invoke("settings").then(saved=>{prefs=saved})',
+      'closeSettings();scend.invoke("settings").then(saved=>{prefs=saved})',
     );
     await check('$("settings").hidden');
     desktop.hide();
@@ -1234,11 +1234,11 @@ app
     desktop.hide();
     run = onBar;
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.provider)'),
+      await run('scend.invoke("settings").then(p=>p.provider)'),
       "ollama",
     );
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.models.ollama)'),
+      await run('scend.invoke("settings").then(p=>p.models.ollama)'),
       "qwen3-vl:8b-instruct",
     );
     if (!bar.isFocused()) invokeBar();
@@ -1246,11 +1246,11 @@ app
     await run('input.value="  ";preview("   ");clearPreview()');
     await check('input.matches(":placeholder-shown") && input.clientWidth>100');
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.language)'),
+      await run('scend.invoke("settings").then(p=>p.language)'),
       "ar",
     );
     assert.equal(
-      await run('dive.invoke("settings").then(p=>p.pointerMode)'),
+      await run('scend.invoke("settings").then(p=>p.pointerMode)'),
       "controller",
     );
     assert(!overlay.isVisible());
@@ -1502,9 +1502,9 @@ app
             };
             invokeBar();
             assert(bar.isFocused());
-            assert(await run('dive.invoke("voice")'));
+            assert(await run('scend.invoke("voice")'));
             assert(target.isFocused(), "Voice did not return to the target");
-            await run('dive.send("stop")');
+            await run('scend.send("stop")');
 
             // Simulate a failed first handoff and different OS fallback targets.
             const setFocusable = bar.setFocusable;
@@ -1529,7 +1529,7 @@ app
                 if (next) next.show();
                 else driver.active = () => null;
               };
-              const session = await run('dive.invoke("voice")');
+              const session = await run('scend.invoke("voice")');
               assert.equal(driver.active(), next ? other : null);
               speak();
               assert.equal(session, undefined);
@@ -1548,7 +1548,7 @@ app
             invokeBar();
             fallback = () => target.focus();
             bar.once("hide", assert.fail);
-            assert(await run('dive.invoke("voice")'));
+            assert(await run('scend.invoke("voice")'));
             assert(bar.isVisible() && !bar.isFocused());
             bar.off("hide", assert.fail);
             bar.setFocusable = setFocusable;
@@ -1575,7 +1575,7 @@ app
             driver.focus = focus;
             driver.typing = typing;
             screen.getCursorScreenPoint = cursor;
-            await run('dive.send("stop")');
+            await run('scend.send("stop")');
             transcript.resolve(Response.json({ text: "" }));
             dialog.destroy();
             target.destroy();
@@ -1747,7 +1747,7 @@ app
           for (let i = 0; i < 160 && overlay.isVisible(); i++) await wait(25);
         } else assert.deepEqual(marks, []);
         assert(!overlay.isVisible());
-        await onDesktop('dive.invoke("showCursor", false)');
+        await onDesktop('scend.invoke("showCursor", false)');
         assert(!overlay.isVisible());
         marks.length = 0;
         await run('message=""');
@@ -1757,7 +1757,7 @@ app
         assert.deepEqual(marks, []);
         assert(!overlay.isVisible());
         overlay.webContents.send = sendMark;
-        await onDesktop('dive.invoke("showCursor", true)');
+        await onDesktop('scend.invoke("showCursor", true)');
         console.log("Cua click dispatch does not create an Electron cursor");
       } finally {
         Object.assign(driver, saved);
@@ -1860,11 +1860,11 @@ app
     });
     // Persist the opt-in, then reload the actual renderer to test cold initialization.
     await onDesktop(
-      'dive.invoke("save",{provider:"chatgpt",model:"test-model",preferences:"",language:"auto",autoListen:true})',
+      'scend.invoke("save",{provider:"chatgpt",model:"test-model",preferences:"",language:"auto",autoListen:true})',
     );
     // A login launch must not start the microphone, screen sharing or Codex,
     // even when automatic listening is already saved from a manual launch.
-    const saved = await run('dive.invoke("settings")');
+    const saved = await run('scend.invoke("settings")');
     assert.equal(saved.autoListen, true);
     let settingsCalls = 0;
     ipcMain.removeHandler("settings");
@@ -1924,7 +1924,7 @@ app
     await check("!voice && !stream && !context");
     await run("beginVoice()");
     await run("window.abortOld(); window.oldStart");
-    await run('dive.invoke("settings")');
+    await run('scend.invoke("settings")');
     await check('voice && stream && context?.state==="running"');
     await run('$("stop").click()');
     await check("!voice && !stream && !context");

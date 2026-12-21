@@ -183,7 +183,7 @@ $("levels").onchange = (e) => {
   $("reviewMode").value = e.target.value;
 };
 async function advance(step) {
-  prefs = await dive.invoke("setupProgress", step, {
+  prefs = await scend.invoke("setupProgress", step, {
     skipped,
     reviewMode: $("reviewMode").value,
     localVoice: chatWhisper(),
@@ -209,7 +209,7 @@ async function setupNext(skip = false) {
         if (connectionProblem()) return;
         // Going back to Model must not apply an approval chosen on
         // the following screen before setup is complete.
-        prefs = await dive.invoke("save", {
+        prefs = await scend.invoke("save", {
           ...formPrefs(false),
           reviewMode: prefs.reviewMode,
           setupStep: 1,

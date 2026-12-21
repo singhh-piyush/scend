@@ -88,20 +88,20 @@ ipcRenderer.once("proposal", async (_, data) => {
         await image.decode();
       }
     } catch {
-      ipcRenderer.send("opendive:review", false);
+      ipcRenderer.send("scend:review", false);
       return;
     }
   }
   // The main process sizes the window to the card before showing it.
-  ipcRenderer.send("opendive:painted", natural());
+  ipcRenderer.send("scend:painted", natural());
   for (const id of ["allow", "cancel"])
     $(id).onclick = (event) => {
       if (!event.isTrusted) return;
       const answer = id === "allow" ? true : data.pause ? "stop" : false;
-      ipcRenderer.send("opendive:review", answer);
+      ipcRenderer.send("scend:review", answer);
     };
   $("stop").onclick = (event) => {
-    if (event.isTrusted) ipcRenderer.send("opendive:review", "stop");
+    if (event.isTrusted) ipcRenderer.send("scend:review", "stop");
   };
   $("more").onclick = async (event) => {
     if (!event.isTrusted) return;
