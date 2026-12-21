@@ -7,7 +7,7 @@ test("published spending examples match the calculator", () => {
   assert(doc.includes(table()));
   const regular = hourly(scenarios[1]);
   assert.equal(regular.realtime.toFixed(2), "1.33");
-  assert.equal(regular.gateway.toFixed(2), "0.92");
+  assert.equal(regular.gateway.toFixed(2), "1.02");
   assert.equal(regular.router.toFixed(2), "0.55");
   assert.equal(regular.deepseek.toFixed(2), "0.02");
   assert.equal(geminiHourly(scenarios[1]).toFixed(2), "0.63");

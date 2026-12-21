@@ -1,17 +1,15 @@
-# Scend privacy and AI reporting
+# Scend privacy
 
-Scend can control your desktop with your permissions. Close private windows before starting. **Stop** ends sharing and cancels pending work. Muting the microphone alone leaves the screen session running. Automatic listening can start a session when Scend opens.
+Use **Stop** in the bar or tray to end a task and its sharing session. Muting the mic can leave live screen sharing on. Automatic listening can start a session when Scend opens if you enabled it.
 
-## What the model receives
+## Data sent to a connection
 
-Your selected provider or local server can receive requests, screenshots, conversation context, tool results, transcripts and audio. A live connection can share updates during silence. Optional cloud speech sends up to 3,000 characters per reply to the selected speech provider.
+A model request can contain what you typed or said, screenshots, earlier messages, and desktop tool results. A live model can receive audio and screen updates between requests. With local Whisper, speech recognition happens on your computer. Requests that need a hosted model can still send the transcript and a screenshot. Optional cloud speech can receive up to 3,000 characters of each reply. See [Security](../SECURITY.md#what-is-sent) for the connection details.
 
-**Share control names with the model** is off by default. Turning it on allows accessibility labels and window titles that may include private text. On Windows it also enables folder hints for desktop tasks. Scend can compare the top level of up to three folders identified by drive paths in your request, including the parents of named files. The initial hint includes only explicitly named entries. Subsequent hints can include names added, removed, renamed or resized during the task, even by other apps. Scend can say whether Explorer hides extensions. Folder hints omit unchanged neighbours, full paths, sizes and file contents. Large or unreadable folders are skipped.
+**Share control names with the model** is off by default. With it on, a model can receive accessibility labels and window titles. Windows tasks can also send hints for up to three folders mentioned by path. The first observation includes entries you named. Later hints report additions, removals, renames, or size changes at the top level. Hints omit unchanged neighbours, full paths, exact sizes, and file contents. Screenshots, your request, and approved tool results can still contain private information.
 
-This switch only governs automatic hints. Your own request, images of open windows and tool results may already contain filenames, paths or other personal information. See [Security and privacy](../SECURITY.md) for details by connection.
+## Data stored on your computer
 
-## Local storage and reporting
+Settings, workflow templates, preference notes, and task summaries can be stored as plain text. Saved API keys use system encryption where available. Remove saved keys and clear history before sharing an app profile. A hosted service has its own retention policy for data Scend sends.
 
-Saved API keys use system encryption. Local settings, task history, instructions and workflow templates can contain plain text. Clear history and remove saved keys before sharing a profile. Your provider controls retention of data it receives.
-
-[Report AI output](https://github.com/singhh-piyush/scend/issues/new) with a redacted example, version and model only. Treat issues as public. Use the [private security channel](https://github.com/singhh-piyush/scend/security/advisories/new) for privacy or security incidents. Never post credentials or private screenshots.
+Report model output with a redacted example and the Scend version. See [Security](../SECURITY.md) for private vulnerability reporting at launch.

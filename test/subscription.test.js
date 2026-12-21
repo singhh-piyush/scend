@@ -114,7 +114,7 @@ test("ChatGPT pairs each hint with its own image and preserves the tool result",
 
 test("ChatGPT omits consecutive identical images after labels within one turn", async () => {
   const blue = screenshot("blue");
-  const red = screenshot("red");
+  const red = screenshot("circle-red");
   const frames = [blue, blue, red, red, blue, blue];
   const observed = [];
   const { bot } = client(Mock, {
@@ -162,7 +162,7 @@ function desktopCall(id, ...steps) {
 
 test("ChatGPT shows a changed screen again on the first unchanged wait only", async () => {
   const blue = screenshot("blue");
-  const red = screenshot("red");
+  const red = screenshot("circle-red");
   const wait = { action: "wait" };
   const click = { action: "click", x: 800, y: 200 };
   const frames = [blue, blue, red, red, red, blue, blue, blue];
@@ -199,7 +199,7 @@ test("ChatGPT shows a changed screen again on the first unchanged wait only", as
 
 test("ChatGPT drops a pending wait image on Stop and starts the next turn fresh", async () => {
   const late = Promise.withResolvers();
-  const red = screenshot("red");
+  const red = screenshot("circle-red");
   const frames = [screenshot("blue"), red, late.promise, red, red];
   const { bot } = client(Mock, { frame: async () => frames.shift() });
   const wait = { action: "wait" };

@@ -48,5 +48,8 @@ test("setup guidance covers target desktops and explains the Windows consent swi
   assert.match(read("README.md"), /KDE Plasma/);
   assert.match(read("docs/privacy.md"), /Share control names with the model/);
   assert.match(read("docs/privacy.md"), /unchanged neighbours/);
-  assert.match(read("app/main.js"), /blob\/main\/docs\/privacy\.md/);
+  assert.match(
+    read("app/main.js"),
+    /singhh-piyush\.github\.io\/scend\/privacy\//,
+  );
 });

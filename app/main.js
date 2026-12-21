@@ -1558,9 +1558,7 @@ function refreshTray() {
     {
       label: "Privacy / Confidentialité · Report AI content",
       click: () =>
-        shell.openExternal(
-          "https://github.com/singhh-piyush/scend/blob/main/docs/privacy.md",
-        ),
+        shell.openExternal("https://singhh-piyush.github.io/scend/privacy/"),
     },
     { label: tr("Quit Scend"), click: () => app.quit() },
   ]);
