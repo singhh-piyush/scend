@@ -592,7 +592,7 @@ test("ChatGPT waits for discovery before freezing tools in a thread", async () =
     bot.server.messages
       .find((m) => m.method === "thread/start")
       .p.dynamicTools.map((t) => t.name),
-    ["desktop", "narrate", "list_windows"],
+    ["desktop", "narrate", "annotate", "list_windows"],
   );
   bot.close();
 });
