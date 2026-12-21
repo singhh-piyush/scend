@@ -1784,6 +1784,8 @@ async function beginGlide(box, text) {
   ui("glide", true);
   if (!marks) overlay.setBounds(display.bounds);
   overlay.showInactive();
+  // The last reply may still be on screen. The box passes in front of it.
+  overlay.moveTop();
   const shown = once(ipcMain, "glideShown", {
     signal: AbortSignal.timeout(150),
   }).catch(() => {});
@@ -3604,7 +3606,11 @@ setupHandler("startTask", async (event, request, box) => {
   if (request.trim()) await beginGlide(box, request).catch(() => endGlide());
   desktop.hide(true);
   await show();
-  glide?.follow();
+  if (glide) {
+    // The pill, still clear, sits above the box so it can fade in over it.
+    bar.moveTop();
+    glide.follow();
+  }
   if (request.trim()) await submit(null, request);
   else ui("startMic");
   return true;
