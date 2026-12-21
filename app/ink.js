@@ -46,8 +46,8 @@ function ink(name, shade) {
   if (!name || name === "accent") return shadeOf(shade);
   return name[0] === "#" ? name : token("mark-" + name);
 }
-const against = (hex) =>
-  contrast(hex, DARK) >= contrast(hex, LIGHT) ? DARK : LIGHT;
+// What goes on or around a colour: light where that is easy to read.
+const against = (hex) => (contrast(hex, LIGHT) >= 2.9 ? LIGHT : DARK);
 // Coloured text keeps the tone of its box unless it would be hard to read.
 function textTone(hex, shade) {
   if (contrast(hex, shadeOf(shade)) >= 3) return shade;

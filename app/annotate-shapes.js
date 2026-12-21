@@ -50,16 +50,27 @@
   // A ring around a box that keeps the box's corners inside. Slightly
   // squarer than an ellipse, so it stays close to wide, short controls.
   // "hand" overshoots its start and wobbles a little, the same way each time.
-  function ring(box, { pad, style = "hand" } = {}) {
+  function ring(box, { style = "hand" } = {}) {
     const cx = box.x + box.width / 2,
       cy = box.y + box.height / 2;
-    const rx = (box.width / 2) * 1.12 + (pad ?? 8),
-      ry = (box.height / 2) * 1.2 + (pad ?? 8);
+    // Rounder around small controls, squarer around large areas, and just
+    // wide enough for the corners.
+    const square = 2.6 + Math.min(2.4, Math.min(box.width, box.height) / 80);
+    const w = box.width / 2,
+      h = box.height / 2;
+    let pad = 8;
+    while (
+      pad < 60 &&
+      (w / (w + pad)) ** square + (h / (h + pad)) ** square > 0.88
+    )
+      pad += 2;
+    const rx = w + pad,
+      ry = h + pad;
     const hand = style !== "neat";
     const sweep = hand ? 378 : 360,
       start = -110,
       count = 44;
-    const power = 2 / 2.6;
+    const power = 2 / square;
     const points = [];
     for (let i = 0; i <= count; i++) {
       const t = i / count;

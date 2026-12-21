@@ -531,7 +531,7 @@ const annotateTool = {
               type: "array",
               maxItems: MAX.strokes,
               description:
-                "For sketch: the picture in its own 100 by 100 square, y down, drawn in order, so big filled shapes first and details last. Use the whole square, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes.",
+                "For sketch: the picture in its own 100 by 100 square, y down, drawn in order, so big filled shapes first and details last. Draw everything the user named. Use the whole square, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes.",
               items: {
                 type: "object",
                 required: ["shape"],

@@ -55,7 +55,8 @@
           if (!best || cost < best.cost) best = { r, cost };
           continue;
         }
-        const covered = near.reduce((sum, o) => sum + shared(r, o), 0) + cost;
+        const covered =
+          near.reduce((sum, o) => sum + shared(r, o), 0) + cost / 1e4;
         if (!least || covered < least.covered) least = { r, covered };
       }
     return best?.r ?? least?.r ?? want;

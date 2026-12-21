@@ -202,7 +202,7 @@
     } else if (m.kind === "highlight") {
       const pad = 4;
       own.area = grow(target, pad);
-      own.solid = m.mode !== "spotlight";
+      own.solid = true;
       if (m.mode === "spotlight") {
         element(
           "path",
@@ -231,7 +231,14 @@
       }
       leader(label(own.area), own.area);
     } else if (m.kind === "point") {
-      const p = centre(target);
+      // On the edge of a control, so its own text stays readable.
+      const box = m.exact ? null : label(target, { near: 22 });
+      const p = m.exact
+        ? centre(target)
+        : edgeToward(
+            target,
+            box ? centre(box) : { x: innerWidth * 2, y: centre(target).y },
+          );
       own.area = grow({ ...p, width: 0, height: 0 }, 14);
       own.solid = true;
       line(
@@ -239,7 +246,11 @@
         { ms: 360, width: 3 },
       );
       element("circle", { cx: p.x, cy: p.y, r: 4, fill: ink }, group);
-      leader(label(m.exact ? own.area : union(own.area, target)), own.area);
+      if (m.exact) leader(label(own.area), own.area);
+      else {
+        leader(box, own.area);
+        own.area = union(own.area, target);
+      }
     } else if (m.kind === "arrow") {
       own.area = target;
       own.solid = true;
