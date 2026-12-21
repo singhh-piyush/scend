@@ -26,9 +26,32 @@ export APPIMAGE_EXTRACT_AND_RUN=1
 launch() {
   "$image" --disable-gpu "$@" &
 }
+# A fresh profile opens the Scend window first; the bar is the other
+# visible window with the same title.
+visible() {
+  xdotool search --onlyvisible --name '^Scend$' 2>/dev/null || true
+}
+fail() {
+  echo "$1"
+  cat "$log"
+  exit 1
+}
+desktop=
+expect_desktop() {
+  for i in {1..120}; do
+    ids=$(visible)
+    if [[ "$ids" =~ ^[0-9]+$ ]]; then
+      desktop=$ids
+      xdotool getwindowgeometry "$desktop"
+      return
+    fi
+    sleep 0.25
+  done
+  fail "Expected the Scend window"
+}
 expect_bar() {
   for i in {1..120}; do
-    ids=$(xdotool search --onlyvisible --name '^Scend$' || true)
+    ids=$(visible | grep -vx "$desktop" || true)
     if [[ "$1" == visible && "$ids" =~ ^[0-9]+$ ]]; then
       xdotool getwindowgeometry "$ids"
       return
@@ -36,13 +59,17 @@ expect_bar() {
     if [[ "$1" == hidden && -z "$ids" ]]; then return; fi
     sleep 0.25
   done
-  echo "Expected bar $1"
-  cat "$log"
-  exit 1
+  fail "Expected bar $1"
+}
+# Ctrl+Space is the global shortcut Scend registers under XWayland.
+open_bar() {
+  xdotool key --clearmodifiers ctrl+space
 }
 launch
+expect_desktop
+open_bar
 expect_bar visible
 launch --stop
 expect_bar hidden
-launch
+open_bar
 expect_bar visible
