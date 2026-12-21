@@ -1,5 +1,5 @@
-// Drawing on the screen: point, arrow, circle, highlight, path, text and
-// sketch. Main checks what the model asked for, finds what it is about,
+// Drawing on the screen: point, arrow, circle, highlight, path, text,
+// sketch, diagram and mockup. Main checks what the model asked for, finds what it is about,
 // decides how long it stays and in which colour. app/annotate-view.js draws
 // it. Marks are pictures only: nothing here sends input to any app.
 //  - Positions are 0 to 1000 on each axis of the shared display.
@@ -17,6 +17,8 @@ const KINDS = [
   "path",
   "text",
   "sketch",
+  "diagram",
+  "mockup",
   "clear",
 ];
 // Marks that say "look here". They are old news once Scend acts.
@@ -28,10 +30,17 @@ const MAX = {
   marks: 24, // on screen
   labels: 6,
   points: 128,
-  strokes: 24,
+  strokes: 40,
+  nodes: 24,
+  links: 40,
+  parts: 60,
   label: 80,
   text: 240,
 };
+const NODES = ["box", "round", "diamond", "circle"];
+// Where a picture or a diagram goes when the model gives no place.
+const MIDDLE = { x: 500, y: 450 };
+const WIDE = { x: 200, y: 110, w: 600, h: 700 };
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/;
 // How long marks stay after the task ends: "look here" marks, then drawings.
 const LINGER = 15000;
@@ -43,7 +52,7 @@ const finite = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
 const object = (v) => v && typeof v === "object" && !Array.isArray(v);
 
 // Models write the same list of points in several ways.
-function points(value, max = 1000) {
+function points(value, max = 1000, slack = 0) {
   let list = value;
   if (typeof list === "string") list = list.match(/-?\d+(?:\.\d+)?/g) || [];
   if (!Array.isArray(list)) throw Error("points is a list of [x, y] pairs.");
@@ -58,9 +67,11 @@ function points(value, max = 1000) {
   if (out.length < 2) throw Error("points needs at least two points.");
   if (out.length > MAX.points)
     throw Error(`points takes up to ${MAX.points} points.`);
-  if (!out.every((p) => finite(p.x, 0, max) && finite(p.y, 0, max)))
+  const near = (v) => finite(v, -slack, max + slack);
+  if (!out.every((p) => near(p.x) && near(p.y)))
     throw Error(`Every point is 0 to ${max} on each axis.`);
-  return out;
+  const edge = (v) => Math.max(0, Math.min(max, v));
+  return out.map((p) => ({ x: edge(p.x), y: edge(p.y) }));
 }
 
 // What a mark is about: a control, words on screen, or a place.
@@ -95,6 +106,108 @@ function target(value, what = "target") {
   return out;
 }
 
+// A screen or page as a list of parts, top to bottom. The layer page lays
+// them out, so nothing needs a position.
+const PARTS = [
+  "heading",
+  "text",
+  "input",
+  "button",
+  "link",
+  "checkbox",
+  "image",
+  "list",
+  "tabs",
+  "divider",
+  "row",
+  "card",
+];
+const FRAMES = { window: 640, page: 760, phone: 300 };
+function parts(value, count, depth = 0) {
+  if (!Array.isArray(value)) throw Error("parts is a list.");
+  return value.flatMap((v) => {
+    if (++count.n > MAX.parts)
+      throw Error(`A mockup takes up to ${MAX.parts} parts.`);
+    const part = typeof v === "string" ? { type: "text", text: v } : v;
+    const type = String(part?.type || "").toLowerCase();
+    if (!PARTS.includes(type))
+      throw Error(`A part's type is ${PARTS.join(", ")}.`);
+    const out = { type };
+    const text = clean(part.text ?? part.label ?? "", MAX.label * 2);
+    if (text) out.text = text;
+    if (Array.isArray(part.items))
+      out.items = part.items
+        .slice(0, 12)
+        .map((i) => clean(typeof i === "string" ? i : (i?.text ?? ""), 80))
+        .filter(Boolean);
+    if (type === "row" || type === "card") {
+      if (depth > 2) throw Error("row and card go three deep at most.");
+      out.parts = parts(part.parts ?? out.items ?? [], count, depth + 1);
+    } else if (!["image", "divider"].includes(type) && !text && !out.items)
+      return []; // nothing to show
+    return [out];
+  });
+}
+function screenOf(value) {
+  const count = { n: 0 };
+  const out = {
+    frame: Object.hasOwn(FRAMES, value.frame) ? value.frame : "window",
+    parts: parts(value.parts, count),
+  };
+  if (!out.parts.length) throw Error("A mockup needs parts.");
+  if (Array.isArray(value.side) && value.side.length)
+    out.side = parts(value.side, count);
+  const title = clean(value.title ?? "", 60);
+  if (title) out.title = title;
+  return out;
+}
+
+// The steps of a flowchart and what leads to what. Models write links as
+// objects or as [from, to, text], and name a step by its id or its words.
+function chart(value) {
+  const list = value.nodes;
+  if (!Array.isArray(list) || !list.length || list.length > MAX.nodes)
+    throw Error(`A diagram needs 1 to ${MAX.nodes} nodes.`);
+  const byName = new Map();
+  const nodes = list.map((v, i) => {
+    const node = typeof v === "string" ? { text: v } : v;
+    if (!object(node)) throw Error("Each node has an id and text.");
+    const text = clean(node.text ?? node.label ?? node.id ?? "", MAX.label);
+    if (!text) throw Error(`Node ${i + 1} needs text.`);
+    const name = String(node.id ?? text);
+    if (byName.has(name))
+      throw Error(`Two nodes are called "${clean(name, 40)}".`);
+    const out = { id: "n" + i, text, shape: "box" };
+    if (NODES.includes(node.shape)) out.shape = node.shape;
+    const tint = color(node.color);
+    if (tint) out.color = tint;
+    byName.set(name, out.id);
+    return out;
+  });
+  for (const node of nodes)
+    if (!byName.has(node.text)) byName.set(node.text, node.id);
+  const joins = value.links ?? [];
+  if (!Array.isArray(joins) || joins.length > MAX.links)
+    throw Error(`links takes up to ${MAX.links} links.`);
+  const links = joins.map((v, i) => {
+    const link = Array.isArray(v) ? { from: v[0], to: v[1], text: v[2] } : v;
+    const from = byName.get(String(link?.from)),
+      to = byName.get(String(link?.to));
+    if (!from || !to)
+      throw Error(`Link ${i + 1}: from and to must be ids of nodes.`);
+    if (from === to) throw Error(`Link ${i + 1}: a step can't lead to itself.`);
+    const text = clean(link.text ?? link.label ?? "", 32);
+    return { from, to, ...(text && { text }) };
+  });
+  return {
+    nodes,
+    links,
+    ...(["down", "right"].includes(value.direction) && {
+      direction: value.direction,
+    }),
+  };
+}
+
 function stroke(value) {
   if (!object(value)) throw Error("Each stroke is an object with a shape.");
   let s = value;
@@ -112,6 +225,7 @@ function stroke(value) {
     shape = "polygon";
     s = {
       ...s,
+      rect: { x, y, w, h },
       points: [
         [x, y],
         [x + w, y],
@@ -130,12 +244,19 @@ function stroke(value) {
     out.width = s.width;
   }
   if (shape === "text") {
-    out.text = clean(s.text, 24);
+    out.text = clean(s.text, 40);
     if (!out.text || !box(s.x) || !box(s.y))
       throw Error("A text stroke needs text, x and y.");
     Object.assign(out, { x: s.x, y: s.y });
-    if (s.size != null) out.size = Math.max(4, Math.min(40, +s.size || 10));
+    if (s.size != null) out.size = Math.max(2, Math.min(40, +s.size || 10));
+    if (s.align === "left") out.align = "left";
   } else if (shape === "ellipse" || shape === "arc") {
+    // Models often give a round shape the box around it, like a rect.
+    if (s.rx == null && s.w > 0) {
+      const rx = s.w / 2,
+        ry = (s.h > 0 ? s.h : s.w) / 2;
+      s = { ...s, x: s.x + rx, y: s.y + ry, rx, ry };
+    }
     const ry = s.ry ?? s.rx;
     if (
       !box(s.x) ||
@@ -151,8 +272,18 @@ function stroke(value) {
         throw Error("Arc angles from and to are degrees.");
     }
   } else {
-    out.points = points(s.points, 100);
+    // A little past the edge is common. The picture still reads well.
+    out.points = points(s.points, 100, 25);
     if (s.smooth) out.smooth = true;
+    // Words inside a rectangle, for buttons and fields.
+    if (s.rect) {
+      out.rect = s.rect;
+      const text = clean(s.text ?? "", 40);
+      if (text) out.text = text;
+      if (text && s.size != null)
+        out.size = Math.max(2, Math.min(40, +s.size || 6));
+      if (text && s.align === "left") out.align = "left";
+    }
   }
   return out;
 }
@@ -203,7 +334,17 @@ function mark(value, index) {
         value.fill === true ? out.color || "accent" : color(value.fill);
     return out;
   }
-  out.target = target(place);
+  if (kind === "diagram") {
+    out.target = place == null ? { ...WIDE } : target(place);
+    return Object.assign(out, chart(value));
+  }
+  if (kind === "mockup") {
+    delete out.label;
+    out.target = place == null ? { ...WIDE } : target(place);
+    return Object.assign(out, screenOf(value));
+  }
+  out.target =
+    kind === "sketch" && place == null ? { ...MIDDLE } : target(place);
   if (kind === "text") {
     out.text = clean(value.text ?? value.label, MAX.text);
     if (!out.text) throw Error("A text mark needs text.");
@@ -227,6 +368,8 @@ function mark(value, index) {
       ? value.mode
       : "outline";
   if (kind === "sketch") {
+    // A wrong shape of frame is no reason to draw nothing.
+    if (finite(+value.aspect, 0.25, 4)) out.aspect = +value.aspect;
     const list = value.strokes;
     if (!Array.isArray(list) || !list.length || list.length > MAX.strokes)
       throw Error(`A sketch needs 1 to ${MAX.strokes} strokes.`);
@@ -274,13 +417,53 @@ function paint(m, grid, area) {
   }
   const out = { ink: hex, edge: against(hex), on: against(hex) };
   if (m.fill) out.fill = ink(m.fill, shade);
-  if (m.strokes)
-    out.strokes = m.strokes.map((s) => ({
-      ...s,
-      color: ink(s.color || m.color, shade),
-      ...(s.fill && { fill: ink(s.fill, shade) }),
-    }));
+  if (m.strokes) {
+    out.strokes = [];
+    for (const s of m.strokes) {
+      const next = {
+        ...s,
+        color: ink(s.color || m.color, shade),
+        ...(s.fill && { fill: ink(s.fill, shade) }),
+      };
+      if (s.text) {
+        // Words stay readable on whatever was drawn under them.
+        const at = s.rect
+          ? { x: s.rect.x + s.rect.w / 2, y: s.rect.y + s.rect.h / 2 }
+          : s;
+        const below = out.strokes.findLast((o) => o.fill && inside(o, at));
+        const under = next.fill || below?.fill;
+        if (!s.rect && below?.rect) next.within = below.rect;
+        const wanted = s.rect ? null : next.color;
+        next.words = !under
+          ? next.color
+          : wanted && contrast(wanted, under) >= 3
+            ? wanted
+            : against(under);
+      }
+      out.strokes.push(next);
+    }
+  }
+  if (m.parts) {
+    const main = ink(m.color || "accent", "dark");
+    Object.assign(out, { main, on: against(main) });
+  }
+  if (m.nodes)
+    out.nodes = m.nodes.map((node) => {
+      const fill = ink(node.color, shade);
+      return { fill, on: against(fill) };
+    });
   return out;
+}
+// Whether a point is in the box around a filled stroke.
+function inside(s, at) {
+  const xs = s.points ? s.points.map((p) => p.x) : [s.x - s.rx, s.x + s.rx],
+    ys = s.points ? s.points.map((p) => p.y) : [s.y - s.ry, s.y + s.ry];
+  return (
+    at.x >= Math.min(...xs) &&
+    at.x <= Math.max(...xs) &&
+    at.y >= Math.min(...ys) &&
+    at.y <= Math.max(...ys)
+  );
 }
 
 // --- Words on screen --------------------------------------------------------
@@ -476,7 +659,7 @@ const annotateTool = {
   type: "function",
   name: "annotate",
   description:
-    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, or sketch a picture. Use it when the user asks where something is, asks you to show, point, circle, mark or draw on the screen, or when a mark makes your answer clearer. It never edits a document and never clicks. Send related marks together. Labels are placed for you and never cover the target. Marks never appear in your screenshots: the result says where each one landed. Marks that point go by themselves when you next act; use clear for anything no longer needed. Positions are 0 to 1000 on each axis.",
+    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks where something is, asks you to show, point, circle, mark or draw, or when a mark makes your answer clearer. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Send related marks together. Labels are placed for you and never cover the target. Marks never appear in your screenshots: the result says where each one landed. Marks that point go by themselves when you next act; use clear for anything no longer needed. Positions are 0 to 1000 on each axis.",
   parameters: {
     type: "object",
     required: ["marks"],
@@ -493,7 +676,7 @@ const annotateTool = {
               type: "string",
               enum: KINDS,
               description:
-                "circle, arrow, highlight and point need target. text needs text and target. path needs points. sketch needs strokes and target x,y,w,h. clear removes ids, or everything without ids.",
+                "circle, arrow, highlight and point need target. text needs text and target. path needs points. sketch needs strokes, and target x,y,w,h for its place and size. diagram needs nodes and links: use it for any flowchart, process, tree or map of ideas. mockup needs parts: use it for any screen, page, form or app design. clear removes ids, or everything without ids.",
             },
             id: {
               type: "string",
@@ -531,26 +714,107 @@ const annotateTool = {
               type: "array",
               maxItems: MAX.strokes,
               description:
-                "For sketch: the picture in its own 100 by 100 square, y down, drawn in order, so big filled shapes first and details last. Draw everything the user named. Use the whole square, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes.",
+                "For sketch: the picture in its own 100 by 100 frame, y down, drawn in order, so big filled shapes first and details last. Work out where each part goes so that parts meet, such as a head on its body. Draw everything the user named. Use the whole frame, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes.",
               items: {
                 type: "object",
                 required: ["shape"],
                 properties: {
-                  shape: { type: "string", enum: SHAPES },
+                  shape: { type: "string", enum: [...SHAPES, "rect"] },
                   points: { ...pairs, description: "polyline, polygon" },
-                  x: { type: "number", description: "Centre, or text centre" },
-                  y: { type: "number" },
-                  rx: { type: "number" },
-                  ry: { type: "number" },
+                  x: {
+                    type: "number",
+                    description:
+                      "Left edge of a rect or ellipse. Centre of an arc or text",
+                  },
+                  y: {
+                    type: "number",
+                    description:
+                      "Top edge of a rect or ellipse. Centre of an arc or text",
+                  },
+                  w: {
+                    type: "number",
+                    description: "rect, ellipse: full width",
+                  },
+                  h: {
+                    type: "number",
+                    description: "rect, ellipse: full height",
+                  },
+                  rx: { type: "number", description: "arc only" },
+                  ry: { type: "number", description: "arc only" },
                   from: { type: "number", description: "arc start, degrees" },
                   to: { type: "number" },
-                  text: { type: "string" },
+                  text: { type: "string", description: "text, rect" },
+                  size: {
+                    type: "number",
+                    description: "Text height, normally 4 to 10",
+                  },
+                  align: { type: "string", enum: ["center", "left"] },
                   smooth: { type: "boolean" },
                   color: { type: "string" },
                   fill: { type: "string" },
                   width: { type: "number", description: "Normally 2" },
                 },
               },
+            },
+            nodes: {
+              type: "array",
+              maxItems: MAX.nodes,
+              description:
+                "For diagram: the steps. They are placed for you, so give no positions. diamond is a decision, round a start or an end.",
+              items: {
+                type: "object",
+                required: ["id", "text"],
+                properties: {
+                  id: { type: "string" },
+                  text: { type: "string", description: "A few words" },
+                  shape: { type: "string", enum: NODES },
+                  color: { type: "string" },
+                },
+              },
+            },
+            links: {
+              type: "array",
+              maxItems: MAX.links,
+              description: "For diagram: arrows between node ids.",
+              items: {
+                type: "object",
+                required: ["from", "to"],
+                properties: {
+                  from: { type: "string" },
+                  to: { type: "string" },
+                  text: { type: "string", description: "Such as Yes or No" },
+                },
+              },
+            },
+            direction: { type: "string", enum: ["down", "right"] },
+            frame: {
+              type: "string",
+              enum: Object.keys(FRAMES),
+              description: "For mockup",
+            },
+            title: {
+              type: "string",
+              description: "For mockup: the name in its title bar",
+            },
+            parts: {
+              type: "array",
+              description:
+                "For mockup: what is on the screen, top to bottom, with real words. They are placed for you. row puts its parts side by side, card groups them. list and tabs take items. color on the mark is the color of its main button.",
+              items: {
+                type: "object",
+                required: ["type"],
+                properties: {
+                  type: { type: "string", enum: PARTS },
+                  text: { type: "string" },
+                  items: { type: "array", items: { type: "string" } },
+                  parts: { type: "array", items: { type: "object" } },
+                },
+              },
+            },
+            side: {
+              type: "array",
+              description: "For mockup: parts of a side bar, if it has one.",
+              items: { type: "object" },
             },
             until: {
               type: "string",

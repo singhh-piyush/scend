@@ -74,6 +74,248 @@
     return anims;
   }
 
+  // One line of words in a picture, made smaller when it has no room.
+  function lettering(group, s, delay) {
+    const el = element(
+      "text",
+      {
+        x: s.x,
+        y: s.y,
+        fill: s.words || s.color,
+        "font-size": s.size,
+        "text-anchor": s.left ? "start" : "middle",
+        "dominant-baseline": "central",
+      },
+      group,
+    );
+    el.textContent = s.text;
+    const wide = el.getComputedTextLength();
+    if (s.room > 0 && wide > s.room)
+      el.setAttribute("font-size", (s.size * s.room) / wide);
+    return fade(el, delay);
+  }
+  function fade(el, delay, duration = 220) {
+    if (reduced.matches) return [];
+    return [
+      el.animate([{ opacity: 0 }, { opacity: 1 }], {
+        delay,
+        duration,
+        fill: "backwards",
+      }),
+    ];
+  }
+
+  // --- Flowcharts (app/diagram.js places the parts) ---
+  const FONT = 15,
+    LINE = 20,
+    WRAP = 150;
+  const pen = document.createElement("canvas").getContext("2d");
+  // Text in lines of at most WRAP px, and the room it takes.
+  function wrap(text, size, weight) {
+    pen.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`;
+    const wide = (t) => pen.measureText(t).width;
+    const lines = [""];
+    // Text without spaces, such as Chinese, breaks between characters.
+    for (const word of text
+      .split(/(?<=\s)/)
+      .flatMap((w) => (wide(w) > WRAP ? [...w] : [w]))) {
+      if (lines.at(-1) && wide((lines.at(-1) + word).trimEnd()) > WRAP)
+        lines.push("");
+      lines[lines.length - 1] += word;
+    }
+    const out = lines.map((l) => l.trim());
+    return {
+      lines: out,
+      width: Math.max(...out.map(wide)),
+      height: out.length * LINE,
+    };
+  }
+  function shapeOf(kind, text) {
+    const w = text.width,
+      h = text.height;
+    if (kind === "diamond") {
+      const width = Math.max(110, w * 1.55 + 36);
+      return { width, height: Math.max(64, (h + 6) / (1 - w / width)) };
+    }
+    if (kind === "circle") {
+      const side = Math.max(64, Math.hypot(w, h) + 18);
+      return { width: side, height: side };
+    }
+    return { width: Math.max(84, w + 32), height: h + 22 };
+  }
+  function outline(kind, b) {
+    if (kind === "diamond") {
+      const c = centre(b);
+      return shapes.line(
+        [
+          { x: c.x, y: b.y },
+          { x: b.x + b.width, y: c.y },
+          { x: c.x, y: b.y + b.height },
+          { x: b.x, y: c.y },
+        ],
+        true,
+      );
+    }
+    if (kind === "circle" || kind === "round")
+      return shapes.roundedRect(b, b.height / 2);
+    return shapes.roundedRect(b, 8);
+  }
+  function flow(group, m, screen) {
+    const texts = m.nodes.map((node) => wrap(node.text, FONT, 550));
+    const words = m.links.map((l) => l.text && wrap(l.text, FONT - 2, 500));
+    const boxes = m.nodes.map((node, i) => ({
+      id: node.id,
+      shape: node.shape,
+      ...shapeOf(node.shape, texts[i]),
+    }));
+    const links = m.links.map((l, i) => ({
+      ...l,
+      label: words[i] && {
+        width: words[i].width + 14,
+        height: words[i].height + 2,
+      },
+    }));
+    // No direction asked for: the one that can be drawn larger.
+    const [{ plan, at }] = (m.direction ? [m.direction] : ["down", "right"])
+      .map((direction) => {
+        const plan = diagram.layout(boxes, links, direction);
+        return { plan, at: diagram.fit(plan, m.box, screen, { font: FONT }) };
+      })
+      .sort((a, b) => b.at.scale - a.at.scale);
+    const k = at.scale;
+    const real = (p) => ({ x: at.x + p.x * k, y: at.y + p.y * k });
+    const say = (text, c, fill, size) => {
+      const el = element(
+        "text",
+        {
+          fill,
+          "font-size": size * k,
+          "text-anchor": "middle",
+          "dominant-baseline": "central",
+        },
+        group,
+      );
+      text.lines.forEach((line, i) => {
+        const span = element(
+          "tspan",
+          { x: c.x, y: c.y + (i - (text.lines.length - 1) / 2) * LINE * k },
+          el,
+        );
+        span.textContent = line;
+      });
+      return el;
+    };
+    const { ink, edge } = m.paint;
+    const pace = Math.min(90, 900 / m.nodes.length);
+    // Lines first, so the boxes sit on top of their ends.
+    plan.lines.forEach((l, i) => {
+      const points = l.points.map(real);
+      const end = points.at(-1),
+        before = points.at(-2);
+      const back = plan.side
+        ? { x: Math.sign(before.x - end.x) || -1, y: 0 }
+        : { x: 0, y: Math.sign(before.y - end.y) || -1 };
+      const head = 7 * k;
+      const wing = (s) => ({
+        x: end.x + back.x * head * 1.3 + back.y * s * head,
+        y: end.y + back.y * head * 1.3 + back.x * s * head,
+      });
+      const from = m.nodes.findIndex((node) => node.id === m.links[i].from);
+      const delay = (from + 1) * pace;
+      const look = { color: ink, edge, width: 2 };
+      m.anims.push(
+        ...stroke(group, diagram.route(points, plan.side), {
+          ...look,
+          delay,
+          ms: 320,
+        }),
+        ...stroke(group, shapes.line([wing(1), end, wing(-1)]), {
+          ...look,
+          delay: delay + 280,
+          ms: 100,
+        }),
+      );
+      if (!words[i]) return;
+      const c = real(l.words);
+      const size = {
+        width: links[i].label.width * k,
+        height: links[i].label.height * k,
+      };
+      const chip = element(
+        "path",
+        {
+          d: shapes.roundedRect(
+            { x: c.x - size.width / 2, y: c.y - size.height / 2, ...size },
+            6,
+          ),
+          fill: edge,
+        },
+        group,
+      );
+      const el = say(words[i], c, ink, FONT - 2);
+      el.setAttribute("font-weight", 500);
+      m.anims.push(...fade(chip, delay + 160), ...fade(el, delay + 160));
+    });
+    plan.boxes.forEach((b, i) => {
+      const box = { ...real(b), width: b.width * k, height: b.height * k };
+      const { fill, on } = m.paint.nodes[i];
+      const el = element(
+        "path",
+        {
+          d: outline(m.nodes[i].shape, box),
+          fill,
+          stroke: on,
+          "stroke-width": 1.5,
+          "data-node": m.nodes[i].id,
+        },
+        group,
+      );
+      const text = say(texts[i], centre(box), on, FONT);
+      m.anims.push(...fade(el, i * pace), ...fade(text, i * pace));
+    });
+    return { x: at.x, y: at.y, width: at.width, height: at.height };
+  }
+
+  // --- Mock-ups: a screen made of parts, laid out by narrate.css ---
+  const WIDTH = { window: 640, page: 760, phone: 300 };
+  function node(className, text, parent) {
+    const el = document.createElement("div");
+    el.className = className;
+    if (text) el.textContent = text;
+    parent?.append(el);
+    return el;
+  }
+  function part(p, parent) {
+    const el = node("m-" + p.type, "", parent);
+    if (p.parts) p.parts.forEach((c) => part(c, el));
+    else if (p.items) {
+      if (p.text) node("m-name", p.text, el);
+      p.items.forEach((text) => node("m-item", text, el));
+    } else if (p.text) el.textContent = p.text;
+  }
+  function mockup(m, screen) {
+    const el = node("mock", "", document.body);
+    el.dataset.frame = m.frame;
+    el.dir = "auto";
+    el.style.setProperty("--main", m.paint.main);
+    el.style.setProperty("--on-main", m.paint.on);
+    if (m.title) node("m-title", m.title, el);
+    const body = node("m-body", "", el);
+    if (m.bar) {
+      const bar = node("m-side", "", body);
+      m.bar.forEach((p) => part(p, bar));
+    }
+    const main = node("m-main", "", body);
+    m.parts.forEach((p) => part(p, main));
+    el.style.width = WIDTH[m.frame] / 15 + "em";
+    el.style.fontSize = "15px";
+    // Everything is sized in em, so one number scales all of it.
+    const plan = { width: el.offsetWidth, height: el.offsetHeight };
+    const at = diagram.fit(plan, m.box, screen, { small: 11 });
+    el.style.fontSize = 15 * at.scale + "px";
+    return { el, box: put(el, at) };
+  }
+
   const boxOf = (el) => ({
     x: el.offsetLeft,
     y: el.offsetTop,
@@ -271,27 +513,19 @@
         fill: m.paint.fill,
       });
     } else if (m.kind === "sketch") {
-      own.area = target;
+      const frame = shapes.fit(target, m.aspect);
+      own.area = bounds([
+        frame.point({ x: 0, y: 0 }),
+        frame.point({ x: 100, y: 100 }),
+      ]);
       own.solid = true;
-      const list = shapes.sketch(m.paint.strokes, target);
+      const list = shapes.sketch(m.paint.strokes, target, m.aspect);
       const total = list.reduce((sum, s) => sum + (s.length || 60), 0);
       const pace = Math.min(1.1, 2600 / total); // the whole picture in 2.6 s
       let delay = 0;
       for (const s of list) {
-        if (s.text) {
-          const el = element(
-            "text",
-            {
-              x: s.x,
-              y: s.y,
-              fill: s.color,
-              "font-size": s.size,
-              "text-anchor": "middle",
-              "dominant-baseline": "central",
-            },
-            group,
-          );
-          el.textContent = s.text;
+        if (!s.d) {
+          own.anims.push(...lettering(group, s, delay));
           continue;
         }
         const ms = Math.max(90, s.length * pace);
@@ -306,8 +540,18 @@
           }),
         );
         delay += ms;
+        if (s.text) own.anims.push(...lettering(group, s, delay));
       }
-      leader(label(target), target);
+      leader(label(own.area), own.area);
+    } else if (m.kind === "mockup") {
+      own.text = mockup(m, screen);
+      own.area = own.text.box;
+      own.solid = true;
+      own.anims.push(...appear(own.text.el));
+    } else if (m.kind === "diagram") {
+      own.area = flow(group, own, screen);
+      own.solid = true;
+      leader(label(own.area), own.area);
     } else if (m.kind === "text") {
       const el = words(m, "written");
       const size = { width: el.offsetWidth, height: el.offsetHeight };
