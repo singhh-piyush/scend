@@ -49,8 +49,19 @@ function wrap(text, max, measure) {
 }
 
 // Keep a block on screen and clear of the cards' area: if it overlaps, the
-// nearest spot above, below or beside that area that fits on screen.
-function place(rect, screen, zone) {
+// nearest spot above, below or beside that area that fits on screen. Then,
+// if that covers other text or something a drawing points at, the nearest
+// free spot (app/place.js).
+function place(rect, screen, zone, others = []) {
+  const p = clearOfCards(rect, screen, zone);
+  const taken = others.filter(Boolean);
+  if (!taken.length) return p;
+  const { nearestFree } =
+    typeof module === "undefined" ? placement : require("./place");
+  const { x, y } = nearestFree({ ...rect, ...p }, [zone, ...taken], screen);
+  return { x, y };
+}
+function clearOfCards(rect, screen, zone) {
   const clamp = (v, size, max) =>
     Math.max(MARGIN, Math.min(v, max - size - MARGIN));
   let x = clamp(rect.x, rect.width, screen.width),
@@ -130,8 +141,21 @@ function start() {
       const b = blocks.get(m.id);
       blocks.delete(m.id);
       if (b) leave(b);
-    } else if (m.op === "set") set(m);
+    } else if (m.op === "set") {
+      set(m);
+      if (m.seq) {
+        const b = blocks.get(m.id);
+        scend.send("layer:placed", m.seq, [{ id: m.id, box: boxOf(b) }]);
+      }
+    }
   });
+  const boxOf = (b) => ({
+    x: b.el.offsetLeft,
+    y: b.el.offsetTop,
+    width: b.el.offsetWidth,
+    height: b.el.offsetHeight,
+  });
+  globalThis.layerBlocks = () => [...blocks.values()].map(boxOf);
 
   // Fade, sink and shrink a little, then go.
   function leave(b) {
@@ -183,6 +207,7 @@ function start() {
       blocks.set(m.id, b);
     }
     b.el.dataset.tone = m.tone === "light" ? "light" : "dark";
+    b.el.style.color = m.color || "";
     const changed = m.text !== b.text;
     b.text = m.text;
     b.el.textContent = "";
@@ -255,6 +280,10 @@ function start() {
       { ...want, ...size },
       { width: innerWidth, height: innerHeight },
       b.at ? null : zone,
+      [
+        ...[...blocks.values()].filter((o) => o !== b).map(boxOf),
+        ...(globalThis.layerMarks?.() ?? []),
+      ],
     );
     b.el.style.left = p.x + "px";
     b.el.style.top = p.y + "px";

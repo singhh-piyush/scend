@@ -52,6 +52,22 @@ class Visibility {
     this.win.hide();
     return true;
   }
+  // A drag goes over everything between its two ends.
+  parkPath(from, to) {
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 8),
+    );
+    for (let i = 0; i <= steps; i++)
+      if (
+        this.park({
+          x: from.x + ((to.x - from.x) * i) / steps,
+          y: from.y + ((to.y - from.y) * i) / steps,
+        })
+      )
+        return true;
+    return false;
+  }
   // Temporarily reveal a bar we hid for capture. Hide it again before
   // rechecking the target, unless the user has taken focus.
   review(visible) {
@@ -91,4 +107,26 @@ function keepAboveApps(win, platform = process.platform) {
   win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 }
 
-module.exports = { Visibility, watchActiveWindow, keepAboveApps };
+// Raises the visible windows, last one on top, again and again until the
+// returned function is called.
+function keepRaising(windows, raise, intervalMs = 10) {
+  const all = () => {
+    for (const win of windows())
+      if (win && !win.isDestroyed() && win.isVisible())
+        // Electron gives the handle as bytes. user32 needs the number: given
+        // the bytes it takes their address, and quietly does nothing.
+        raise(win.getNativeWindowHandle().readBigUInt64LE());
+  };
+  const timer = setInterval(all, intervalMs);
+  return () => {
+    clearInterval(timer);
+    all();
+  };
+}
+
+module.exports = {
+  Visibility,
+  watchActiveWindow,
+  keepAboveApps,
+  keepRaising,
+};
