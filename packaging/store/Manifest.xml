@@ -7,7 +7,7 @@
  IgnorableNamespaces="uap uap3 desktop rescap">
  <Identity Name="@NAME@" Publisher="@PUBLISHER@" ProcessorArchitecture="x64" Version="@VERSION@"/>
  <Properties>
-  <DisplayName>Scend</DisplayName>
+  <DisplayName>@APPNAME@</DisplayName>
   <PublisherDisplayName>@DISPLAY@</PublisherDisplayName>
   <Logo>Assets\Store.png</Logo>
  </Properties>
