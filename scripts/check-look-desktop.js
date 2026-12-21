@@ -161,7 +161,12 @@ async function run() {
       `${now}, ${shown.map((s) => signs[s]).join(" and ")}`,
     );
   }
+  // With nothing running, the pill is a box to type in: no Stop.
   await inBar('busy=false;outcome="";focusInput()');
+  await wait(900);
+  const [resting] = JSON.parse(await sign());
+  await picture("bar-input");
+  report("nothing running leaves the box to type in", resting === "input");
 
   // Where the system can't keep the text out of captures, none is shown.
   if (windows) {
@@ -184,6 +189,10 @@ async function run() {
         blocks.every((b) => Math.abs(b.width - b.text - 2 * b.pad) <= 2),
       JSON.stringify(blocks),
     );
+    // Its box contrasts with what is behind it: the copy keeps that tone.
+    const tone = await inLayer(
+      '[...document.querySelectorAll(".block")].find((el) => el.querySelectorAll(".ln").length === 4)?.dataset.tone',
+    );
     // The same block again, held at moments of its arrival and exit.
     const hold = async (at, name) => {
       await inLayer(
@@ -200,7 +209,7 @@ async function run() {
       text: note,
       x: 80,
       y: 300,
-      tone: "dark",
+      tone,
     });
     await wait(60);
     for (const at of [110, 260, 420, 700]) await hold(at, "arrive-" + at);
@@ -210,6 +219,7 @@ async function run() {
     for (const at of [160, 290]) await hold(at, "leave-" + at);
     await inLayer("document.getAnimations().forEach((a) => a.finish())");
     await wait(200);
+    await picture("gone");
     report("the text leaves nothing behind", (await measure()) === "[]");
   }
   server.close();
