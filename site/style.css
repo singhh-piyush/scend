@@ -701,3 +701,16 @@ pre.cmd code {
   background: none;
   box-shadow: none;
 }
+
+/* The demo video is light, so it sits in a rounded frame on the dark page. */
+.demo .frame.frame {
+  border: 1px solid var(--edge);
+  border-radius: clamp(0.75rem, 1.6vw, 1.25rem);
+  background: #ececec;
+  box-shadow:
+    0 40px 120px #000000,
+    0 0 0 1px #ffffff08;
+}
+.demo video {
+  width: 100%;
+}

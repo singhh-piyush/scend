@@ -160,28 +160,25 @@
       </div>
 
       <div class="wrap">
-        <!--
-      TODO: Swap in the real-UI hero image and the short looping demo when they land.
-      Keep the poster as the still image. Prefer a muted MP4 over a GIF for size:
-        <video class="demo-video" autoplay muted loop playsinline preload="metadata"
-               poster="images/hero-1920x1080.png" width="1920" height="1080"
-               aria-label="Scend opening the Downloads folder from the command bar">
-          <source src="images/demo.mp4" type="video/mp4">
-        </video>
-      With prefers-reduced-motion, main.js pauses autoplaying video.
-    -->
         <figure class="demo reveal">
           <div class="frame">
-            <img
-              src="images/hero-1920x1080.png"
-              width="1920"
-              height="1080"
-              alt="Scend Home with “Open Downloads” typed in the command bar and a finished built-in command in the session list."
-            />
+            <video
+              autoplay
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              poster="images/demo-poster.jpg"
+              width="1280"
+              height="720"
+              aria-label="Scend is asked to export overdue invoices as CSV. It filters the list to Overdue, asks before clicking Export CSV, then saves the file and reports three overdue invoices totalling $2,450."
+            >
+              <source src="images/demo.mp4" type="video/mp4" />
+            </video>
           </div>
           <figcaption>
-            Home, with a built-in command that ran without an account or a
-            model.
+            “Export overdue invoices as CSV.” Scend filters the list, asks
+            before it clicks Export, and saves the file.
           </figcaption>
         </figure>
       </div>
