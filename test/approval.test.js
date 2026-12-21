@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { cost, named, needsHand } = require("../app/controls/cost");
+const { cuaKind } = require("../app/approvals");
 const { Answer, spokenAnswer } = require("../app/controls/answer");
 const click = (effect) => ({ action: "click", x: 5, y: 5, effect });
 const press = (text, effect) => ({ action: "press", text, effect });
@@ -28,6 +29,41 @@ test("buttons that pay, send or delete ask, whatever the model says", () => {
     ["送信", "send"],
   ])
     assert.equal(cost(click("none"), { item: item(name) }), kind, name);
+});
+
+test("ending a subscription, booking or account asks", () => {
+  for (const name of [
+    "Unsubscribe",
+    "Unsubscribe from all",
+    "Cancel subscription",
+    "Cancel your subscription",
+    "CANCEL MEMBERSHIP",
+    "End membership",
+    "Cancel free trial",
+    "Cancel plan",
+    "Cancel booking",
+    "Cancel my reservation",
+    "Cancel meeting",
+    "Close my account",
+    "Deactivate account",
+  ])
+    assert.equal(cost(click("none"), { item: item(name) }), "delete", name);
+  // Clicks through Cua Driver use the same words.
+  assert.equal(cuaKind("click", { name: "Cancel subscription" }), "delete");
+  // These only leave a dialog, stop a transfer or open a page.
+  for (const name of [
+    "Cancel",
+    "Cancel changes",
+    "Cancel download",
+    "Cancel upload",
+    "Cancellation policy",
+    "Manage subscription",
+    "Keep subscription",
+    "Subscriptions",
+    "Payments",
+    "End call",
+  ])
+    assert.equal(cost(click("none"), { item: item(name) }), null, name);
 });
 
 test("ordinary clicks and typing don’t ask", () => {

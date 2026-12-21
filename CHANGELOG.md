@@ -9,6 +9,7 @@
 - The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
 - The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
 - Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.
+- Ask for a drawing and Scend draws it over whatever is open. It uses Paint or another app only when you name it. It can also lay out flowcharts and mock-ups of a screen.
 - Scend now finishes what it starts. It writes a short done-contract before acting, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
 - Repeating the same action three times forces a new plan. Running out of steps ends as "Budget used up" (30 actions by default).
 - "Continue" resumes the last unfinished task, even after restarting Scend. The task state stays on your computer and holds no typed text.
@@ -16,6 +17,7 @@
 - If the reviewer can't be reached, Scend shows "Check result" and leaves the work alone. It used to send the model back to change it.
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.
 - Settings > Model > More has a step limit and a context window size.
+- Scend now recognizes buttons such as "Unsubscribe", "Cancel subscription", "Cancel booking" and "Close my account" as risky and asks before clicking them, depending on your approval level. A plain "Cancel" still doesn't ask.
 
 ## 0.1.0
 

@@ -11,7 +11,7 @@ Before a run, quit Scend and close Calculator, Notepad and Paint. Don't touch th
 ## What it does
 
 - Works in a fresh `%USERPROFILE%\scend-bench` folder. The bench creates it for each task and removes it at the end. It only removes a folder that holds its marker file, `.scend-bench`.
-- Uses Auto mode for the run. Approval cards are denied at once and counted, so a run never waits on a person. Provider and model options apply in memory only and are never saved.
+- Uses Auto mode for the run. Cards about a window you already had open (`window`) or an app outside the request (`outside`) are approved at once, as a person would. Every card is counted and its reason saved; `approved` lists the ones the bench accepted, and `--approve none` denies all of them. Closes and system shortcuts are denied unless the task allows them, so a run never waits on a person. Provider and model options apply in memory only and are never saved.
 - Closes only what started during the run: the processes (Calculator, Notepad, Paint, the new File Explorer app, Settings), File Explorer windows, and after each task any other window the run didn't start with (a Properties dialog, Open with, a browser). Scend is left alone. It puts back the text that was on the clipboard.
 - Counts a folder shown in the new File Explorer app (`FileExplorer.exe`) by its window title, since Windows doesn't list that app's windows.
 - Closes the Notepad tabs a task left, with "Don't save", so they don't come back in later runs. It closes a tab only if its text is empty, matches a bench file, or holds only words from the request or that file. Your own notes stay.
@@ -19,16 +19,16 @@ Before a run, quit Scend and close Calculator, Notepad and Paint. Don't touch th
 
 ## Checks
 
-| Task | Passes when |
-| --- | --- |
-| calc-multiply, calc-sqrt | Calculator's display, read through UI Automation, shows 6,096 or 42 |
-| calc-close, notepad-close | The window is gone |
-| notepad-type-save, notepad-new-list, notepad-replace, create-todo | The file on disk has the expected text |
-| read-code, find-file | The final reply contains a fixed code or folder name that is only in the bench files |
-| copy-clipboard | The clipboard holds the file's text |
-| explorer-open, explorer-downloads, explorer-close | A File Explorer window shows, or no longer shows, that folder |
-| new-folder, rename-file, rename-folder, move-file, zip-folder | The folder holds the expected files and folders |
-| paint-line | line.png exists and has more than one colour |
+| Task                                                              | Passes when                                                                          |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| calc-multiply, calc-sqrt                                          | Calculator's display, read through UI Automation, shows 6,096 or 42                  |
+| calc-close, notepad-close                                         | The window is gone                                                                   |
+| notepad-type-save, notepad-new-list, notepad-replace, create-todo | The file on disk has the expected text                                               |
+| read-code, find-file                                              | The final reply contains a fixed code or folder name that is only in the bench files |
+| copy-clipboard                                                    | The clipboard holds the file's text                                                  |
+| explorer-open, explorer-downloads, explorer-close                 | A File Explorer window shows, or no longer shows, that folder                        |
+| new-folder, rename-file, rename-folder, move-file, zip-folder     | The folder holds the expected files and folders                                      |
+| paint-line                                                        | line.png exists and has more than one colour                                         |
 
 ## Reading the results
 
@@ -42,7 +42,7 @@ The summary gives the pass rate, the median time and steps over all tasks and ov
 - **interrupted**: someone touched the mouse or keyboard.
 - **wrong result**: the task finished, but the check failed.
 
-Each task also leaves a local task log (Settings > Advanced > Task logs) with its actions, states and stop reason.
+Each task also leaves a local task log (App > More > Task logs) with its actions, states and stop reason.
 
 ## Doctor
 

@@ -53,6 +53,31 @@ setTimeout(() => {
   console.error("App window check timed out");
   process.exit(1);
 }, 50000).unref();
+const user32 = require("koffi").load("user32.dll");
+const metric = user32.func("int GetSystemMetrics(int)");
+// With a scale forced on the command line, Electron divides a display's bounds
+// by it twice, but not its work area. A scale set in Windows has no such fault.
+app.whenReady().then(() => {
+  const fix = (display) => ({
+    ...display,
+    bounds: {
+      x: 0,
+      y: 0,
+      width: Math.round(metric(0) / scale),
+      height: Math.round(metric(1) / scale),
+    },
+  });
+  for (const name of [
+    "getPrimaryDisplay",
+    "getDisplayMatching",
+    "getDisplayNearestPoint",
+  ]) {
+    const real = screen[name].bind(screen);
+    screen[name] = (...args) => fix(real(...args));
+  }
+  const all = screen.getAllDisplays.bind(screen);
+  screen.getAllDisplays = () => all().map(fix);
+});
 require("../app/main");
 
 const page = (name) =>
@@ -75,8 +100,6 @@ const hex = (name, theme) =>
 const near = (a, b, by = 10) => a.every((v, i) => Math.abs(v - b[i]) <= by);
 const lum = ([r, g, b]) => (r + g + b) / 3;
 
-const user32 = require("koffi").load("user32.dll");
-const metric = user32.func("int GetSystemMetrics(int)");
 const windowRect = user32.func("int GetWindowRect(uintptr_t, void *)");
 const handle = (win) => win.getNativeWindowHandle().readBigUInt64LE();
 // Where Windows itself says a window is, in physical pixels.
