@@ -1,73 +1,40 @@
-# Scend · AI desktop control by voice or text
+<h1 align="center"><img src="assets/icon.png" width="36" height="36" alt=""> Scend</h1>
 
-Scend is a free, open-source desktop agent. Ask it to work across the apps you already use. It can read a window, click a control, move between apps and type a reply. Simple commands run locally. For longer tasks, connect ChatGPT through Codex, talk to Gemini Live, or run a local vision model with Whisper.
+<p align="center">Open apps, click buttons and type across Windows by voice or text.</p>
 
-[Quick start](#quick-start) · [Changelog](CHANGELOG.md) · [Privacy](docs/privacy.md) · [Security](SECURITY.md)
+[![Scend in Auto mode: the command "Export overdue invoices as CSV" is typed in the bar, Scend clicks Overdue and Export CSV in an invoice app, narrates the $2,450 total and finishes with Done](docs/images/demo.gif)](docs/images/demo.mp4)
+<!-- Add the website link after GitHub Pages is live. -->
 
-## Status
+## Download
 
-Scend is developed independently. There are no Scend releases yet. Build it from source for now.
+[Build from source](#build-from-source) to try Scend today. Windows installers will be available on [GitHub Releases](https://github.com/singhh-piyush/scend/releases). Choose **x64** or **ARM64** for your PC and download `SHA256SUMS` from the same release.
 
-| Desktop | State |
-| --- | --- |
-| Windows | Target platform. x64 and ARM64. |
-| Linux, KDE Plasma (Wayland) | Target platform. Support is in progress and not usable yet. |
+The Windows installer is **unsigned**. Check its SHA256 hash before opening it.
 
-## Quick start
+<details>
+<summary>Verify the installer in PowerShell</summary>
 
-**Already use ChatGPT?** Connect your account in **Settings → Connection → ChatGPT subscription · Codex**. You need [Codex CLI](https://developers.openai.com/codex/cli/) and a plan with Codex access. No API key is required. Your plan’s Codex usage limits apply.
+Open PowerShell in the download folder. Replace the example filename with the exact name of your x64 or ARM64 installer.
 
-1. **Try the bar.** Choose **Skip for now**, enter `label Hello` and press Enter. Try `open downloads`. Both work without an account.
-2. **Choose a connection** for a request like “Where is the export button?” Open **Settings → Connection**, select a model and check **Settings → Access** before speaking.
-3. **Preview an action.** Turn on **Settings → Preferences → Simulate actions** and ask for a change. Scend shows the first group of proposed actions without executing them. Turn simulation off to run a task.
-
-## Choose a connection
-
-In **Settings → Connection**, start with the suggested models. You can save a separate preference note for each provider in **Settings → Preferences**. **Voice input** means the model can receive speech. It does not imply continuous video or spoken replies.
-
-| Goal | Start here |
-| --- | --- |
-| Talk while the screen changes | Gemini Live, OpenRouter Live or OpenAI Realtime for native audio. Check the screen indicator for the active sharing mode. |
-| Use Claude | A compatible Claude model with an OpenRouter, Vercel AI Gateway or TrustedRouter key. Use local Whisper to speak. Gateway charges apply. |
-| Ask about a screenshot | ChatGPT via Codex, or a vision model through OpenRouter API, OpenAI API, Vercel AI Gateway or a compatible endpoint. |
-| Keep processing on this computer | A local vision model with Whisper for speech recognition. |
-
-For a compatible endpoint you can also set `SCEND_CUSTOM_BASE_URL` and `SCEND_CUSTOM_API_KEY` before starting Scend. **Live screen** can keep sending images when the microphone is muted. **Snapshots** sends images with requests and actions. Use **Stop** to end a session. Simulation can still send data to a provider.
-
-## Local commands
-
-Try `open Firefox`, `scroll down` or `press space`. Built-in commands can act immediately without calling a model. Both command and model paths use [Cua Driver](https://github.com/trycua/cua) for standard app launches and desktop input.
-
-See [command examples](docs/commands.md), [local models and Whisper](docs/local.md) and the [KDE Plasma status](docs/linux.md). Linux uses **Ask for risky actions** by default. Auto mode requires a task scope check and is currently Windows only.
-
-## Connect a coding agent
-
-Scend includes a local MCP server for stdio clients. Each screen image and desktop action requires a separate approval in Scend. Quit any running Scend instance first, then point the client at the launcher:
-
-```json
-{
-  "mcpServers": {
-    "scend": {
-      "command": "node",
-      "args": ["/absolute/path/to/scend/bin/scend.cjs", "mcp"]
-    }
-  }
+```powershell
+& {
+    $file = 'Scend-0.1.0-win-x64-Setup.exe'
+    $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash
+    $sums = Get-Content -LiteralPath .\SHA256SUMS -ErrorAction Stop
+    if ($sums -notcontains "$hash  $file") { throw 'Checksum mismatch' }
+    'Checksum matches'
 }
 ```
 
-Run `npm run test:mcp` to check the connection.
+Run the installer only if you see **Checksum matches**. If verification fails, check the version and architecture and download both files again.
 
-## Frequently asked questions
+</details>
 
-**Is it free?** The app and built-in commands are free. Hosted models, voice services and subscriptions may cost money.
+<!-- Add the Microsoft Store download when published. -->
 
-**Can I interrupt it?** Use **Stop** in the bar or tray. To approve a reviewed action, check the target and choose **Allow once**.
+### Build from source
 
-**Can I use the keyboard?** Type directly in the bar. While it has focus, press **Ctrl+D** to start voice input or toggle the microphone.
-
-## Build from source
-
-Use Node.js 24 and npm.
+Install Git, Node.js 24, npm and curl. Run these commands in a terminal.
 
 ```sh
 git clone https://github.com/singhh-piyush/scend.git
@@ -77,19 +44,89 @@ npm run driver
 npm start
 ```
 
-Run `npm run check` for the project checks and `npm run smoke` for the Electron smoke test.
+[KDE Plasma on Wayland](docs/linux.md) is in development. Desktop control on Linux depends on your session.
 
-[Contribute](CONTRIBUTING.md) · [Report a bug](https://github.com/singhh-piyush/scend/issues/new?template=bug.yml)
+## Quick start
+
+1. Choose **Skip for now** and continue past **Voice**. Keep **Ask for risky actions**, then choose **Start** on the **Ready** screen.
+2. In **Home**, type `open downloads` and press **Enter**. File Explorer opens your Downloads folder. This works without an account or a model.
+3. Use the shortcut shown during setup (usually **Ctrl+Space**) to open the bar in another app. Try `scroll down` on a long page.
+4. To use voice or ask about the screen, choose a connection in **Settings → Model** and check **Settings → Voice**. Try asking “Where is the export button?”
+
+**Esc** pauses an active task. Press **Esc** again within about 1.5 seconds to stop it. Moving the mouse or pressing a key can also pause work. **Stop** in the bar or tray ends the session.
+
+## Features
+
+- **Control apps.** Open Notepad, switch windows, press a shortcut or take a screenshot. [Built-in commands](docs/commands.md)
+- **Pick a target.** Type `show numbers`, then `click 2`. Check the highlighted control before choosing **Allow once**.
+- **Review actions.** In **Settings → Access**, choose **Ask for everything**, **Ask for risky actions** (default) or **Auto** on Windows. Scend blocks agent input while an approval card is open. Some actions always need approval. [Approval rules](SECURITY.md)
+- **Preview a task.** Turn on **Simulate actions** in **Settings → Advanced** to see the first proposed steps before Scend acts.
+- **Repeat a task.** Save a [workflow](docs/commands.md#save-and-replay-a-workflow) and supply new values when you run it again.
+- **Connect a coding agent.** The local [MCP server](docs/mcp.md) asks before each screen observation and desktop action.
+
+### Choose a model
+
+| For | Connection |
+| --- | --- |
+| Exact typed commands | Built in, works offline |
+| A ChatGPT plan with Codex access | ChatGPT through the Codex CLI |
+| A live voice session | Gemini Live, OpenRouter Live or OpenAI Realtime |
+| A choice of hosted models | OpenRouter, DeepSeek or Vercel AI Gateway |
+| Local vision and speech | Ollama or MonstarX Studio with Whisper |
+
+[Local setup](docs/local.md) · [Provider costs](docs/costs.md)
+
+<details>
+<summary>Can I use Scend for free?</summary>
+
+Yes. Scend and its built-in commands are free. Local models run on your hardware. Hosted providers may charge for requests, audio and screen updates.
+
+</details>
+
+<details>
+<summary>Can I use the keyboard for voice input?</summary>
+
+With the command bar focused, press **Ctrl+D** to start voice input or toggle the microphone.
+
+</details>
+
+<details>
+<summary>How does Scend compare with a closed desktop agent?</summary>
+
+| What to check | Scend | Closed desktop agents |
+| --- | --- | --- |
+| Source and review | Inspect the code and build it yourself | Source access depends on the vendor |
+| Desktop support | Windows, with KDE Plasma in development | Check supported systems and sessions |
+| Offline use | Built-in commands and local models | Check which features require a service |
+| Approvals | Inspect the rules and test them locally | Check the vendor's controls and defaults |
+| Testing | [Run the Windows tasks](docs/benchmarks/desktop-bench.md) with `npm run bench:desktop` | Look for reproducible tests |
+
+</details>
+
+## Privacy
+
+Exact built-in commands run locally. A hosted model can receive your request, screenshots, audio and action results. Simulation can still send data to a provider.
+
+**Muting the mic can leave live screen sharing on.** Use **Stop** to end the session. Local settings, workflow templates and task summaries can contain plain text. [Privacy details](docs/privacy.md)
+
+## Known issues
+
+- **Show Scend in recordings** does not fully work in OBS.
+- Scend’s windows can disappear while the agent drags an item.
+
+[Report a bug](https://github.com/singhh-piyush/scend/issues/new/choose) · [Changelog](CHANGELOG.md)
+
+## Contributing
+
+Start with a [good first issue](https://github.com/singhh-piyush/scend/labels/good%20first%20issue) or read the [contributor guide](CONTRIBUTING.md). Bring questions and ideas to [Discussions](https://github.com/singhh-piyush/scend/discussions).
+
+Current priorities include KDE Plasma Wayland support, on-screen drawing and better local models.
 
 ## Credits
 
-Based on [OpenDive](https://github.com/elreco/opendive) by elreco, itself a fork of [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal.
+Scend is based on [OpenDive](https://github.com/elreco/opendive) by elreco, a fork of [Opensky](https://github.com/saadkamal/opensky) by Saad Kamal.
 
-[Translated guide notices](docs/credits.md)
-
-## License
-
-[MIT](LICENSE). Third-party software, model weights, media and hosted services have their own terms.
+[MIT license](LICENSE) · [Credits and notices](docs/credits.md)
 
 Copyright 2026 Saad Kamal and Opensky contributors.\
 Copyright 2026 elreco and OpenDive contributors.\
