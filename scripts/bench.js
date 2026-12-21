@@ -16,7 +16,7 @@ const fs = require("node:fs"),
 if (path.basename(process.argv[1]) === "bench.js")
   app.setPath(
     "userData",
-    fs.mkdtempSync(path.join(require("node:os").tmpdir(), "dive-bench-")),
+    fs.mkdtempSync(path.join(require("node:os").tmpdir(), "scend-bench-")),
   );
 app.disableHardwareAcceleration();
 const page =
