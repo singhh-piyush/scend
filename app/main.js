@@ -102,7 +102,7 @@ const { Drawing, legacy } = require("./drawing");
 const { CleanShot } = require("./clean-shot");
 const { composite } = require("./annotate");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
 const {
   Visibility,
   watchActiveWindow,
@@ -1745,9 +1745,77 @@ function excludeFromCapture(win) {
 function clearOverlay() {
   clearTimeout(clearMarks);
   if (overlay && !overlay.isDestroyed()) {
-    overlay.hide();
+    if (!glide) overlay.hide();
+    else glide.marks = false;
     overlay.webContents.send("clear");
   }
+}
+// A task sent from the app: its box flies from the app window to the pill,
+// drawn by the overlay because the pill's own window doesn't reach that far.
+// Windows only, where the overlay stays out of Scend's screenshots.
+let glide;
+async function beginGlide(box, text) {
+  const display = primary();
+  if (
+    process.platform !== "win32" ||
+    !overlay ||
+    overlay.isDestroyed() ||
+    !(overlay.isContentProtected() || recordable()) ||
+    !box ||
+    !["x", "y", "width", "height"].every((k) => Number.isFinite(box[k])) ||
+    desktop.reducedMotion()
+  )
+    return;
+  const app = desktop.frame();
+  if (screen.getDisplayMatching(app).id !== display.id) return;
+  // The task never waits long for a picture or a frame.
+  const shot = await Promise.race([
+    desktop.picture().catch(() => null),
+    delay(120, null),
+  ]);
+  endGlide();
+  const { x, y } = display.bounds;
+  const local = (r) => ({ ...r, x: r.x - x, y: r.y - y });
+  const target = () => local(pillAnchor.getBounds());
+  const marks = overlay.isVisible();
+  const follow = () => overlay.webContents.send("glide", { to: target() });
+  const flight = (glide = { marks, timers: [], follow });
+  pillAnchor.on("resize", follow);
+  ui("glide", true);
+  if (!marks) overlay.setBounds(display.bounds);
+  overlay.showInactive();
+  const shown = once(ipcMain, "glideShown", {
+    signal: AbortSignal.timeout(150),
+  }).catch(() => {});
+  overlay.webContents.send("glide", {
+    from: local({
+      x: app.x + box.x * app.zoom,
+      y: app.y + box.y * app.zoom,
+      width: box.width * app.zoom,
+      height: box.height * app.zoom,
+    }),
+    to: target(),
+    app: local(app),
+    shot,
+    text: text.trim().slice(0, 300),
+  });
+  await shown;
+  // The pill fades in over the last, slowest part of the flight.
+  flight.timers.push(
+    setTimeout(() => ui("glide", false), 780),
+    setTimeout(endGlide, 940),
+  );
+}
+function endGlide() {
+  if (!glide) return;
+  const { marks, timers, follow } = glide;
+  glide = null;
+  timers.forEach(clearTimeout);
+  pillAnchor.off("resize", follow);
+  ui("glide", false);
+  if (overlay.isDestroyed()) return;
+  overlay.webContents.send("glide", null);
+  if (!marks) overlay.hide();
 }
 let narration;
 function silenceReader() {
@@ -2534,6 +2602,7 @@ function withScreenText(input) {
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
   if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
+  if (glide) glide.marks = true;
   overlay.showInactive();
   overlay.webContents.send("mark", s);
   clearTimeout(clearMarks);
@@ -3515,7 +3584,7 @@ ipcMain.on("openDesktop", (event, view, draft) => {
 ipcMain.on("desktopReady", (event) => {
   if (desktop.owns(event)) desktop.loaded();
 });
-setupHandler("startTask", async (event, request) => {
+setupHandler("startTask", async (event, request, box) => {
   if (
     !desktop.focused() ||
     typeof request !== "string" ||
@@ -3532,8 +3601,10 @@ setupHandler("startTask", async (event, request) => {
   }
   // Hide before activating the bar, so focus and input can return to
   // the user's previous application through the normal release path.
+  if (request.trim()) await beginGlide(box, request).catch(() => endGlide());
   desktop.hide(true);
   await show();
+  glide?.follow();
   if (request.trim()) await submit(null, request);
   else ui("startMic");
   return true;

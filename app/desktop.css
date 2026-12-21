@@ -1,32 +1,71 @@
+/* The app window: a sidebar on the ground, and one inset panel that holds
+   Home, the settings and setup. */
 body {
-  background: var(--desktop);
+  background: var(--desktop-ground);
+  height: 100vh;
+}
+#shell {
+  display: flex;
+  height: 100%;
+}
+button,
+#levels label {
+  transition:
+    background-color 0.25s var(--ease-out-expo),
+    color 0.2s var(--ease-out-expo),
+    opacity 0.2s var(--ease-out-expo),
+    border-color 0.24s var(--ease-out-expo),
+    transform 0.24s var(--ease-out-expo);
+}
+button:focus-visible,
+#levels label:focus-within {
+  outline: 2px solid var(--fg);
+  outline-offset: -2px;
+}
+button:active:not(:disabled) {
+  transform: scale(0.975);
+}
+h1 {
+  margin: 0 0 20px;
+  font-size: var(--text-28);
+  font-weight: 550;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  outline: none;
+}
+
+/* Sidebar */
+#sidebar {
+  flex: 0 0 216px;
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  padding: 0 10px 12px;
+  min-width: 0;
 }
 #titlebar {
   -webkit-app-region: drag;
   display: flex;
-  gap: 10px;
   align-items: center;
-  flex: 0 0 40px;
-  padding-left: 16px;
-  font-size: var(--text-13);
-  letter-spacing: -0.01em;
+  gap: 10px;
+  flex: 0 0 56px;
+  padding-left: 10px;
+  font-size: var(--text-15);
+  letter-spacing: -0.02em;
+}
+#titlebar b {
   font-weight: 600;
-  border-bottom: 1px solid var(--desktop-line);
 }
 .tide {
   display: block;
   position: relative;
-  width: 24px;
-  height: 12px;
+  flex: none;
+  width: 26px;
+  height: 13px;
   border-radius: 999px;
   border: 1.6px solid currentColor;
   overflow: hidden;
 }
-.tide svg,
-#settings .tide svg {
+.tide svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -51,529 +90,505 @@ body {
     transform: translateX(96px);
   }
 }
-#shell {
+#navigation {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
-}
-#sidebar {
-  display: flex;
   flex-direction: column;
   gap: 2px;
-  flex: 0 0 200px;
-  padding: 16px 10px;
-  border-right: 1px solid var(--desktop-line);
+  overflow: auto;
+  scrollbar-width: none;
 }
-button,
-#settings .pill,
-#categories button,
-.taskRow,
-#levels label {
-  transition:
-    background-color 0.21s var(--ease-out-expo),
-    color 0.21s var(--ease-out-expo),
-    opacity 0.2s var(--ease-out-expo),
-    border-color 0.24s var(--ease-out-expo),
-    transform 0.24s var(--ease-out-expo);
-}
-button:focus-visible,
-#levels label:focus-within {
-  outline: 2px solid var(--fg);
-  outline-offset: -2px;
-}
-button:active:not(:disabled) {
-  transform: scale(0.975);
-}
-#sidebar button {
-  height: 38px;
-  padding: 0 12px;
-  text-align: left;
+#navigation button {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 10px;
   border-radius: 10px;
+  text-align: left;
+  font-weight: 450;
+  white-space: nowrap;
 }
-#sidebar button:hover,
-.taskRow:hover,
-#categories button:hover {
-  background: var(--desktop-field);
-}
-#sidebar button[aria-current="true"] {
-  background: var(--raised);
+#navigation button:hover {
+  background: none;
   color: var(--fg);
+}
+#navigation [aria-current="true"] {
+  anchor-name: --here;
+  color: var(--fg);
+}
+#navigation svg {
+  flex: none;
+  stroke-width: 1.7;
+}
+#navigation span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* One highlight slides between the entries. */
+#here {
+  position: absolute;
+  position-anchor: --here;
+  top: anchor(top);
+  left: 0;
+  right: 0;
+  height: anchor-size(height);
+  border-radius: 10px;
+  background: var(--desktop-here);
+  transition: top 0.45s var(--ease-out-expo);
+}
+/* Auto mode is marked wherever approvals show: here, on Home, in Control. */
+.auto #tabAccess::after {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--quit);
+}
+.auto #homeReview {
+  color: var(--quit);
+}
+.gap {
+  flex: 0 0 12px;
 }
 #quit {
   margin-top: auto;
 }
-#sidebar #quit:hover {
+#navigation #quit:hover {
   color: var(--quit);
 }
-#home,
-#overview {
-  min-width: 0;
-  flex: 1;
-}
-#home {
-  display: flex;
-  flex-direction: column;
-}
-.scroll {
-  overflow: auto;
-  scrollbar-width: none;
-  overscroll-behavior: contain;
-  flex: 1;
-  min-height: 0;
-}
-.column {
-  margin: 0 auto;
-  width: min(560px, 100% - 64px);
-  padding: clamp(38px, 15vh, 96px) 0 26px;
-}
-h1,
-#settings .step h1 {
+#setupProgress {
+  display: grid;
+  gap: 2px;
   margin: 0;
-  font-size: var(--text-26);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1.25;
+  padding: 0;
+  list-style: none;
 }
-#ask {
-  height: 52px;
-  border: 1px solid var(--line);
-  border-radius: 26px;
+#setupProgress li {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px 0 20px;
-  margin-top: 18px;
-  background: var(--desktop-field);
-  transition: border-color 0.35s var(--ease-out-expo);
-}
-#ask:focus-within {
-  border-color: color-mix(in srgb, var(--fg) 30%, var(--line));
-}
-#task {
-  flex: 1;
-  padding: 0;
-  border: none;
-  font-size: var(--text-15);
-  height: 100%;
-}
-#keys {
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  font: var(--text-11)/20px var(--font-sans);
-  padding: 0 8px;
+  gap: 12px;
+  height: 40px;
+  padding: 0 10px;
   color: var(--muted);
-  white-space: nowrap;
+  transition: color 0.35s var(--ease-out-expo);
 }
-#submitTask {
-  width: 36px;
-  height: 36px;
+#setupProgress li::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 6px;
+  border: 1.5px solid currentColor;
   border-radius: 50%;
+  transition: background-color 0.35s var(--ease-out-expo);
+}
+#setupProgress .on::before {
+  background: currentColor;
+}
+#setupProgress .current {
+  color: var(--fg);
+  font-weight: 550;
+}
+
+/* The panel */
+#pane {
+  --level: clamp(190px, 47vh, 300px);
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 8px 8px 8px 0;
+  border-radius: 10px;
+  background: var(--desktop);
+  overflow: hidden;
+}
+#dragbar {
+  -webkit-app-region: drag;
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+}
+#home,
+#settings {
+  position: absolute;
+  inset: 40px 0 0;
+  display: flex;
+  flex-direction: column;
+  animation: enter 0.45s var(--ease-out-expo) backwards;
+  transition:
+    opacity 0.16s ease-out,
+    display 0.16s allow-discrete;
+}
+/* A screen fades out while the next one rises in. */
+:is(#home, #settings)[hidden] {
+  opacity: 0;
+  pointer-events: none;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* Home */
+#sea {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--level);
+  pointer-events: none;
+  transition:
+    transform 0.8s var(--ease-out-expo),
+    opacity 0.5s var(--ease-out-expo),
+    visibility 0.8s;
+}
+#pane:not(.water) #sea {
+  transform: translateY(70%);
+  opacity: 0;
+  visibility: hidden;
+}
+#sea svg {
+  --period: 0px;
+  position: absolute;
+  top: 0;
+  stroke: none;
+  will-change: transform;
+  animation: tide linear infinite;
+}
+#sea svg:nth-child(1) {
+  fill: var(--water-1);
+}
+#sea svg:nth-child(2) {
+  fill: var(--water-2);
+}
+#sea svg:nth-child(3) {
+  fill: var(--water-3);
+}
+#pane:not(.water) #sea svg {
+  animation-play-state: paused;
+}
+@keyframes tide {
+  to {
+    transform: translateX(var(--period));
+  }
+}
+#recent {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: calc(var(--level) - 42px);
+  padding: 0 max(28px, 50% - 260px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+#recent h1 {
+  margin: auto 0 8px;
+}
+#tasks {
   display: grid;
-  place-items: center;
-  padding: 0;
+  gap: 2px;
+}
+#tasks:empty {
+  display: none;
+}
+.taskRow {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-height: 34px;
+  padding: 6px 0;
+}
+.taskRow span {
   flex: none;
 }
-#submitTask svg {
-  width: 16px;
-  height: 16px;
-  animation: reveal 0.3s var(--ease-out-expo);
+.taskRow small,
+.taskRow time {
+  font-size: var(--text-13);
+  color: var(--muted);
 }
-#submitTask:focus-visible {
-  outline-offset: 2px;
+.taskRow small {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-#session {
-  margin-top: 40px;
+.taskRow time {
+  font-variant-numeric: tabular-nums;
 }
-#session #answer {
-  margin: 0 12px 12px 30px;
+#recent #answer {
+  flex: none;
   max-height: none;
-  overflow: auto;
-  overscroll-behavior: auto;
+  overflow: visible;
+  padding: 0 0 6px;
+  font-size: var(--text-16);
 }
 #currentTask {
   display: flex;
   align-items: center;
-  gap: 8px;
-  justify-content: space-between;
-  padding-left: 12px;
-  font-size: var(--text-13);
+  gap: 12px;
+  padding: 10px 10px 10px 18px;
+  min-height: 52px;
+  border-radius: 16px;
+  background: var(--desktop-card);
 }
 #currentStep {
+  flex: 1;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 #editTask {
   flex: none;
-  background: var(--raised);
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 16px;
+  background: var(--desktop-pill);
   color: var(--fg);
 }
 #homeNotice {
-  color: var(--muted);
-  padding-inline: 12px;
-}
-#setupGroups,
-#setupProviders,
-#levels {
-  animation: reveal 0.4s var(--ease-out-expo) both;
-}
-#settings .step #typeOnly {
-  margin-bottom: 12px;
-}
-#session h2,
-#tasks p {
-  padding: 0 12px 4px;
   margin: 0;
-  font-size: var(--text-12);
   color: var(--muted);
-  font-weight: 400;
 }
-#tasks p {
-  margin-top: 14px;
-  font-size: var(--text-14);
+#dock {
+  position: absolute;
+  inset: auto max(28px, 50% - 260px) 22px;
 }
-.taskRow {
+#chips {
   display: flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 12px;
-  border-radius: 12px;
+  gap: 4px;
+  height: 32px;
+  margin-bottom: 10px;
+  color: var(--on-water);
+  font-size: var(--text-13);
+}
+#chips > * {
   padding: 0 12px;
-}
-.taskRow::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--muted);
-  flex: none;
-}
-.taskRow.complete::before {
-  background: var(--fg);
-}
-.taskRow span,
-#categories span,
-#home footer button {
+  line-height: 32px;
+  color: inherit;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.taskRow small {
-  margin-left: auto;
-  font-size: var(--text-12);
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  flex: none;
-}
-#home footer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 12px 18px;
-  color: var(--muted);
-  font-size: var(--text-12);
-}
-#home footer button {
-  font-weight: 400;
-  max-width: 55%;
-}
-#overview .column {
-  padding-top: clamp(28px, 9vh, 56px);
-}
-#categories {
-  margin-top: 24px;
-  display: grid;
-  border: 1px solid var(--desktop-line);
+#chips button {
   border-radius: 16px;
-  overflow: hidden;
-}
-#categories button,
-#setupGroups button {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 18px;
-  gap: 12px;
-  color: var(--fg);
-  text-align: left;
-}
-#categories button {
-  height: 52px;
-  border-radius: 0;
-  border-bottom: 1px solid var(--desktop-line);
-}
-#categories button:last-child {
-  border: 0;
-}
-#categories span {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--text-13);
   font-weight: 400;
 }
-#categories button::after,
-#setupGroups button::after {
-  content: "";
-  border-right: 1.5px solid var(--muted);
-  border-top: 1.5px solid var(--muted);
-  width: 6px;
-  height: 6px;
-  transform: rotate(45deg);
-  flex: none;
+#chips button:hover {
+  background: var(--selection);
 }
-#settingsHead {
-  justify-content: start;
+#ask {
+  display: flex;
+  align-items: center;
   gap: 8px;
+  height: 60px;
+  padding: 0 10px 0 20px;
+  border-radius: 18px;
+  background: var(--desktop);
+  box-shadow: 0 14px 34px -16px var(--shade);
+  transition: box-shadow 0.35s var(--ease-out-expo);
 }
-#settingsHead #back {
+#ask:focus-within {
+  box-shadow:
+    0 14px 34px -16px var(--shade),
+    inset 0 0 0 1px var(--line);
+}
+#task {
+  flex: 1;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-17);
+}
+#submitTask {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
+  padding: 0;
 }
-#settings.setup {
-  width: 100%;
-  padding: clamp(24px, 10vh, 64px) 48px 28px;
+#submitTask svg {
+  animation: enter 0.3s var(--ease-out-expo);
+}
+#submitTask:focus-visible {
+  outline-offset: 2px;
+}
+
+/* Setup */
+#settings.setup #sections {
+  display: block;
+  padding-top: 20px;
 }
 #settings.setup
   :is(
-    #settingsHead,
-    #settingsTabs,
-    #settingsActions,
-    #connectionPage > label,
-    #voicePage > :not(#chatVoice, #voiceOptions)
+    #connectionPage > h1,
+    #voicePage > h1,
+    label[for="provider"],
+    #chooseRow,
+    details.more,
+    #voicePage .card > :not(#chatVoice, #voiceOptions, #whisperGet)
   ),
-#settings[data-step="1"] #connectionDetails > :not(#whisperGet),
+#settings.setup.skipped #voicePage :is(#chatVoice, #voiceOptions),
 #settings[data-step="0"] #whisperGet {
   display: none !important;
 }
-#setupProgress {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  justify-content: center;
-  margin-bottom: clamp(8px, 4vh, 26px);
+#settings.setup
+  #voicePage
+  .card:not(:has(> :is(#chatVoice, #voiceOptions, #whisperGet):not([hidden]))),
+#settings.setup.skipped
+  #voicePage
+  .card:not(:has(> #whisperGet:not([hidden]))) {
+  display: none;
 }
-#setupProgress i {
-  height: 6px;
-  width: 6px;
-  border-radius: 4px;
-  background: var(--line);
-  transition:
-    width 0.45s var(--ease-out-expo),
-    background-color 0.35s var(--ease-out-expo);
+#settings.setup #sections > section {
+  margin-bottom: 14px;
 }
-#setupProgress i.on {
-  background: var(--fg);
-}
-#setupProgress i.current {
-  width: 24px;
-}
-#settings.setup #sections {
-  width: min(100%, 528px);
-  margin: 0 auto;
-  padding: 14px 4px;
+.step > h1 {
+  margin-bottom: 8px;
 }
 #settings .step > p {
-  font-size: var(--text-14);
-  margin: 8px 0 20px;
+  margin: 0 0 22px;
+  font-size: var(--text-15);
 }
 #setupGroups,
 #levels {
   display: grid;
-  gap: 8px;
+  gap: 10px;
 }
 #setupGroups button,
 #levels label {
   display: flex;
   align-items: center;
-  gap: 12px;
-  border: 1px solid var(--line);
+  gap: 14px;
+  min-height: 66px;
+  padding: 10px 18px;
+  border: 1.5px solid transparent;
   border-radius: 14px;
-  min-height: 56px;
-  padding: 9px 18px;
+  background: var(--desktop-card);
+  color: var(--fg);
+  font-size: var(--text-15);
   font-weight: 500;
+  text-align: left;
 }
 #setupGroups button:hover,
 #levels label:hover {
-  background: var(--desktop-field);
+  background: var(--desktop-pill);
 }
 #levels label:has(input:checked) {
-  border-color: var(--muted);
+  border-color: var(--fg);
 }
 #levels label:has(input:disabled) {
   opacity: 0.5;
   cursor: default;
 }
 #settings #levels input {
-  accent-color: var(--fg);
   flex: none;
   width: 16px;
   height: 16px;
-  padding: 0;
   margin: 0;
+  padding: 0;
+  accent-color: var(--fg);
 }
 #settings .step small {
   display: block;
-  font-size: var(--text-12);
-  font-weight: 400;
   margin-top: 2px;
+  font-size: var(--text-13);
+  font-weight: 400;
 }
 #skipRow {
   margin-top: 18px;
 }
 #settings .step .link {
+  min-height: 36px;
   font-size: var(--text-14);
-  font-weight: 500;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: var(--fg);
-  min-height: 32px;
-}
-#settings.setup #whisperGet {
-  padding: 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-#settings.setup #whisperGet .text {
-  flex: 1 0 100%;
-}
-#settings.setup #whisperDownload {
-  margin-left: auto;
 }
 #setupProviders {
   display: flex;
   align-items: center;
   gap: 12px;
 }
-#setupProviders select {
-  min-width: 0;
-}
-#ready {
-  text-align: center;
-  padding-top: 40px;
-}
-#ready .keys {
-  justify-content: center;
-}
-#settings #ready kbd {
-  padding: 5px 12px;
-  border-radius: 8px;
-  font-size: var(--text-13);
+#ready .keys kbd {
+  padding: 14px 20px;
+  border-radius: 12px;
+  font-size: var(--text-18);
 }
 #setupActions {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding-top: 12px;
-}
-#settings #setupActions button {
-  height: 38px;
-  font-weight: 500;
+  flex: none;
+  padding: 12px max(28px, 50% - 260px) 22px;
 }
 #setupNext {
   margin-left: auto;
 }
-#home,
-#overview,
-#settings,
-#sections > section,
-.step,
-#connectionDetails {
-  animation: reveal 0.4s var(--ease-out-expo) both;
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(7px);
-    filter: blur(3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-    filter: none;
-  }
-}
-@media (max-width: 820px) {
+
+/* Narrow windows keep the icons. */
+@media (max-width: 640px) {
   #sidebar {
-    flex-basis: 152px;
+    flex-basis: 56px;
+    padding: 0 6px 10px;
   }
-}
-@media (max-width: 680px) {
-  #shell {
-    flex-direction: column;
-  }
-  #sidebar {
-    flex: 0 0 auto;
-    flex-direction: row;
-    border: 0;
-    padding: 6px 10px;
-  }
-  #sidebar button {
-    height: 34px;
-    font-size: var(--text-13);
-    padding: 0 9px;
-  }
-  #quit {
-    margin: 0 0 0 auto;
-  }
-  #settings,
-  #settings.setup {
-    flex: 1;
-    min-height: 0;
-    padding: 12px 16px;
-  }
-  .column {
-    width: calc(100% - 36px);
-  }
-}
-@media (max-width: 480px) {
-  #keys {
-    display: none;
-  }
-  #settings .row,
-  #settings .permission {
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  #settings .text {
-    min-width: 110px;
-  }
-  #settings .segmented {
-    display: flex;
-    flex-wrap: wrap;
+  #titlebar {
+    padding: 0;
     justify-content: center;
   }
-  #settings .segmented button {
-    flex: auto;
-    padding: 0 5px;
+  #titlebar b,
+  #navigation span {
+    display: none;
   }
-  #settings .fieldHead {
-    flex-wrap: wrap;
+  #navigation button,
+  #setupProgress li {
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+    height: 44px;
   }
-  #settings .row select {
-    max-width: 100%;
+  .auto #tabAccess::after {
+    position: absolute;
+    top: 8px;
+    right: 8px;
   }
-  #setupGroups button,
-  #levels label {
-    padding: 8px 10px;
+  #setupProgress li {
+    font-size: 0;
   }
-  #settings .step h1,
-  h1 {
-    font-size: var(--text-22);
+  #pane {
+    margin: 6px 6px 6px 0;
+  }
+  #recent {
+    padding-inline: 14px;
+  }
+  #dock {
+    inset: auto 12px 12px;
+  }
+  #chips > * {
+    padding: 0 8px;
+  }
+  #homeScreen {
+    display: none;
+  }
+  #ask {
+    padding-left: 16px;
+  }
+  #setupActions {
+    padding: 10px 14px 14px;
   }
 }
 @media (max-height: 500px) {
-  #settings.setup {
-    padding-top: 14px;
-    padding-bottom: 12px;
+  #navigation button {
+    height: 34px;
   }
-  #setupProgress {
-    margin-bottom: 6px;
-  }
-  .column {
-    padding-top: 22px;
-  }
-  #session {
-    margin-top: 20px;
+  .gap {
+    flex-basis: 4px;
   }
 }

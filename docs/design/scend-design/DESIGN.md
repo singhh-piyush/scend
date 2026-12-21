@@ -8,7 +8,13 @@ See [bar markup](../../../app/bar.html), [bar state](../../../app/bar-state.js),
 
 ## App window
 
-Home is the place to review the current task, result, and recent activity. Settings contains connections, voice, permissions, approval levels, appearance, startup, and advanced controls. Setup uses the same window. The tray opens the app window or returns to setup. It also provides Stop while the bar is hidden.
+A sidebar sits on a slightly lighter ground, and one inset panel holds the screen. The sidebar has Home, a search for any setting, six sections (Model, Voice, Control, Look, Instructions, App), Apps and tools, and Quit. Narrow windows keep only its icons. Setup uses the same window, with its steps in the sidebar. The tray opens the app window or returns to setup. It also provides Stop while the bar is hidden.
+
+Home shows the last tasks and the latest answer above slow water in black and white, with the request box floating in it. The water is on Home only.
+
+A section is a card of rows, with rarely used ones behind More. A row's hint opens from its name. Hints that say what is shared or risked always show. Settings apply as they change. A new provider, key, address or typed model waits for **Use this connection**, because it decides who receives screenshots. Leaving Model drops it. Auto mode is marked in red in the sidebar, on Home and beside Approvals.
+
+Screens fade out as the next one rises in, and one highlight slides between sidebar entries. On Windows, a task sent from Home glides into the pill: the overlay draws the request box on its way up, and the real pill takes over as it lands. The task starts at once and doesn't wait for the animation.
 
 The app window and bar use separate preloads. Keep microphone, command, and placement operations scoped to the bar, and settings operations scoped to the app window. See [the app window](../../../app/desktop-window.js) and [its markup](../../../app/desktop.html).
 

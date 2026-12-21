@@ -1,7 +1,19 @@
 const $ = (id) => document.getElementById(id);
 for (const [name, layer] of Object.entries(smallTide))
-  for (const el of document.querySelectorAll(".tide ." + name))
-    el.setAttribute("d", layer.d);
+  document.querySelector(".tide ." + name).setAttribute("d", layer.d);
+// Home's water: long, tall swells. Each layer repeats every `period`, so the
+// compositor can slide it by exactly one period and loop without a seam.
+$("sea").append(
+  ...homeSwells().map(({ d, width, height, period, ms, back }) => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS(svg.namespaceURI, "path");
+    path.setAttribute("d", d);
+    svg.append(path);
+    svg.setAttribute("viewBox", [-period, 0, width, height].join(" "));
+    svg.style.cssText = `left:${-period}px;width:${width}px;height:${height}px;--period:${period}px;animation-duration:${ms}ms;animation-direction:${back ? "reverse" : "normal"}`;
+    return svg;
+  }),
+);
 
 function notice(text = "") {
   $("homeNotice").hidden = !text;
@@ -14,10 +26,14 @@ function fail(error) {
 }
 function view(id) {
   $("shell").hidden = false;
-  for (const name of ["home", "overview", "settings"])
-    $(name).hidden = name !== id;
-  $("navHome").setAttribute("aria-current", String(id === "home"));
-  $("navSettings").setAttribute("aria-current", String(id !== "home"));
+  for (const name of ["home", "settings"]) $(name).hidden = name !== id;
+  $("pane").classList.toggle("water", id === "home");
+  here(id === "home" ? "navHome" : null);
+}
+// The sidebar entry for the screen that is showing.
+function here(id) {
+  for (const button of $("navigation").querySelectorAll("button"))
+    button.setAttribute("aria-current", String(button.id === id));
 }
 function summaries() {
   const model = prefs.configured
@@ -30,39 +46,28 @@ function summaries() {
       auto: "Auto mode",
     }[prefs.reviewMode],
   );
-  $("homeModel").textContent = $("modelSummary").textContent = model;
-  $("homeReview").textContent = $("approvalSummary").textContent = level;
+  $("homeModel").textContent = model;
+  $("homeReview").textContent = level;
+  $("shell").classList.toggle("auto", prefs.reviewMode === "auto");
   // Voice sends the screen as Live video or as screenshots. The bar keeps
   // only its state word, so this is where the mode is shown.
   const mode = screenMode(prefs);
-  $("homeScreen").hidden = $("screenSep").hidden = !prefs.configured;
+  $("homeScreen").hidden = !prefs.configured;
   $("homeScreen").textContent = tr(mode);
   $("homeScreen").title = tr(
     mode === "Live screen"
       ? "About 1 screenshot a second"
       : "Screenshots when needed",
   );
-  $("voiceSummary").textContent = tr(
-    !prefs.configured
-      ? "Text only"
-      : (prefs.provider === "chatgpt" && prefs.localVoice) ||
-          ["ollama", "studio", ...gatewayProviders].includes(prefs.provider)
-        ? "Local Whisper"
-        : "Voice",
-  );
-  $("keys").textContent = $("shortcutSummary").textContent =
-    prefs.shortcut.replaceAll(" + ", " ");
-  $("appearanceSummary").textContent = tr(
-    prefs.theme === "light" ? "Light" : "Dark",
-  );
 }
 function renderTasks(entries, result) {
   // The journal holds action names and timings only. Never show typed
   // values, raw prompts, or control text in the session list.
-  const rows = entries.map((entry) => {
+  const rows = entries.slice(0, 4).map((entry) => {
     const row = document.createElement("div"),
       name = document.createElement("span"),
-      meta = document.createElement("small");
+      by = document.createElement("small"),
+      meta = document.createElement("time");
     const step = entry.steps[0]?.action;
     const title =
       {
@@ -77,34 +82,31 @@ function renderTasks(entries, result) {
         line: "Drawing",
         box: "Drawing",
       }[step] || "Task";
-    name.textContent =
-      tr(title) +
-      " · " +
-      tr(
-        names[entry.provider] ||
-          (entry.provider === "local" ? "Built-in commands" : entry.provider),
-      );
-    const state = entry.status === "Finished" ? "Done" : entry.status;
-    meta.textContent =
-      tr(state) +
-      (entry.elapsed == null
-        ? ""
-        : " · " +
-          tr("{count} s", { count: Math.round(entry.elapsed / 100) / 10 }));
+    name.textContent = tr(title);
+    by.textContent = tr(
+      names[entry.provider] ||
+        (entry.provider === "local" ? "Built-in commands" : entry.provider),
+    );
+    // A finished task needs no word. Anything else says how it ended.
+    const complete = entry.status === "Finished";
+    meta.textContent = [
+      !complete && tr(entry.status),
+      entry.elapsed != null &&
+        tr("{count} s", { count: Math.round(entry.elapsed / 100) / 10 }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     row.className = "taskRow";
-    row.classList.toggle("complete", state === "Done");
-    row.append(name, meta);
+    row.classList.toggle("complete", complete);
+    row.append(name, by, meta);
     return row;
   });
-  if (!rows.length) {
-    const empty = document.createElement("p");
-    empty.textContent = tr("Nothing yet.");
-    rows.push(empty);
-  }
-  const reply = $("answer");
-  showReply(result, false);
-  rows.splice(1, 0, reply);
   $("tasks").replaceChildren(...rows);
+  const shown = previousReply;
+  showReply(result, false);
+  // Start a new answer at its first line, however long it is.
+  if (previousReply && previousReply !== shown)
+    $("answer").scrollIntoView({ block: "nearest" });
 }
 let latest = 0,
   previousReply = "";
@@ -147,11 +149,6 @@ $("answer").onclick = (e) => {
   e.preventDefault();
   if (e.isTrusted) scend.invoke("replyLink", link.href).catch(fail);
 };
-function overview() {
-  closeSettings();
-  summaries();
-  view("overview");
-}
 function home() {
   closeSettings();
   summaries();
@@ -173,8 +170,9 @@ $("ask").onsubmit = async (e) => {
   notice();
   try {
     const request = $("task").value;
+    const { x, y, width, height } = $("ask").getBoundingClientRect();
     if (
-      (await scend.invoke("startTask", request)) &&
+      (await scend.invoke("startTask", request, { x, y, width, height })) &&
       !$("home").hidden &&
       $("task").value === request
     ) {
@@ -188,33 +186,15 @@ $("ask").onsubmit = async (e) => {
   }
 };
 $("navHome").onclick = home;
-$("navSettings").onclick = overview;
-$("homeModel").onclick = () => openSettings(null, false, "Model").catch(fail);
-$("homeReview").onclick = () => openSettings(null, false, "Access").catch(fail);
-for (const button of $("categories").children) {
-  button.onclick = async () => {
-    try {
-      await openSettings(null, false, button.dataset.page);
-      if (button.dataset.focus) {
-        const target = $(button.dataset.focus);
-        const group = target.closest("details");
-        if (group) group.open = true;
-        target.scrollIntoView({ block: "center" });
-        target.focus();
-      }
-    } catch (e) {
-      fail(e);
-    }
-  };
-}
+$("homeModel").onclick = () => goTo("Model");
+$("homeReview").onclick = () => goTo("Access");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
   if (e.ctrlKey && e.key.toLowerCase() === "q") scend.send("quit");
   if (e.key === "Escape") {
     if (setupActive()) {
       if (!$("setupBack").hidden) $("setupBack").click();
-    } else if (!$("settings").hidden) overview();
-    else if (!$("overview").hidden) home();
+    } else if (!$("settings").hidden) home();
   }
 };
 async function navigate({ view: target, draft }) {
@@ -231,7 +211,7 @@ async function navigate({ view: target, draft }) {
     return;
   }
   if (prefs.setupStep !== null || !prefs.onboarded) return openSettings(prefs);
-  if (target === "settings") overview();
+  if (target === "settings") await openSettings(null, false, lastPage);
   else if (target === "Model" || target === "Access")
     await openSettings(null, false, target);
   else home();
@@ -266,8 +246,7 @@ scend.on((name, data) => {
   }
   if (name === "approvals") {
     prefs.reviewMode = data;
-    $("reviewMode").value = data;
-    $("autoHint").hidden = data !== "auto";
+    showOptions();
     summaries();
   }
   if (name === "model") {
