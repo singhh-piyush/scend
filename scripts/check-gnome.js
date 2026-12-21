@@ -72,21 +72,21 @@ app.whenReady().then(async () => {
   );
   const run = (code) => bar.webContents.executeJavaScript(code);
   const answer = () => run("message");
-  const label = () => run('dive.send("command", "label Hello")');
-  const stop = () => run('dive.send("stop")');
+  const label = () => run('scend.send("command", "label Hello")');
+  const stop = () => run('scend.send("stop")');
 
   // Numbering needs a local control map, which Wayland doesn't provide.
   const locale = language(
     app.getPreferredSystemLanguages()[0] || app.getLocale(),
   );
   const unavailable = translate(locale, "No controls found in this window.");
-  await run('dive.send("command", "show numbers")');
+  await run('scend.send("command", "show numbers")');
   await until(async () => (await answer()) === unavailable, "a local response");
   assert(!sharing(), "Numbering started a screen-sharing session");
 
   console.log("Choose a display, allow remote interaction and click Share.");
   await desktop.webContents.executeJavaScript(
-    'dive.invoke("permissions", "input")',
+    'scend.invoke("permissions", "input")',
   );
   await until(() => !sharing(), "no sharing after the permission check");
   console.log("Permission check passed and sharing ended");

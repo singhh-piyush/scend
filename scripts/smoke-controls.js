@@ -168,7 +168,7 @@ module.exports = async function checkControls(bar) {
       }
       assert.equal(
         await panel.webContents.executeJavaScript(
-          '!!(document.getElementById("preview").naturalWidth && document.getElementById("action").textContent.includes("Test button") && document.getElementById("details").textContent.includes("#2 · ") && !window.dive)',
+          '!!(document.getElementById("preview").naturalWidth && document.getElementById("action").textContent.includes("Test button") && document.getElementById("details").textContent.includes("#2 · ") && !window.scend)',
         ),
         true,
       );

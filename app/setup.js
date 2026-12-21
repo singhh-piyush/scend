@@ -379,7 +379,7 @@ async function checkModelSpeech() {
   refreshVoice();
   if (!usesWhisper()) return;
   $("localState").textContent = tr("Checking local Whisper…");
-  const result = await dive
+  const result = await scend
     .invoke("gatewayModels", selected())
     .catch(() => ({ speech: false }));
   if (ticket !== speechCheck || providerTicket !== generation) return;
@@ -565,7 +565,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
           new Option(tr("Loading vision models…"), ""),
         );
     }
-    const result = await dive.invoke("gatewayModels", id);
+    const result = await scend.invoke("gatewayModels", id);
     if (ticket !== generation) return;
     localSpeech = result.speech;
     $("localState").textContent = localSpeech
@@ -606,7 +606,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
       populate([]);
       $("modelList").replaceChildren(new Option(tr("Looking for models…"), ""));
     }
-    const result = await dive.invoke("localModels", id);
+    const result = await scend.invoke("localModels", id);
     if (ticket !== generation) return;
     localSpeech = result.speech;
     const mini = id === "minicpm";
@@ -638,8 +638,8 @@ async function loadProvider(login = false, detect = false, refresh = false) {
   try {
     list =
       id === "chatgpt"
-        ? await dive.invoke("account", login)
-        : await dive.invoke("routerModels");
+        ? await scend.invoke("account", login)
+        : await scend.invoke("routerModels");
   } catch (e) {
     reason = tr(message(e));
   }
@@ -699,7 +699,7 @@ $("whisperDownload").onclick = async () => {
   $("whisperDownload").disabled = $("whisperModel").disabled = true;
   whisperProgress(0);
   try {
-    await dive.invoke("whisperInstall", $("whisperModel").value);
+    await scend.invoke("whisperInstall", $("whisperModel").value);
     whisperGetting = false;
     prefs.whisperInstalled = true;
     if (!setupActive() || !skipped) await $("rescan").onclick();
@@ -718,17 +718,17 @@ $("rescan").onclick = () =>
     ? checkModelSpeech()
     : loadProvider(false, false, true);
 $("localGuide").onclick = () =>
-  dive
+  scend
     .invoke(
       "localGuide",
       usesWhisper() && !localProviders.includes(selected()) ? "whisper" : "",
     )
     .catch((e) => warning(message(e)));
 $("codexGuide").onclick = () =>
-  dive.invoke("localGuide", "codex").catch((e) => warning(message(e)));
+  scend.invoke("localGuide", "codex").catch((e) => warning(message(e)));
 $("login").onclick = () => loadProvider(true);
 $("getKey").onclick = () =>
-  dive.invoke("getKey", selected()).catch((e) => warning(message(e)));
+  scend.invoke("getKey", selected()).catch((e) => warning(message(e)));
 $("provider").onchange = () => loadProvider();
 $("remove").onclick = () => {
   remove = true;
@@ -740,7 +740,7 @@ function isReady(name, state) {
   return state === "ready" || (state === "test" && tested.has(name));
 }
 async function refreshPermissions() {
-  const p = await dive.invoke("permissions");
+  const p = await scend.invoke("permissions");
   prefs.permissions = p;
   $("inputName").textContent = tr("Desktop control");
   $("inputDetail").textContent = tr(p.detail);
@@ -778,15 +778,15 @@ async function refreshPermissions() {
 }
 async function checkPermission(name) {
   if (prefs.permissions[name] === "help") {
-    await dive.invoke("permissions", "help");
+    await scend.invoke("permissions", "help");
     return;
   }
   if (name === "mic" && prefs.permissions.mic === "settings") {
-    await dive.invoke("permissions", "mic");
+    await scend.invoke("permissions", "mic");
     return;
   }
   if (name === "input") {
-    await dive.invoke("permissions", "input");
+    await scend.invoke("permissions", "input");
     // GNOME has no setting to read, so this opened a session and captured the
     // screen. One permission covers both. Don't ask twice.
     if (prefs.gnome) tested.add("input").add("screen");
@@ -795,7 +795,7 @@ async function checkPermission(name) {
   }
   try {
     if (name === "screen") {
-      await dive.invoke("testScreen");
+      await scend.invoke("testScreen");
       tested.add(name);
       if (prefs.gnome) tested.add("input");
       return;
@@ -816,7 +816,7 @@ async function checkPermission(name) {
       prefs.platform === "win32" &&
       e.name === "NotAllowedError"
     )
-      await dive.invoke("permissions", name);
+      await scend.invoke("permissions", name);
     throw Error(
       tr("{permission} access failed. {error}", {
         permission: tr(name === "mic" ? "Microphone" : "Screen"),
@@ -911,7 +911,7 @@ function closeSettings() {
   warning();
 }
 async function openSettings(saved, reconnect = false, initialPage = "Model") {
-  prefs = saved || (await dive.invoke("settings"));
+  prefs = saved || (await scend.invoke("settings"));
   tested.clear();
   // Setup that was closed part way resumes at its saved step.
   first = !prefs.onboarded || Number.isInteger(prefs.setupStep);
@@ -976,7 +976,7 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   if (!pendingProviderLoad) await loadProvider(false, first || reconnect);
 }
 $("back").onclick = overview;
-$("quit").onclick = () => dive.send("quit");
+$("quit").onclick = () => scend.send("quit");
 // Turning Auto mode on shows its one-line warning.
 $("reviewMode").onchange = () => {
   $("autoHint").hidden = $("reviewMode").value !== "auto";
@@ -1066,7 +1066,7 @@ async function save() {
         shareControls,
         memory,
       } = formPrefs(false);
-      prefs = await dive.invoke("saveOptions", {
+      prefs = await scend.invoke("saveOptions", {
         slow,
         preferences,
         voiceApproval,
@@ -1075,7 +1075,7 @@ async function save() {
         memory,
       });
     } else
-      prefs = await dive.invoke(
+      prefs = await scend.invoke(
         "save",
         formPrefs(canSpeak() && $("autoListen").checked),
       );
@@ -1097,7 +1097,7 @@ $("settings").onsubmit = (e) => {
 $("secondary").onclick = overview;
 $("checkUpdates").onclick = async () => {
   try {
-    await dive.invoke("checkUpdates");
+    await scend.invoke("checkUpdates");
   } catch (e) {
     warning(message(e));
   }
@@ -1107,7 +1107,7 @@ for (const key of ["barInTaskbar", "captureBar"]) {
   toggle.onchange = async () => {
     toggle.disabled = true;
     try {
-      await dive.invoke("windowsBar", key, toggle.checked);
+      await scend.invoke("windowsBar", key, toggle.checked);
       prefs[key] = toggle.checked;
     } catch (e) {
       toggle.checked = prefs[key] === true;
@@ -1121,7 +1121,7 @@ $("showCursor").onchange = async () => {
   const toggle = $("showCursor");
   toggle.disabled = true;
   try {
-    await dive.invoke("showCursor", toggle.checked);
+    await scend.invoke("showCursor", toggle.checked);
     prefs.showCursor = toggle.checked;
     $("cursorOptions").hidden = !toggle.checked;
   } catch (e) {
@@ -1135,7 +1135,7 @@ $("pointerMode").onchange = async () => {
   const select = $("pointerMode");
   select.disabled = true;
   try {
-    await dive.invoke("pointerMode", select.value);
+    await scend.invoke("pointerMode", select.value);
     prefs.pointerMode = select.value;
   } catch (e) {
     select.value = prefs.pointerMode;
@@ -1148,7 +1148,7 @@ $("startAtLogin").onchange = async () => {
   const toggle = $("startAtLogin");
   toggle.disabled = true;
   try {
-    toggle.checked = await dive.invoke("startAtLogin", toggle.checked);
+    toggle.checked = await scend.invoke("startAtLogin", toggle.checked);
     prefs.startAtLogin = toggle.checked;
   } catch (e) {
     toggle.checked = !toggle.checked;
@@ -1161,7 +1161,7 @@ $("automaticUpdates").onchange = async () => {
   const toggle = $("automaticUpdates");
   toggle.disabled = true;
   try {
-    await dive.invoke("automaticUpdates", toggle.checked);
+    await scend.invoke("automaticUpdates", toggle.checked);
     prefs.automaticUpdates = toggle.checked;
   } catch (e) {
     toggle.checked = prefs.automaticUpdates;
@@ -1171,7 +1171,7 @@ $("automaticUpdates").onchange = async () => {
   }
 };
 
-$("studio").onclick = () => dive.invoke("studio").catch(fail);
+$("studio").onclick = () => scend.invoke("studio").catch(fail);
 for (const key of [
   "speakReplies",
   "cuaTheme",
@@ -1189,10 +1189,10 @@ for (const key of [
       if (key === "reader") {
         const provider = selected(),
           engine = el.value;
-        await dive.invoke("driverSetting", key, { provider, engine });
+        await scend.invoke("driverSetting", key, { provider, engine });
         prefs.readers = { ...prefs.readers, [provider]: engine };
       } else {
-        await dive.invoke("driverSetting", key, el[field]);
+        await scend.invoke("driverSetting", key, el[field]);
         prefs[key] = el[field];
       }
     } catch (e) {

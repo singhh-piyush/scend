@@ -24,7 +24,7 @@ function taskStrip() {
   refresh();
 }
 $("modeTag").onclick = () => {
-  if (changing) dive.send("stop");
-  else if (simulating) dive.invoke("activity", false).catch(fail);
-  else if (workScope) dive.invoke("windows", "").catch(fail);
+  if (changing) scend.send("stop");
+  else if (simulating) scend.invoke("activity", false).catch(fail);
+  else if (workScope) scend.invoke("windows", "").catch(fail);
 };

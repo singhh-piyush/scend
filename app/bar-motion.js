@@ -152,7 +152,7 @@ function barMotion(bar, send) {
   }
   function position() {
     if (!anchor) return;
-    anchor.zoom = dive.zoom();
+    anchor.zoom = scend.zoom();
     const x = anchor.x / anchor.zoom,
       y = anchor.y / anchor.zoom;
     stage.style.setProperty("--x", x + "px");

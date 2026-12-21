@@ -94,7 +94,7 @@ function start() {
   const canvas = document.createElement("canvas").getContext("2d");
 
   let pointerOver = false;
-  dive.on("narrate", (m) => {
+  scend.on("narrate", (m) => {
     if (m.zone !== undefined) {
       const moved = JSON.stringify(m.zone) !== JSON.stringify(zone);
       zone = m.zone;
@@ -124,7 +124,7 @@ function start() {
       }
       if ((hot !== null) !== pointerOver) {
         pointerOver = hot !== null;
-        dive.send("narrate:hover", pointerOver);
+        scend.send("narrate:hover", pointerOver);
       }
     } else if (m.op === "remove") {
       const b = blocks.get(m.id);
@@ -173,10 +173,10 @@ function start() {
         '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg>';
       const id = m.id;
       close.onclick = (event) => {
-        if (event.isTrusted) dive.send("narrate:close", id);
+        if (event.isTrusted) scend.send("narrate:close", id);
       };
-      el.onmouseenter = () => dive.send("narrate:hover", true);
-      el.onmouseleave = () => dive.send("narrate:hover", false);
+      el.onmouseenter = () => scend.send("narrate:hover", true);
+      el.onmouseleave = () => scend.send("narrate:hover", false);
       el.append(lines, dot, close);
       document.body.append(el);
       b = { el, box: lines, dot, close, lines: [], text: "", anims: [] };

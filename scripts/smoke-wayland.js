@@ -73,7 +73,7 @@ app
           assert(await run("!prefs.autoListen && !prefs.provider"));
           assert(await run('!("startAtLogin" in prefs)'));
           await run('input.value = "x"; input.oninput(); void 0');
-          await run('dive.invoke("settings")');
+          await run('scend.invoke("settings")');
           // Xvfb has no window manager to give the bar focus. Send commands
           // from its own webContents with the focus check satisfied.
           assert.equal(ipcMain.listenerCount("command"), 1);

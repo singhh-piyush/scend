@@ -120,7 +120,7 @@ function loadBar(options = {}) {
     ReplyAudio: require("../app/speaker"),
     AudioContext,
     AudioWorkletNode,
-    dive: {
+    scend: {
       send: (...args) => sent.push(args),
       invoke:
         options.invoke ||

@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer: ipc, webFrame } = require("electron");
-contextBridge.exposeInMainWorld("dive", {
+contextBridge.exposeInMainWorld("scend", {
   zoom: () => webFrame.getZoomFactor(),
   on: (name, fn) => {
     if (["ui", "mark", "clear", "narrate"].includes(name))

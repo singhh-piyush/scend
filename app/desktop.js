@@ -128,10 +128,10 @@ function showStep(step) {
     : "";
   $("currentTask").hidden = !step && $("editTask").hidden;
 }
-$("editTask").onclick = () => dive.send("revise");
+$("editTask").onclick = () => scend.send("revise");
 async function listTasks() {
   const id = ++latest;
-  const { entries, result, step, editable, streaming } = await dive.invoke(
+  const { entries, result, step, editable, streaming } = await scend.invoke(
     "activity",
     "home",
   );
@@ -145,7 +145,7 @@ $("answer").onclick = (e) => {
   const link = e.target.closest("a");
   if (!link) return;
   e.preventDefault();
-  if (e.isTrusted) dive.invoke("replyLink", link.href).catch(fail);
+  if (e.isTrusted) scend.invoke("replyLink", link.href).catch(fail);
 };
 function overview() {
   closeSettings();
@@ -174,7 +174,7 @@ $("ask").onsubmit = async (e) => {
   try {
     const request = $("task").value;
     if (
-      (await dive.invoke("startTask", request)) &&
+      (await scend.invoke("startTask", request)) &&
       !$("home").hidden &&
       $("task").value === request
     ) {
@@ -209,7 +209,7 @@ for (const button of $("categories").children) {
 }
 document.onkeydown = (e) => {
   if (e.isComposing) return;
-  if (e.ctrlKey && e.key.toLowerCase() === "q") dive.send("quit");
+  if (e.ctrlKey && e.key.toLowerCase() === "q") scend.send("quit");
   if (e.key === "Escape") {
     if (setupActive()) {
       if (!$("setupBack").hidden) $("setupBack").click();
@@ -248,7 +248,7 @@ function updateTide(name, value) {
   for (const animation of $("titlebar").getAnimations({ subtree: true }))
     animation.updatePlaybackRate(speed);
 }
-dive.on((name, data) => {
+scend.on((name, data) => {
   if (Object.hasOwn(tideState, name) || name === "reset")
     updateTide(name, data);
   if (name === "view") navigate(data).catch(fail);
@@ -277,9 +277,9 @@ dive.on((name, data) => {
   if (name === "scope" && !$("settings").hidden) refreshActivity();
 });
 window.addEventListener("DOMContentLoaded", async () => {
-  prefs = await dive.invoke("settings");
+  prefs = await scend.invoke("settings");
   setUiLanguage(prefs.locale);
   await document.fonts.ready;
   await navigate({ view: "resume" });
-  dive.send("desktopReady");
+  scend.send("desktopReady");
 });

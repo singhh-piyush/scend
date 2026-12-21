@@ -3,7 +3,7 @@ let workScope = "",
 $("listWindows").onclick = async () => {
   $("listWindows").disabled = true;
   try {
-    const rows = await dive.invoke("windows");
+    const rows = await scend.invoke("windows");
     const list = $("workWindow");
     list.replaceChildren(new Option(tr("Main screen"), ""));
     if (workScope && !rows.some((w) => w.selected))
@@ -21,7 +21,7 @@ $("workWindow").onchange = async () => {
   const list = $("workWindow");
   list.disabled = true;
   try {
-    await dive.invoke("windows", list.value);
+    await scend.invoke("windows", list.value);
   } catch (e) {
     warning(message(e));
     refreshActivity();
@@ -106,7 +106,7 @@ async function refreshActivity(op) {
   taskLogs();
   $("simulate").disabled = true;
   try {
-    renderActivity(await dive.invoke("activity", op));
+    renderActivity(await scend.invoke("activity", op));
   } catch (error) {
     $("simulate").checked = simulating;
     fail(error);
@@ -118,7 +118,7 @@ $("simulate").onchange = () => refreshActivity($("simulate").checked);
 $("clearActivity").onclick = () => refreshActivity("clear");
 async function taskLogs(op) {
   try {
-    const { count } = await dive.invoke("taskLogs", op);
+    const { count } = await scend.invoke("taskLogs", op);
     $("clearTaskLogs").disabled = !count;
     $("clearTaskLogs").textContent = count
       ? tr("Clear {count}", { count })
