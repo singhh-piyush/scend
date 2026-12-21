@@ -69,6 +69,17 @@
      app theme (app/narrate.css). */
   --narrate-dark: light-dark(#0b0b0b, #0b0b0b);
   --narrate-light: light-dark(#fafafa, #fafafa);
+  /* Colours the model can name when it draws or writes on screen
+     (app/ink.js). They sit on top of other apps too. */
+  --mark-red: light-dark(#e5342b, #e5342b);
+  --mark-orange: light-dark(#f07c1c, #f07c1c);
+  --mark-yellow: light-dark(#f7c51e, #f7c51e);
+  --mark-green: light-dark(#22a652, #22a652);
+  --mark-blue: light-dark(#2f7ff0, #2f7ff0);
+  --mark-purple: light-dark(#8a54e8, #8a54e8);
+  --mark-white: light-dark(#ffffff, #ffffff);
+  --mark-black: light-dark(#0a0a0a, #0a0a0a);
+  --mark-dim: light-dark(#00000080, #00000080);
   --pointer-halo: light-dark(#ffffff99, #ffffff99);
   --pointer-wash: light-dark(#0a0a0a14, #0a0a0a14);
 
