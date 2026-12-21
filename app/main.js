@@ -107,6 +107,7 @@ const {
   Visibility,
   watchActiveWindow,
   keepAboveApps,
+  keepRaising,
 } = require("./visibility");
 const { Guard, needsReview } = require("./controls/guard");
 const {
@@ -2377,6 +2378,13 @@ function cardsArea(area) {
     ),
     width: review.max,
     height,
+    // The pill alone. A mark's label may use the rest, to stay by its target.
+    pill: {
+      x: pill.x - area.x,
+      y: pill.y - area.y,
+      width: pill.width,
+      height: pill.height,
+    },
   };
 }
 // A display's window for text and drawings, ready. `hidden` says the system
@@ -2865,18 +2873,10 @@ const QUIET = new Set([
 // This only changes the stacking of Scend's windows: no focus, no input.
 function holdOnTop() {
   if (process.platform !== "win32") return () => {};
-  const raise = () => {
-    for (const win of [overlay, ...layerWindows(), bar])
-      if (win && !win.isDestroyed() && win.isVisible())
-        try {
-          driver.raiseReview(win.getNativeWindowHandle());
-        } catch {}
-  };
-  const timer = setInterval(raise, 40);
-  return () => {
-    clearInterval(timer);
-    raise();
-  };
+  return keepRaising(
+    () => [overlay, ...layerWindows(), bar],
+    (handle) => driver.raiseReview(handle),
+  );
 }
 async function execute(steps, localOnly, resolveStep, batch) {
   // Narration sends no input, so it need not wait for a new screen.
@@ -4180,6 +4180,10 @@ function startBench(overrides = {}) {
     provider: () => provider(),
     model: () => modelSettings(config, providerEnv)[provider()] || null,
     stop: () => stop(),
+    // Tokens used so far by the running task, for the bench's spending cap.
+    tokens: () => journal.active?.tokens ?? 0,
+    // The Home window can open focused at launch and pause every task.
+    hideHome: () => desktop.hide(true),
   };
 }
 module.exports = { submit, startBench };

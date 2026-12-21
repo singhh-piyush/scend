@@ -194,6 +194,106 @@ const scenes = {
   ],
 };
 
+const layouts = [
+  {
+    id: "flow",
+    kind: "diagram",
+    target: { x: 30, y: 100, w: 420, h: 800 },
+    nodes: [
+      { id: "s", text: "Open the app", shape: "round" },
+      { id: "l", text: "Enter email and password" },
+      { id: "q", text: "Correct?", shape: "diamond", color: "blue" },
+      { id: "h", text: "Home page", shape: "round", color: "green" },
+      { id: "t", text: "Tried three times?", shape: "diamond" },
+      { id: "r", text: "重置密码并通过电子邮件发送链接给用户", color: "red" },
+    ],
+    links: [
+      ["s", "l"],
+      ["l", "q"],
+      ["q", "h", "Yes"],
+      ["q", "t", "No"],
+      ["t", "l", "No"],
+      ["t", "r", "Yes"],
+      ["r", "l"],
+    ],
+  },
+  {
+    id: "screen",
+    kind: "mockup",
+    title: "Notes",
+    color: "yellow",
+    target: { x: 500, y: 100, w: 470, h: 800 },
+    side: [{ type: "list", items: ["All notes", "Shared", "Trash"] }],
+    parts: [
+      { type: "heading", text: "Groceries for the weekend trip" },
+      {
+        type: "row",
+        parts: [
+          { type: "input", text: "Search" },
+          { type: "button", text: "New note" },
+        ],
+      },
+      { type: "tabs", items: ["Recent", "Pinned"] },
+      { type: "card", parts: [{ type: "image" }, "Mountain photos"] },
+      { type: "checkbox", text: "Keep on this computer" },
+    ],
+  },
+];
+// Runs in narrate.html, like inspect().
+function inspectLayouts() {
+  const rect = (el) => el.getBoundingClientRect();
+  const over = (a, b) =>
+    a.left < b.right - 1 &&
+    b.left < a.right - 1 &&
+    a.top < b.bottom - 1 &&
+    b.top < a.bottom - 1;
+  const nodes = [...document.querySelectorAll("[data-node]")];
+  const words = [...document.querySelectorAll("#marks text")];
+  const leaves = [...document.querySelectorAll(".mock *")].filter(
+    (el) => !el.children.length && el.textContent,
+  );
+  const found = [];
+  for (const list of [nodes, words, leaves])
+    list.forEach((a, i) => {
+      for (const b of list.slice(i + 1))
+        if (over(rect(a), rect(b)))
+          found.push(
+            (a.textContent || "box") + " / " + (b.textContent || "box"),
+          );
+    });
+  for (const el of [...nodes, ...words, ...leaves]) {
+    const r = rect(el);
+    if (
+      r.left < 0 ||
+      r.top < 0 ||
+      r.right > innerWidth ||
+      r.bottom > innerHeight
+    )
+      found.push(el.textContent + " outside");
+  }
+  // The words of a step stay inside its shape.
+  nodes.forEach((el) => {
+    const n = rect(el);
+    const text = words.find((w) => {
+      const r = rect(w);
+      const x = (r.left + r.right) / 2,
+        y = (r.top + r.bottom) / 2;
+      return x > n.left && x < n.right && y > n.top && y < n.bottom;
+    });
+    const r = text && rect(text);
+    if (
+      !r ||
+      r.left < n.left ||
+      r.right > n.right ||
+      r.top < n.top ||
+      r.bottom > n.bottom
+    )
+      found.push("words of " + el.dataset.node + " don't fit");
+  });
+  if (nodes.length !== 6 || leaves.length < 10) found.push("parts missing");
+  return found;
+}
+
 const grid = { width: 2, height: 1, luma: [245, 33] };
 function payloads(scene) {
   const step = {
@@ -476,6 +576,50 @@ async function run() {
     );
     report(name + " remove after fade", left === 0, left + " elements remain");
   }
+  // A flowchart and a mock-up, which place their own parts.
+  const step = { action: "annotate", marks: structuredClone(layouts) };
+  check(step);
+  for (const m of step.marks) {
+    const t = m.target;
+    const placed = await send("annotate", {
+      op: "draw",
+      marks: [
+        {
+          ...m,
+          side: undefined,
+          bar: m.kind === "mockup" ? m.side : undefined,
+          box: {
+            x: (t.x * width) / 1000,
+            y: (t.y * height) / 1000,
+            width: (t.w * width) / 1000,
+            height: (t.h * height) / 1000,
+          },
+          paint: paint(m, grid, t),
+        },
+      ],
+      zone: null,
+      cursor: null,
+    });
+    report("layouts reply " + m.id, !!placed?.[0]?.box);
+  }
+  await page(settle);
+  const problems = await page(inspectLayouts);
+  report(
+    "layouts overlap or leave the screen",
+    !problems.length,
+    problems.join(", "),
+  );
+  const picture = await wc.capturePage(undefined, { stayHidden: true });
+  fs.writeFileSync(
+    path.join(output, "layouts-" + scale + "x.png"),
+    picture.toPNG({ scaleFactor: scale }),
+  );
+  wc.send("annotate", { op: "remove", ids: step.marks.map((m) => m.id) });
+  await page(settle);
+  const kept = await page(
+    () => document.querySelectorAll("#marks > *, .mark-text, .mock").length,
+  );
+  report("layouts remove after fade", kept === 0, kept + " elements remain");
   win.destroy();
 }
 

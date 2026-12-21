@@ -58,7 +58,7 @@ npm start
 ## Features
 
 - **Control apps.** Open Notepad, switch windows, press a shortcut or take a screenshot. [Built-in commands](docs/commands.md)
-- **Point and draw.** Ask `circle the export button` or `draw a rocket on my screen`. Drawings sit on top of your apps and never change your files. Ask Scend to clear them, or start a new request.
+- **Point and draw.** Ask `circle the export button` or `draw a rocket on my screen`. Drawings sit on top of your apps and never change your files. Ask Scend to clear them, or start a new request. Ask for a flowchart or a mock-up and it lays one out over whatever is open.
 - **Pick a target.** Type `show numbers`, then `click 2`. Check the highlighted control before choosing **Allow once**.
 - **Review actions.** In **Settings → Control**, choose **Ask for everything**, **Ask for risky actions** (default) or **Auto** on Windows. Scend blocks agent input while an approval card is open. Some actions always need approval. [Approval rules](SECURITY.md)
 - **Preview a task.** Turn on **Simulate actions** in **Settings → App → More** to see the first proposed steps before Scend acts.

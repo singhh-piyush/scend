@@ -265,20 +265,28 @@ class Drawing {
     } else if (m.kind === "sketch") {
       if (m.target.w) found.rect = this.toScreen(m.target);
       else {
-        // Without a size: a square a third of the screen high.
-        const side = shared.bounds.height / 3;
+        // Without a size: a third of the screen high, a mock-up half.
+        const side = shared.bounds.height / (m.aspect ? 2 : 3);
+        const width = Math.min(
+          side * (m.aspect || 1),
+          shared.bounds.width * 0.9,
+        );
         const at = centre(
           m.target.x == null
             ? (await this.find(m.target, look)).rect
             : this.toScreen(m.target),
         );
         found.rect = {
-          x: at.x - side / 2,
+          x: at.x - width / 2,
           y: at.y - side / 2,
-          width: side,
+          width,
           height: side,
         };
       }
+    } else if (m.kind === "diagram" || m.kind === "mockup") {
+      found.rect = m.target.w
+        ? this.toScreen(m.target)
+        : (await this.find(m.target, look)).rect;
     } else {
       found = await this.find(m.target, look);
       display = this.desktop.displayFor(found.rect);
@@ -302,13 +310,21 @@ class Drawing {
       label: m.label,
       text: m.text,
       size: m.size,
-      side: m.side,
       style: m.style,
       mode: m.mode,
       bend: m.bend,
       width: m.width,
       closed: m.closed,
       smooth: m.smooth,
+      aspect: m.aspect,
+      nodes: m.nodes,
+      links: m.links,
+      direction: m.direction,
+      frame: m.frame,
+      title: m.title,
+      parts: m.parts,
+      side: m.kind === "mockup" ? undefined : m.side,
+      bar: m.kind === "mockup" ? m.side : undefined,
       exact: found.exact === true,
       box: local(rect),
       paint: paint(m, here ? this.desktop.grid() : null, this.toModel(rect)),

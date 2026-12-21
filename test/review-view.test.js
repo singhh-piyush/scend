@@ -24,9 +24,10 @@ test("the reviewer sees Scend's drawings, which no screenshot has", async () => 
     });
 });
 
-test("pointing twice needs no plan and no review, a second action does", () => {
+test("drawing twice needs no plan and no review, a second action does", () => {
   assert.equal(pointing(point), true);
-  assert.equal(pointing(sketch), false);
+  assert.equal(pointing(sketch), true);
+  assert.equal(pointing(click), false);
   const run = new TaskRun({ persist: {} }, "where is Save");
   for (let i = 0; i < 2; i++) {
     assert.ok(!run.hold(point));
@@ -35,5 +36,6 @@ test("pointing twice needs no plan and no review, a second action does", () => {
   assert.equal(run.needsReview("There."), false);
   assert.ok(!run.hold(click));
   run.intent(click);
-  assert.equal(run.hold(sketch), planFirst);
+  assert.ok(!run.hold(sketch));
+  assert.equal(run.hold(click), planFirst);
 });
