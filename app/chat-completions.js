@@ -5,7 +5,7 @@ const { conversation } = require("./conversation");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
-const { tool, narrateTool, validate, LocalCommands } = require("./commands");
+const { localTools, validate, LocalCommands } = require("./commands");
 const timing = require("./step-timing");
 const { toolName } = require("./tasks");
 const { readTools } = require("./approvals");
@@ -206,8 +206,8 @@ class ChatCompletions {
           }
           const driverTools = dialogue
             ? []
-            : (await (this.nativeCatalog?.current?.() ??
-                this.nativeCatalog)) || [tool, narrateTool];
+            : (await (this.nativeCatalog?.current?.() ?? this.nativeCatalog)) ||
+              localTools;
           const tools = dialogue
             ? driverTools
             : [...driverTools, ...(state ? [persistence.planTool] : [])];

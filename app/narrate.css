@@ -106,3 +106,45 @@ body.input .block.hot .close {
   background: currentColor;
   transform: scale(0);
 }
+
+/* Drawings (app/annotate-view.js), under every piece of text. */
+#marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+#marks text {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+#marks .dim {
+  fill: var(--mark-dim);
+}
+/* Kept out of a screenshot where the system can't do it. */
+.veiled body {
+  opacity: 0;
+}
+.mark-text {
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 320px;
+  padding: 0.4em 0.75em;
+  border-radius: 0.7em;
+  font: 600 15px / 1.35 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.28);
+  pointer-events: none;
+}
+.mark-text.written {
+  max-width: 420px;
+  background: var(--narrate-dark);
+}
+.mark-text.written[data-tone="light"] {
+  background: var(--narrate-light);
+}
