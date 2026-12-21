@@ -11,8 +11,10 @@ const CHANGES = 10;
 const CRASHES = 3;
 
 class CleanShot {
-  constructor(start) {
+  // changes: how many lists or areas one helper serves before a new one.
+  constructor(start, changes = CHANGES) {
     this.start = start;
+    this.limit = changes;
     this.waiting = new Map();
     this.id = 0;
     this.failures = 0;
@@ -58,7 +60,7 @@ class CleanShot {
     const list = windows.map((h) => windowId(h).toString()).sort();
     const key = JSON.stringify([rect, list]);
     if (key !== this.key) {
-      if (this.changes >= CHANGES && !this.waiting.size) this.close();
+      if (this.changes >= this.limit && !this.waiting.size) this.close();
       this.key = key;
       this.changes++;
     }

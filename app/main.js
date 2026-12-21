@@ -99,6 +99,7 @@ const { frame, barFrame, draggedPill, review } = require("./bar-bounds");
 const { Narration, lumaGrid, clean, tone } = require("./narrate");
 const { Drawing, legacy } = require("./drawing");
 const { CleanShot } = require("./clean-shot");
+const { clickRect } = require("./click-patch");
 const { composite } = require("./annotate");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
 const { EventEmitter } = require("node:events");
@@ -136,6 +137,7 @@ const { isWorkflow, workflow } = require("./workflows");
 const {
   approve,
   patchMatches,
+  screenChanged,
   reviewing,
   reviewCount,
   settled: reviewSettled,
@@ -323,6 +325,8 @@ const ui = (name, data) => {
   // The agent cursor stays up while a task runs (cua.js).
   if (name === "busy" || name === "reset")
     cua?.hold?.(name === "busy" && Boolean(data))?.catch(() => {});
+  if (name === "busy" || name === "reset")
+    readyClickPatch(name === "busy" && Boolean(data));
   if (name === "status") trayProgress = progressLabels[data] || "";
   if (name === "previewReply") trayProgress = "Responding…";
   if (name === "reset" || (name === "busy" && !data)) {
@@ -993,6 +997,7 @@ const shared = () => {
   return display;
 };
 const apiKey = () => readKey(provider(), config, safeStorage, providerEnv);
+let clickShot;
 const guard = new Guard({
   diagnostic(reason) {
     // Keep only the latest diagnostic. No app, field, pixels or typed input.
@@ -1032,6 +1037,8 @@ const guard = new Guard({
       ? display.bounds
       : screen.dipToScreenRect(null, display.bounds);
   },
+  clickPatch,
+  screenChanged,
   showLabel: mark,
   read: (fresh = false) => media("frame", fresh ? "next" : undefined),
   approve: async (proposal) => {
@@ -2113,21 +2120,52 @@ function shield(on) {
 // capture protection isn't touched, so other recorders keep showing them.
 // Windows that are always protected, like the approval card, stay so.
 let cleanShot;
-async function withoutScend() {
-  cleanShot ??= new CleanShot(() =>
-    utilityProcess.fork(path.join(__dirname, "capture-host.js"), [], {
-      serviceName: "Scend capture",
-      stdio: "ignore",
-    }),
+const captureHelper = () =>
+  utilityProcess.fork(path.join(__dirname, "capture-host.js"), [], {
+    serviceName: "Scend capture",
+    stdio: "ignore",
+  });
+// Every window a screenshot leaves out: Scend's own and the agent cursor,
+// which the driver keeps out of its own captures only.
+const leftOut = () => [
+  ...[bar, overlay, ...layerWindows()]
+    .filter((w) => w && !w.isDestroyed())
+    .map((w) => w.getNativeWindowHandle()),
+  ...driver.windowsOf(cua.client?.transport?.pid),
+];
+// The area around a click without the agent cursor (click-patch.js). One
+// small area is quick; whole screenshots this way take about 45 ms longer
+// than the shared stream, so those only do it for "Show Scend in recordings".
+// Each area opens a new control in the helper, and it may open 32.
+const clickPatches = () =>
+  process.platform === "win32" &&
+  process.arch === "x64" &&
+  config.showCursor !== false &&
+  !recordable();
+// The helper starts with a task, so the first click needn't wait for it, and
+// goes with it.
+function readyClickPatch(on) {
+  if (!on) return clickShot?.close();
+  if (!clickPatches()) return;
+  clickShot ??= new CleanShot(captureHelper, 30);
+  if (clickShot.available) clickShot.helper();
+}
+async function clickPatch(step) {
+  if (!clickPatches() || !Number.isFinite(step.x)) return null;
+  clickShot ??= new CleanShot(captureHelper, 30);
+  return clickShot.grab(
+    clickRect(step, screen.dipToScreenRect(null, primary().bounds)),
+    leftOut(),
   );
+}
+async function withoutScend() {
+  cleanShot ??= new CleanShot(captureHelper);
   if (!cleanShot.available) return null;
   // Input that was just sent shows from the next frame on.
   await delay(20);
   const shot = await cleanShot.grab(
     screen.dipToScreenRect(null, primary().bounds),
-    [bar, overlay, ...layerWindows()]
-      .filter((w) => w && !w.isDestroyed())
-      .map((w) => w.getNativeWindowHandle()),
+    leftOut(),
   );
   if (!shot) return null;
   const { width, height, data } = shot;
@@ -4303,6 +4341,7 @@ function mcpDesktop() {
 }
 function cleanup() {
   cleanShot?.close();
+  clickShot?.close();
   cua.close();
   whisper?.stop();
   numbers.clear();

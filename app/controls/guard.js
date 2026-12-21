@@ -61,6 +61,7 @@ function repeats(attempt, retry) {
   );
 }
 const { beforeInput } = require("../tasks");
+const { samePatch } = require("../click-patch");
 const stale = (reason = "Paused · The target changed. Ask again.") => {
   throw Error(reason);
 };
@@ -81,9 +82,15 @@ class Guard {
     active = () => undefined,
     diagnostic = () => {},
     windowArea = () => null,
+    // The area around a click without the agent cursor, or null where that
+    // isn't available (click-patch.js).
+    clickPatch = async () => null,
+    screenChanged = () => true,
   }) {
     Object.assign(this, {
       windowArea,
+      clickPatch,
+      screenChanged,
       access,
       bounds,
       read,
@@ -120,6 +127,7 @@ class Guard {
     // A numbered selection spans two commands and needs the original AX references.
     if (!keepAccess) this.access.close();
     this.observation = this.retry = this.cached = this.attempt = null;
+    this.untouched = null;
     this.confirmedChange = false;
     this.unverified = false;
     this.unverifiedClick = false;
@@ -504,7 +512,29 @@ class Guard {
       ? { frame, target: item.target, item, reviewed }
       : { frame, reviewed };
   }
+  // The last look before a click also keeps the area around the target
+  // without the agent cursor, for after() to compare with. It is taken
+  // during the screenshot, so it adds no wait of its own.
   async recheck(proposal, step, context, afterReview = false) {
+    this.untouched = null;
+    const { signal } = this;
+    const patch = () =>
+      step.action.includes("click") && !afterReview
+        ? this.clickPatch(step).catch(() => null)
+        : null;
+    const early = patch();
+    const steady = await this.compareTarget(
+      proposal,
+      step,
+      context,
+      afterReview,
+    );
+    // The view moved in between: take it again from the settled one.
+    const untouched = await (steady ? early : patch());
+    signal.throwIfAborted();
+    this.untouched = untouched;
+  }
+  async compareTarget(proposal, step, context, afterReview) {
     const { target, frame, item } = proposal;
     const { signal } = this;
     const verifyIdentity = async () => {
@@ -527,7 +557,7 @@ class Guard {
     // Dispatch always verifies the native identity. The earlier post-dialog
     // check only needs to query accessibility if the preview changed.
     const now = await read(!afterReview);
-    if (this.patchMatches(frame, now, step)) return;
+    if (this.patchMatches(frame, now, step)) return true;
     if (!context) shifted(changed);
     // A closing dialog, pointer or animation can appear in one video frame.
     // Retry the observation once, never the input, even without an AX label.
@@ -714,9 +744,24 @@ class Guard {
       (step.action.includes("click") || step.action === "drag") &&
       Number.isFinite(step.x) &&
       Number.isFinite(step.y);
-    const unchanged = (frame) =>
-      frame === observation.frame ||
-      (local && this.patchMatches(observation.frame, frame, step));
+    const untouched = this.untouched;
+    this.untouched = null;
+    const unchanged = async (frame) => {
+      if (
+        frame === observation.frame ||
+        (local && this.patchMatches(observation.frame, frame, step))
+      )
+        return true;
+      // Only the agent cursor may have arrived. Look again without it.
+      if (!local || !untouched) return false;
+      const patch = await this.clickPatch(step).catch(() => null);
+      signal.throwIfAborted();
+      return (
+        !!patch &&
+        samePatch(untouched, patch) &&
+        !this.screenChanged(observation.frame, frame)
+      );
+    };
     // A blink or animation must not turn a failed toggle into success.
     // Read the same window and control locally, alongside the post-click frame.
     const control = target?.control;
@@ -751,11 +796,11 @@ class Guard {
       binary &&
       typeof match?.selected === "boolean" &&
       match.selected !== control.selected;
-    let same = binary ? !confirmed : unchanged(frame);
+    let same = binary ? !confirmed : await unchanged(frame);
     if (same && !binary) {
       await this.delay(120, undefined, { signal });
       frame = await next();
-      same = unchanged(frame);
+      same = await unchanged(frame);
     }
     const pinnedField =
       same &&

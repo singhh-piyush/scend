@@ -20,7 +20,9 @@ const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
 const { Cua } = require("../app/cua");
 const { CleanShot } = require("../app/clean-shot");
-const { patchMatches } = require("../app/controls/review");
+const { clickRect, samePatch } = require("../app/click-patch");
+const { Guard } = require("../app/controls/guard");
+const { patchMatches, screenChanged } = require("../app/controls/review");
 const native = require("../app/native");
 
 assert.equal(process.platform, "win32");
@@ -64,7 +66,6 @@ async function run() {
   const page = new BrowserWindow({
     ...display.bounds,
     frame: false,
-    alwaysOnTop: true,
     backgroundColor: "white",
   });
   await page.loadURL("data:text/html,<body style='background:white'>");
@@ -165,6 +166,74 @@ async function run() {
       patchMatches(streamBefore, cleanBefore, step),
     );
     assert.equal(now, true, "The arrow is in the clean screenshot");
+
+    // The same through the real click check, with only the arrow moving in.
+    const small = new CleanShot(
+      () => utilityProcess.fork(path.join(__dirname, "../app/capture-host.js")),
+      30,
+    );
+    const patch = (s) =>
+      small.grab(
+        clickRect(s, rect),
+        native.windowsOf(cua.client.transport.pid),
+      );
+    const check = async (clickPatch, effect = async () => {}) => {
+      await cua.call("move_cursor", at(0.1, 0.1));
+      await wait(1200);
+      const guard = new Guard({
+        access: { run: async () => null, close() {} },
+        bounds: () => rect,
+        read: stream,
+        clickPatch,
+        patchMatches,
+        screenChanged,
+        approve: async () => true,
+      });
+      await guard.observe(await stream());
+      const { frame } = guard.observation;
+      await guard.recheck({ frame }, step, { check: async () => {} });
+      await cua.call("move_cursor", at(0.5, 0.5));
+      await effect();
+      await wait(1200);
+      await guard.after(step, false, true);
+      return guard.unverified;
+    };
+    await patch(step);
+    const colour = (css) => () =>
+      page.webContents.executeJavaScript(
+        `document.body.innerHTML = '<div style="${css};background:navy"></div>';0`,
+      );
+    const results = {
+      "nothing happened, old check": await check(async () => null),
+      "nothing happened, new check": await check(patch),
+      "the target changed": await check(
+        patch,
+        colour("position:fixed;inset:45% 45%"),
+      ),
+    };
+    await colour("")();
+    results["a menu opened elsewhere"] = await check(
+      patch,
+      colour("position:fixed;left:0;top:70%;width:30%;height:25%"),
+    );
+    console.log("Reported as unconfirmed:", results);
+    assert.deepEqual(Object.values(results), [false, true, false, false]);
+    assert.equal(old, false, "The arrow should be in the shared stream");
+
+    const areas = [];
+    for (let i = 0; i < 60; i++) {
+      const target = { action: "click", x: 100 + i * 13, y: 500 };
+      const begin = performance.now();
+      const a = await patch(target);
+      const b = await patch(target);
+      areas.push((performance.now() - begin) / 2);
+      assert(a && b && samePatch(a, b));
+    }
+    show("Click area, each look", areas);
+    console.log("Memory with the click helper", memory(), "MB");
+    small.close();
+    await wait(300);
+    console.log("Memory after closing it", memory(), "MB");
 
     for (const key of Object.keys(parts)) parts[key].length = 0;
     // Something keeps moving, as in a real app, so the stream has new frames.
