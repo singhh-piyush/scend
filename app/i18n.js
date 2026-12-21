@@ -517,8 +517,8 @@ const korean = {
   "Saved on this computer and sent to this provider. Leave out secrets.":
     "이 컴퓨터에 저장되고 이 서비스로 전송됩니다. 비밀 정보는 넣지 마세요.",
   "Built-in commands": "기본 명령",
-  "Try “open calculator”, “scroll down”, “type Hello”, “label Look here” or “screenshot”. Drag the dot to move the bar. Esc stops.":
-    "“open calculator”, “scroll down”, “type Hello”, “label Look here”, “screenshot”을 사용해 보세요. 점을 끌어 바를 옮깁니다. Esc를 누르면 중지합니다.",
+  "Try “open calculator”, “scroll down”, “type Hello”, “label Look here” or “screenshot”. During a task, Esc pauses. Press Esc again quickly to stop.":
+    "“open calculator”, “scroll down”, “type Hello”, “label Look here”, “screenshot”을 사용해 보세요. 작업 중 Esc를 누르면 일시 정지합니다. 바로 한 번 더 누르면 중지합니다.",
   "Check for updates daily": "매일 업데이트 확인",
   Quit: "종료",
   Save: "저장",
@@ -1276,8 +1276,8 @@ const simplifiedChinese = {
   "Saved on this computer and sent to this provider. Leave out secrets.":
     "保存在本机并发送给此服务商。请勿填写机密信息。",
   "Built-in commands": "内置命令",
-  "Try “open calculator”, “scroll down”, “type Hello”, “label Look here” or “screenshot”. Drag the dot to move the bar. Esc stops.":
-    "试试“open calculator”“scroll down”“type Hello”“label Look here”或“screenshot”。拖动圆点可移动栏。按 Esc 停止。",
+  "Try “open calculator”, “scroll down”, “type Hello”, “label Look here” or “screenshot”. During a task, Esc pauses. Press Esc again quickly to stop.":
+    "试试“open calculator”“scroll down”“type Hello”“label Look here”或“screenshot”。执行任务时，按 Esc 可暂停，随即再按一次可停止。",
   "Check for updates daily": "每天检查更新",
   Quit: "退出",
   Save: "保存",
@@ -2005,8 +2005,8 @@ const traditionalChinese = {
   "Saved on this computer and sent to this provider. Leave out secrets.":
     "儲存在本機並傳送給此服務供應商。請勿填寫機密資訊。",
   "Built-in commands": "內建命令",
-  "Try “open calculator”, “scroll down”, “type Hello”, “label Look here” or “screenshot”. Drag the dot to move the bar. Esc stops.":
-    "試試「open calculator」「scroll down」「type Hello」「label Look here」或「screenshot」。拖曳圓點可移動列。按 Esc 停止。",
+  "Try “open calculator”, “scroll down”, “type Hello”, “label Look here” or “screenshot”. During a task, Esc pauses. Press Esc again quickly to stop.":
+    "試試「open calculator」「scroll down」「type Hello」「label Look here」或「screenshot」。執行工作時，按 Esc 可暫停，隨即再按一次可停止。",
   "Check for updates daily": "每天檢查更新",
   Quit: "結束",
   Save: "儲存",

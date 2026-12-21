@@ -1,7 +1,7 @@
-# KDE Plasma on Wayland
+# Scend on Linux
 
-KDE Plasma Wayland is Scend’s Linux target. Desktop control is still in development. A visible bar or a passing X11 test does not establish that Scend can control native Wayland windows.
+KDE Plasma on Wayland is the Linux target. Desktop control is in development. Treat X11 and XWayland results as evidence for those sessions only.
 
-For development, follow [Build from source](../README.md#build-from-source). Run `npm run doctor` to inspect the session. Scend can use XWayland for its window. Screen sharing and input depend on session permissions. If the permission checks fail, stop there. Never run Scend as root or disable Chromium’s sandbox.
+Start with [Build from source](../README.md#build-from-source), then run `npm run doctor` from the desktop session you want to test. The bar may run under XWayland. Access to capture and input depends on the compositor and the session permissions. Use your regular account and leave the Chromium sandbox enabled. Stop if the desktop permission checks fail.
 
-Auto mode is unavailable until Linux can enforce the task scope. Existing Auto settings move to **Ask for risky actions**. Choose **Ask for everything** for closer supervision. Use **Stop** in the bar or tray to end a task. [Review data sharing](privacy.md) before connecting a model.
+Linux offers **Ask for everything** and **Ask for risky actions**. A saved Auto setting falls back to **Ask for risky actions**. During an active task, Esc pauses where a global shortcut is available. A second press shortly after stops it. **Stop** in the tray ends the session even when the bar is hidden. Review [data sharing](privacy.md) before connecting a model.

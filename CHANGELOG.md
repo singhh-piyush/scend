@@ -1,18 +1,13 @@
 # Changelog
 
-All notable changes to Scend are listed here. Versions follow [Semantic Versioning](https://semver.org/).
+## 0.1.0
 
-## 0.1.0 (unreleased)
+- Control Windows apps by voice or text. Built-in commands work without a model. Connect a hosted or local model for requests that need reasoning or vision.
+- Use one command bar, on-screen narration, and an app window with results and settings.
+- Choose an approval level. Moving the mouse or pressing a key during an action pauses the task. Press Esc again shortly after pausing with Esc to stop it.
+- Connect a coding tool through the optional local MCP server. KDE Plasma Wayland support is in development.
 
-Scend starts from OpenDive 1.8.0.
+### Known issues
 
-### Changed
-
-- Renamed the app to Scend: window titles, tray, menus, settings, installer names and the MCP server.
-- New app identity: app ID `app.scend.desktop`, executable `scend`. Settings, saved keys and the Linux autostart entry are kept apart from any OpenDive install.
-- Environment variables use the `SCEND_` prefix: `SCEND_CUSTOM_API_KEY`, `SCEND_CUSTOM_BASE_URL`, `SCEND_MODEL`, and `SCEND_<SERVICE>_PORT`. The `OPENDIVE_` names are no longer read.
-- The spoken prefix is now “Hey Scend”.
-- Update checks and downloads use this project’s GitHub releases only.
-- On Linux, Auto mode is unavailable until task scope checks exist. Saved Auto choices now ask for risky actions.
-- Windows folder hints require control sharing and include only requested names and subsequent changes.
-- Desktop builds target Windows and Linux. KDE Plasma Wayland support is in progress.
+- **Show Scend in recordings** does not fully work in OBS.
+- Scend's windows can disappear while the agent drags.

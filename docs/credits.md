@@ -1,4 +1,8 @@
-# Notices from retired translated guides
+# Credits
+
+Scend is based on OpenDive by elreco, which forked Opensky by Saad Kamal.
+
+## Notices from retired translated guides
 
 ### bg.md
 

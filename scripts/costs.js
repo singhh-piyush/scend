@@ -14,7 +14,7 @@ const rates = {
     output: 2.4,
     cached: { text: 0.06, image: 0.08, audio: 0.3 },
   },
-  gateway: { input: 5.4, output: 27 },
+  gateway: { input: 6, output: 30 },
   // Off-peak, cache miss. Peak hours cost twice as much.
   deepseek: { input: 0.15, output: 0.6 },
   router: { text: 3, image: 3, audio: 3, output: 15 },
