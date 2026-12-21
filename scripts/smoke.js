@@ -272,7 +272,16 @@ app
     await check(
       'setupActive() && setupAt===0 && $("setupGroups").children.length===3',
     );
+    const capturePointing = require("./capture-pointing-fixtures");
     const preview = async (name) => {
+      const target = {
+        model: "#setupGroups button",
+        voice: "#typeOnly",
+        approvals: "#setupNext",
+        home: "#navSettings",
+        provider: "#provider",
+      }[name];
+      if (target) await capturePointing(desktop, name, target);
       if (!process.env.SCEND_DESKTOP_PREVIEW) return;
       await wait(530);
       const file = require("node:path").join(dir, name + ".png");
@@ -1292,6 +1301,7 @@ app
     // previews stay compact, and IME confirmation and Shift+Enter never submit.
     const promptHeight = await run("input.offsetHeight");
     assert(promptHeight >= 20); // one line of prompt text
+    await capturePointing(bar, "command", "#go", "#bar");
     if (process.env.SCEND_TEST_IMAGES)
       fs.writeFileSync(
         "/tmp/scend-prompt-empty.png",
@@ -1943,6 +1953,8 @@ app
       await check(
         'bar.dataset.state === "listening" && !$("activity").inert && !$("response") && $("state").clientWidth >= $("state").scrollWidth && [...$("details").children].filter((e)=>e.offsetWidth).length===1 && $("stop").getBoundingClientRect().right <= bar.getBoundingClientRect().right',
       );
+      if (provider === "gemini")
+        await capturePointing(bar, "listening", "#stop", "#bar");
       assert.equal(await block, (rate / 50) * 2);
       await run(
         'document.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:"d"}))',

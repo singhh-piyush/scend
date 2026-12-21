@@ -1,7 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { median, pointing, scroll } = require("../scripts/results");
-const { controls, windows, score, fixture } = require("../scripts/pointing");
+const {
+  fixtureVersion,
+  controls,
+  windows,
+  score,
+  fixture,
+} = require("../scripts/pointing");
 const fs = require("node:fs");
 
 test("scroll timings validate directions and exclude only the warm-up", () => {
@@ -35,12 +41,16 @@ test("scroll timings validate directions and exclude only the warm-up", () => {
   data.at(-1).afterY = 560;
   assert.throws(() => scroll(data), /Invalid/);
 });
-test("the checkbox is scored at the image coordinates measured in Electron", () => {
-  const png = fs.readFileSync(fixture("preferences"));
-  const box = controls.find((c) => c[0] === "preferences")[2];
-  assert.deepEqual(box, [844, 664, 877, 697]);
-  assert.deepEqual(score(png, box, [894, 634]), { x: 858, y: 678, hit: true });
-  assert.equal(score(png, box, [894, 668]).hit, false);
+test("the command button is scored at the measured fixture coordinates", () => {
+  const png = fs.readFileSync(fixture("command"));
+  const box = controls.find(([name]) => name === "command")[2];
+  const middle = [0, 1].map((axis) =>
+    Math.round(
+      ((box[axis] + box[axis + 2]) * 500) / png.readUInt32BE(16 + 4 * axis),
+    ),
+  );
+  assert.equal(score(png, box, middle).hit, true);
+  assert.equal(score(png, box, [0, 0]).hit, false);
   assert.equal(score(png, box, null).hit, false);
 });
 
@@ -58,22 +68,38 @@ test("all desktop targets fit their PNGs and score normalized centers", () => {
     assert.ok(score(png, box, point).hit, screen);
   }
 });
-test("re-scoring corrects an old checkbox flag and rejects mismatched runs", () => {
+test("re-scoring checks v2 pixels and rejects mismatched runs", () => {
   const rows = [
-    { model: "test" },
-    ...controls.map(([screen, target], i) => ({
+    { model: "test", fixtureVersion },
+    ...controls.map(([screen, target, box], i) => ({
       screen,
       target,
       ms: i + 1,
       hit: false,
-      point: screen === "preferences" ? [894, 634] : null,
+      point:
+        screen === "command"
+          ? [0, 1].map((axis) =>
+              Math.round(
+                ((box[axis] + box[axis + 2]) * 500) /
+                  fs.readFileSync(fixture(screen)).readUInt32BE(16 + 4 * axis),
+              ),
+            )
+          : null,
     })),
   ];
   const result = pointing("test", rows);
   assert.equal(result.hits, 1);
   assert.equal(result.original, 0);
   assert.equal(result.medianMs, 4);
-  assert.throws(() => pointing("test", rows.slice(1)), /fixture count/);
+  assert.throws(() => pointing("test", rows.slice(0, -1)), /fixture count/);
+  assert.throws(
+    () =>
+      pointing("test", [
+        { ...rows[0], fixtureVersion: "v1" },
+        ...rows.slice(1),
+      ]),
+    /version mismatch/,
+  );
   rows[1].target = "unknown";
   assert.throws(() => pointing("test", rows), /target/);
 });

@@ -21,7 +21,13 @@ const picture = (bytes, type = "jpeg") =>
   "data:image/" + type + ";base64," + bytes.toString("base64");
 const log = (entry) => console.log(JSON.stringify(entry));
 
-const { controls, windows, score, fixture } = require("./pointing");
+const {
+  fixtureVersion,
+  controls,
+  windows,
+  score,
+  fixture,
+} = require("./pointing");
 const electron = process.versions.electron ? require("electron") : null;
 const limit = Number(process.env.SCEND_TEST_EDGE || 0);
 function sample(png) {
@@ -54,6 +60,8 @@ async function point(provider, model, set) {
     log({
       provider,
       model,
+      fixtureVersion,
+      set: set === "windows" ? "windows" : "scend",
       edge: electron ? limit : 0,
       warmupMs: elapsed(start),
       error,

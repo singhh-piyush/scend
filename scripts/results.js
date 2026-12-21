@@ -2,7 +2,13 @@
 // keep the box and hit flag from the original run for independent comparison.
 const fs = require("node:fs");
 const path = require("node:path");
-const { controls, score, fixture } = require("./pointing");
+const {
+  fixtureVersion,
+  controls,
+  windows,
+  score,
+  fixture,
+} = require("./pointing");
 const root = path.join(__dirname, "../docs");
 function rows(name) {
   return fs
@@ -54,9 +60,12 @@ function scroll(data) {
 }
 function pointing(name, data = rows(name)) {
   const [setup, ...runs] = data;
-  if (runs.length !== controls.length)
+  if (setup?.fixtureVersion !== fixtureVersion)
+    throw Error("Pointing fixture version mismatch for " + name);
+  const targets = setup.set === "windows" ? windows : controls;
+  if (runs.length !== targets.length)
     throw Error("Unexpected fixture count for " + name);
-  const results = controls.map(([screen, target, box], index) => {
+  const results = targets.map(([screen, target, box], index) => {
     const entry = runs[index];
     if (entry.screen !== screen || entry.target !== target)
       throw Error("Unexpected target in " + name);
@@ -89,7 +98,18 @@ if (require.main === module) {
   if (scrolls.length) console.table(scrolls.map((file) => scroll(rows(file))));
   const data = files
     .filter((f) => /^(?:qwen|gemma|studio)/.test(f))
-    .map((f) => pointing(f.slice(0, -6)));
+    .flatMap((f) => {
+      const name = f.slice(0, -6);
+      const data = rows(name);
+      if (data[0]?.fixtureVersion === fixtureVersion)
+        return [pointing(name, data)];
+      console.warn(
+        "Skipping older pointing fixtures in " +
+          f +
+          ". Use the checkout that produced this log.",
+      );
+      return [];
+    });
   if (data.length) console.table(data.map(({ results, ...run }) => run));
   for (const file of [
     "whisper",
