@@ -5,10 +5,17 @@ const { conversation } = require("./conversation");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
-const { tool, narrateTool, validate, LocalCommands } = require("./commands");
+const { localTools, validate, LocalCommands } = require("./commands");
 const timing = require("./step-timing");
 const persistence = require("./persistence");
-const { readOnly, stepName, asks, unchecked } = require("./task-run");
+const {
+  readOnly,
+  pointing,
+  reviewView,
+  stepName,
+  asks,
+  unchecked,
+} = require("./task-run");
 const { DEFAULT_STEPS, estimate, trim } = require("./limits");
 
 // The step limit (limits.js) counts steps that act, with twice as many model
@@ -208,8 +215,8 @@ class ChatCompletions {
           const sent = estimate(messages);
           const driverTools = dialogue
             ? []
-            : (await (this.nativeCatalog?.current?.() ??
-                this.nativeCatalog)) || [tool, narrateTool];
+            : (await (this.nativeCatalog?.current?.() ?? this.nativeCatalog)) ||
+              localTools;
           const tools = dialogue
             ? driverTools
             : [...driverTools, ...(state ? [persistence.planTool] : [])];
@@ -443,8 +450,12 @@ class ChatCompletions {
             ran++;
             if (!read) {
               steps++;
-              inputs += batch.length;
-              if (state) state.steps++;
+              const marks = pointing(batch);
+              if (!marks) inputs += batch.length;
+              if (state) {
+                state.steps++;
+                if (marks) state.pointed = (state.pointed || 0) + 1;
+              }
             }
             state?.note(persistence.describe(batch, stepName), message.content);
             // Write ahead: an intent with no matching done is an unknown
@@ -503,7 +514,14 @@ class ChatCompletions {
   hold(state, steps, read) {
     if (!state) return null;
     // One action needs no plan. The second one is sent back once for it.
-    if (state.steps && !state.contract.length && !state.nudged && !read) {
+    // Pointing at something needs none.
+    if (
+      state.steps > (state.pointed || 0) &&
+      !state.contract.length &&
+      !state.nudged &&
+      !read &&
+      !pointing(steps)
+    ) {
       state.nudged = true;
       return persistence.planFirst;
     }
@@ -518,11 +536,16 @@ class ChatCompletions {
   verifyDone(state, claim, signal) {
     const endpoint = this.constructor.endpoint ?? this.endpoint;
     this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
-    const ask = async ({ system, prompt }) => {
+    const ask = async (request) => {
       // In background-window mode the image is only a placeholder.
       if (this.bound) return null;
       const url = await this.frame();
       if (signal.aborted || !url) return null;
+      const { system, prompt, frame } = await reviewView(
+        this.persist,
+        request,
+        url,
+      );
       const res = await requestModel(this.request, endpoint, {
         method: "POST",
         redirect: "error",
@@ -540,7 +563,7 @@ class ChatCompletions {
               role: "user",
               content: [
                 { type: "text", text: prompt },
-                { type: "image_url", image_url: { url } },
+                { type: "image_url", image_url: { url: frame } },
               ],
             },
           ],

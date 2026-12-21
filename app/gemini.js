@@ -4,8 +4,7 @@ const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
 const {
-  tool,
-  narrateTool,
+  localTools,
   validate,
   modelSteps,
   local,
@@ -183,9 +182,7 @@ class Gemini {
         this.send(
           this.wire.setup(
             this.handle,
-            this.persist
-              ? [...(tools ?? [tool, narrateTool]), planTool]
-              : this.tools,
+            this.persist ? [...(tools ?? localTools), planTool] : this.tools,
           ),
         );
       };
@@ -560,14 +557,12 @@ class Gemini {
     const frame = this.screen.previous;
     const result = await run.review(
       answer || "Done.",
-      ({ system, prompt }) =>
+      async (request) =>
         geminiReview({
           Socket: this.Socket,
           wire: this.wire,
           direct: this.direct,
-          frame,
-          system,
-          prompt,
+          ...(await run.view(request, frame)),
           signal: controller.signal,
         }),
       controller.signal,

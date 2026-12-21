@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer: ipc, webFrame } = require("electron");
 contextBridge.exposeInMainWorld("scend", {
   zoom: () => webFrame.getZoomFactor(),
   on: (name, fn) => {
-    if (["ui", "mark", "clear", "narrate"].includes(name))
+    if (["ui", "mark", "clear", "narrate", "annotate"].includes(name))
       ipc.on(name, (_, ...args) => fn(...args));
   },
   send: (name, ...args) => {
@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld("scend", {
         "openDesktop",
         "narrate:hover",
         "narrate:close",
+        "layer:placed",
       ].includes(name)
     )
       ipc.send(name, ...args);
