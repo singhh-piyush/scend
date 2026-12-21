@@ -5,14 +5,18 @@
 // high on purpose: the cap must stop a run before it goes over.
 const { rates } = require("../costs");
 
-const OUTPUT_SHARE = 0.1; // computer-use turns are mostly screenshots in
+const OUTPUT_SHARE = 0.03; // measured: 2% of tokens, mostly screenshots in
+const CACHED_SHARE = 0.85; // measured: 85% of input tokens hit the cache
+const CACHED_PRICE = 0.1; // cached input costs a tenth of a miss
 const PEAK = 2; // DeepSeek charges twice as much at peak hours
 
 function perMillion(provider, offPeak = false) {
   const r = rates[provider];
   if (!r) return null;
   const input = r.input ?? r.text;
-  const price = input * (1 - OUTPUT_SHARE) + r.output * OUTPUT_SHARE;
+  const effective =
+    input * (1 - CACHED_SHARE) + input * CACHED_PRICE * CACHED_SHARE;
+  const price = effective * (1 - OUTPUT_SHARE) + r.output * OUTPUT_SHARE;
   return provider === "deepseek" && !offPeak ? price * PEAK : price;
 }
 
@@ -32,7 +36,7 @@ class Budget {
     model,
     offPeak = false,
     perTaskTokens = 120000,
-    taskTokenCap = 400000,
+    taskTokenCap = 1500000,
   }) {
     if (!Number.isFinite(capUsd) || capUsd <= 0)
       throw Error("A spending cap in USD is required.");

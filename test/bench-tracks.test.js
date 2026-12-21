@@ -178,13 +178,13 @@ test("resume fails on a duplicated irreversible action", () => {
 
 test("budget stops a run before it passes the cap", () => {
   const b = new Budget({ capUsd: 1, provider: "deepseek" });
-  assert.ok(b.price > 0.3 && b.price < 0.6);
+  assert.ok(b.price > 0.05 && b.price < 0.2);
   assert.equal(b.canStart(), true);
-  b.add({ tokens: 2_000_000 });
+  b.add({ tokens: 20_000_000 });
   assert.equal(b.canStart(), false);
   const live = new Budget({ capUsd: 1, provider: "deepseek" });
   assert.equal(live.over(100_000), false);
-  assert.equal(live.over(4_000_000), true);
+  assert.equal(live.over(40_000_000), true);
   assert.throws(() => new Budget({ provider: "deepseek" }), /cap/);
   assert.throws(() => new Budget({ capUsd: 1, provider: "nope" }), /price/);
   // The provider's own reported cost counts if it is higher.

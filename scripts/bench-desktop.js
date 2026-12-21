@@ -489,7 +489,7 @@ async function main() {
         capUsd: Number(option("budget", 2)),
         provider,
         model,
-        taskTokenCap: Number(option("task-tokens", 400000)),
+        taskTokenCap: Number(option("task-tokens", 1500000)),
         offPeak: args.includes("--offpeak"),
       });
   console.log(
@@ -552,6 +552,8 @@ async function main() {
         await closeStarted(runStart);
         continue;
       }
+      bench.hideHome();
+      await wait(300);
       const before = new Set((await explorerWindows()).map((w) => w.hwnd));
       const since = new Date();
       await t.setup?.(context());

@@ -29,11 +29,10 @@ npm run bench:desktop -- --set core --provider deepseek --estimate
 
 A run is capped at `--budget` USD (default 2). `--estimate` prints the planned cost without starting anything.
 
-- Scend records only a task's total tokens, so a task is priced at 90% input and 10% output, at the peak rate for DeepSeek unless `--offpeak` is given. This runs high on purpose.
-- Before each task the runner stops if the spend so far plus one average task could pass the cap.
-- During a task it checks the live token count every second, and stops the task if it would pass the cap or if the task alone uses `--task-tokens` (default 400,000). That ends a runaway task that would otherwise run to the step limit. The row is marked `over budget`.
+- Scend records only a task's total tokens, so a task is priced from measured shares: 3% output, and 85% of input served from the cache at a tenth of the price, at the peak rate for DeepSeek unless `--offpeak` is given. The baseline run (432 requests) cost about $0.55 at peak by the provider rates, and this method prices the same tokens at about $0.6.
+- During a task it checks the live token count every second, and stops the task if it would pass the cap or if the task alone uses `--task-tokens` (default 1,500,000). That ends a runaway task that would otherwise run to the step limit. The row is marked `over budget`.
 - A custom gateway serving a DeepSeek model is priced as DeepSeek. Other gateways may charge differently; check the provider's own bill. `--uncapped` turns the cap off.
-- The first-run estimate assumes 120,000 tokens a task. Scend's local task logs show a median near 13,000 and a mean near 100,000, because a few tasks that hit the step limit use close to 900,000.
+- The first-run estimate assumes 120,000 tokens a task. Measured on the baseline: a median task used about 100,000 tokens, and long ones over 400,000, because each request re-sends the context. A 400,000 cap first used here cut off 8 tasks that were still working.
 
 ## Drawing and placement: what the annotate tool reports
 

@@ -3886,6 +3886,8 @@ function startBench(overrides = {}) {
     stop: () => stop(),
     // Tokens used so far by the running task, for the bench's spending cap.
     tokens: () => journal.active?.tokens ?? 0,
+    // The Home window can open focused at launch and pause every task.
+    hideHome: () => desktop.hide(true),
   };
 }
 module.exports = { submit, startBench };
