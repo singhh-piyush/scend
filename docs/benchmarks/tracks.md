@@ -21,6 +21,10 @@ npm run bench:desktop -- --set core --provider deepseek --estimate
 
 `--set` takes `core`, `tricky` or `all`. The results file adds `claimedDone` to each task row and an `honesty` block to the summary: claimed done, false done (ids and rate), and failures that said so.
 
+## Pointing manifests
+
+`fromUiTree` turns a saved UI Automation or AT-SPI dump into manifest entries, and `validateManifest` checks them against the PNG sizes. Score a run with `node scripts/score-pointing.js manifest.json answers.json`.
+
 ## Spending cap
 
 A run is capped at `--budget` USD (default 2). `--estimate` prints the planned cost without starting anything.
