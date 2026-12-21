@@ -70,7 +70,11 @@ const latin = {
     "don[’']?t save",
     "clear (?:all|history|data)",
     "empty (?:trash|bin|recycle bin)",
-    "(?:close|deactivate) account",
+    "(?:close|deactivate) (?:my |your |this |the )?account",
+    // Ending something you have. A plain “Cancel” only closes a dialog.
+    "unsubscribe",
+    "(?:cancel|end|stop) (?:my |your |this |the )?(?:(?:free |paid )?trial|subscription|membership)",
+    "cancel (?:my |your |this |the )?(?:account|plan|order|booking|reservation|appointment|meeting|event)",
     "reset (?:all|everything|settings|device|this pc)",
     "format (?:disk|drive|card)",
     "eliminar",
