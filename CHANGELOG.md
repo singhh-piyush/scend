@@ -9,6 +9,7 @@
 - If the reviewer can't be reached, Scend shows "Check result" and leaves the work alone. It used to send the model back to change it.
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.
 - Settings > Advanced has a step limit and a context window size.
+- A task no longer stops with "Unsupported tool request" when DeepSeek, OpenRouter or Vercel AI Gateway sends several tool calls in one reply. Scend runs the first action and looks again before the next.
 
 ## 0.1.0
 
