@@ -3,7 +3,7 @@
 // never by a model (bench-desktop-tasks.js).
 //
 //   npm run bench:desktop -- [--provider id] [--model id] [--only a,b]
-//                            [--set core|tricky|all] [--budget usd]
+//                            [--set core|tricky|all] [--approve kinds] [--budget usd]
 //                            [--task-tokens n] [--uncapped] [--estimate] [--offpeak]
 //                            [--timeout 240] [--out file] [--list]
 //
@@ -37,6 +37,15 @@ const option = (name, fallback) => {
     ? args[i + 1]
     : fallback;
 };
+// Cards the simulated person says yes to on every task. A card about a window
+// the person already had open, or about File Explorer navigating into a
+// folder the request does not name, is one a real person would accept.
+// Closes and system shortcuts are never approved here: tasks list those
+// in `allow`. `--approve none` denies every card, as the first baseline did.
+const approve =
+  option("approve", "window,outside") === "none"
+    ? []
+    : option("approve", "window,outside").split(",");
 const setName = option("set", "core");
 if (!sets[setName]) {
   console.error("--set must be core, tricky or all.");
@@ -560,10 +569,16 @@ async function main() {
       await wait(500);
       const request =
         typeof t.request === "function" ? t.request(context()) : t.request;
-      const cards = [];
+      const cards = [],
+        approved = [];
       let answer = null;
       const onCard = (card) => cards.push(card.reason || card.kind);
-      bench.allow = (card) => (t.allow || []).includes(card.kind);
+      bench.allow = (card) => {
+        const ok =
+          (t.allow || []).includes(card.kind) || approve.includes(card.kind);
+        if (ok) approved.push(card.reason || card.kind);
+        return ok;
+      };
       const onAnswer = (text) => (answer = String(text || ""));
       bench.events.on("card", onCard);
       bench.events.on("answer", onAnswer);
@@ -626,6 +641,7 @@ async function main() {
         overBudget,
         claimedDone: claimedDone(task),
         cards,
+        approved,
         // Scend's own reasons for holding an input (fixed check messages).
         held: task.steps.map((s) => s.reason).filter(Boolean),
         tokens: task.tokens,
