@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Published tag, e.g. v0.6.0
+        description: Published tag, e.g. v0.1.0
         required: true
         type: string
 
@@ -14,89 +14,101 @@ permissions:
 
 jobs:
   checksums:
-    if: github.event_name == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Check published files against SHA256SUMS
         shell: bash
         env:
-          TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
           set -euo pipefail
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
-          curl -fsSL --retry 4 "$base/SHA256SUMS" -o SHA256SUMS
+          cd "$RUNNER_TEMP"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern SHA256SUMS --pattern "Scend-*" --pattern "latest*.yml"
           count=0
           while read -r hash file; do
             [[ "$hash" =~ ^[0-9a-f]{64}$ ]]
             [[ "$file" =~ ^(Scend-[a-zA-Z0-9.-]+|latest[-a-zA-Z0-9]*\.yml)$ ]]
-            actual=$(curl -fsSL --retry 4 "$base/$file" | sha256sum)
+            actual=$(sha256sum -- "$file")
             test "${actual%% *}" = "$hash"
             echo "Verified $file"
             count=$((count + 1))
           done < SHA256SUMS
           test "$count" -gt 0
   windows:
-    if: github.event_name == 'workflow_dispatch' || contains(join(github.event.release.assets.*.name, ','), 'latest.yml')
-    runs-on: windows-latest
-    timeout-minutes: 10
+    if: github.event_name == 'workflow_dispatch' || contains(join(github.event.release.assets.*.name, ','), '-Setup.exe')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest, arch: x64, machine: 34404 }
+          - { runner: windows-11-arm, arch: arm64, machine: 43620 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      ARCH: ${{ matrix.arch }}
+      MACHINE: ${{ matrix.machine }}
     steps:
-      - name: Verify the publisher, install, compare the portable build and uninstall
+      - name: Fetch Windows release files
         shell: pwsh
         env:
-          TAG: ${{ inputs.tag || github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          $ErrorActionPreference = "Stop"
-          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Expected vMAJOR.MINOR.PATCH" }
-          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
-          $prefix = "Scend-$($env:TAG.Substring(1))-win-x64"
+          $ErrorActionPreference = 'Stop'
+          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected vMAJOR.MINOR.PATCH' }
+          $prefix = "Scend-$($env:TAG.Substring(1))-win-$env:ARCH"
+          gh release download $env:TAG --repo $env:GITHUB_REPOSITORY --dir $env:RUNNER_TEMP --pattern SHA256SUMS --pattern "$prefix-Setup.exe" --pattern "$prefix.zip"
+          if ($LASTEXITCODE) { throw 'Could not download the release files' }
+      - name: Verify checksums and native machine, install, compare and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $prefix = "Scend-$($env:TAG.Substring(1))-win-$env:ARCH"
           $dest = $env:RUNNER_TEMP
-          $sums = (Invoke-RestMethod "$base/SHA256SUMS") -split "\r?\n"
+          $sums = Get-Content -LiteralPath (Join-Path $dest 'SHA256SUMS')
           function Get-VerifiedDownload([string]$name) {
             $file = Join-Path $dest $name
-            Invoke-WebRequest "$base/$name" -OutFile $file
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash
             if ("$hash  $name" -notin $sums) { throw "SHA-256 mismatch for $name" }
             return $file
           }
-          # TODO(signing): Scend has no code-signing certificate yet, so Windows
-          # builds are unsigned and this check is skipped. Once there is a
-          # certificate, set $publisher to its exact SimpleName and set the same
-          # value as build.publish.publisherName in package.json.
-          $publisher = ""
-          function Assert-Publisher([string]$path) {
-            if (!$publisher) {
-              Write-Host "::warning::Signer check skipped for $path (unsigned build)"
-              return
+          function Assert-Machine([string]$path) {
+            $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($path))
+            try {
+              if ($reader.ReadUInt16() -ne 0x5a4d) { throw "Invalid executable $path" }
+              $reader.BaseStream.Position = 0x3c
+              $reader.BaseStream.Position = $reader.ReadUInt32()
+              if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne [int]$env:MACHINE) {
+                throw "Expected $env:ARCH executable at $path"
+              }
+            } finally {
+              $reader.Dispose()
             }
-            $sig = Get-AuthenticodeSignature -LiteralPath $path
-            if ($sig.Status -ne "Valid" -or !$sig.TimeStamperCertificate -or
-                $sig.SignerCertificate.GetNameInfo("SimpleName", $false) -ne $publisher) {
-              throw "Unexpected signature on $path. $($sig.StatusMessage)"
-            }
-            Write-Host "Verified $path and timestamp from $($sig.TimeStamperCertificate.Subject)"
           }
           function Invoke-Installer([string]$path) {
-            Assert-Publisher $path
-            $proc = Start-Process -FilePath $path -ArgumentList "/S" -Wait -PassThru
-            if ($proc.ExitCode -ne 0) { throw "$path exited with $($proc.ExitCode)" }
+            $proc = Start-Process -FilePath $path -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+            if ($proc.ExitCode) { throw "$path exited with $($proc.ExitCode)" }
           }
           $setup = Get-VerifiedDownload "$prefix-Setup.exe"
           $zip = Get-VerifiedDownload "$prefix.zip"
           $portable = Join-Path $dest 'portable'
           Expand-Archive -LiteralPath $zip -DestinationPath $portable
-          Assert-Publisher "$portable\Scend.exe"
+          Assert-Machine (Join-Path $portable 'Scend.exe')
+          # The Windows installer is unsigned. Verify its release checksum before running it.
           Invoke-Installer $setup
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Scend.exe -File
-          if (@($exe).Count -ne 1) { throw "Expected one per-user installation" }
-          $root = $exe.DirectoryName
-          Assert-Publisher $exe.FullName
+          $installed = @(Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter Scend.exe -File)
+          if ($installed.Count -ne 1) { throw 'Expected one per-user installation' }
+          Assert-Machine $installed[0].FullName
+          $root = $installed[0].DirectoryName
           foreach ($file in Get-ChildItem $portable -Recurse -File) {
             $relative = [IO.Path]::GetRelativePath($portable, $file.FullName)
             if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash (Join-Path $root $relative)).Hash) {
               throw "Installed file differs from ZIP at $relative"
             }
           }
-          Invoke-Installer "$root\Uninstall Scend.exe"
-          if (Test-Path $exe.FullName) { throw "Uninstall left Scend.exe behind" }
+          Invoke-Installer (Join-Path $root 'Uninstall Scend.exe')
+          if (Test-Path -LiteralPath $installed[0].FullName) { throw 'Uninstall left Scend.exe behind' }

@@ -1,16 +1,16 @@
 version: 2
-# Version updates are off: upstream already bumps dependencies, and our own
-# bumps would conflict with each upstream merge. A limit of 0 stops version
-# update pull requests only. Security updates still follow the repository's
-# Dependabot security settings.
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: monthly
-    open-pull-requests-limit: 0
+      interval: weekly
+    groups:
+      npm-versions:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
-    open-pull-requests-limit: 0
+      interval: weekly
+    groups:
+      action-versions:
+        patterns: ["*"]
