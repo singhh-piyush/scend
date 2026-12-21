@@ -1,6 +1,6 @@
 # Cua Driver in Scend
 
-Scend bundles [Cua Driver 0.76.3](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.76.3) for standard desktop capture, app launches, and input. Scend owns the command bar, task scope, approval cards, and cancellation checks.
+Scend bundles [Cua Driver 0.82.1](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.82.1) for standard desktop capture, app launches, and input. Scend owns the command bar, task scope, approval cards, and cancellation checks.
 
 ## Standard desktop actions
 

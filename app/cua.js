@@ -230,7 +230,11 @@ class Cua {
       name: "Scend",
       version: require("../package.json").version,
     }));
-    const config = { command: this.exe, args: ["mcp", "--direct"], env };
+    const config = {
+      command: this.exe,
+      args: ["mcp", "--direct", "--legacy-mcp"],
+      env,
+    };
     const transport = new StdioClientTransport({
       ...config,
       stderr: "ignore",

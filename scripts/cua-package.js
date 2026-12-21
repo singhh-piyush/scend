@@ -2,16 +2,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
-const version = "0.76.3";
+const version = "0.82.1";
 const hashes = {
   "linux-arm64":
-    "643bdd302a45a47abc7f9d92376060f39f977ecb6d10c05c50cd0547eb263f18",
+    "a078777839b883b2c68b47cd62100d964628effc1f5c56f83dd4e775b1e40aef",
   "linux-x86_64":
-    "51961012e8789e25049085e0c2190c6d2ebda5eef2b8215e4260cb7a99c020fc",
+    "0e9bdfb6d26342e5585c2fd52888de71440f123105d1356f278589f9b80caefd",
   "windows-arm64":
-    "7c56a0191809dc0ad43db84d7d2d4c77151236d3025cbcd9d549cd47d91e2b44",
+    "8c2498535ebaf6a1ed215fb48db9d1b6017f1b880643a11b0f7b1a3705ce7aa7",
   "windows-x86_64":
-    "be2aee04a0cb2b9167910f1a34e5a42c7d01d6493dd3123de315cd63ad0899a4",
+    "3ce6a9f4efb1c27e9dedda8d80755b294a1d8bcad2e854b58eda574f8c176b82",
 };
 function stage(os, arch) {
   const platform = os === "win32" ? "windows" : os;
