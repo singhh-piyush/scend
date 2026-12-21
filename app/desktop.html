@@ -619,11 +619,12 @@
                 ><span class="text"
                   ><b>Step limit</b
                   ><small id="stepLimitHint"
-                    >Scend stops after this many actions. Say continue to go
-                    on.</small
+                    >Automatic keeps going while it makes progress, up to 120
+                    actions or 4 million tokens. Live models and ChatGPT stop at
+                    30. Say continue to go on.</small
                   ></span
                 ><select id="stepLimit" aria-describedby="stepLimitHint">
-                  <option value="0">Default · 30</option>
+                  <option value="0">Automatic</option>
                   <option value="15">15</option>
                   <option value="60">60</option>
                   <option value="100">100</option>

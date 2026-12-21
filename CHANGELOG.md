@@ -9,6 +9,8 @@
 - If the reviewer can't be reached, Scend shows "Check result" and leaves the work alone. It used to send the model back to change it.
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.
 - Settings > Advanced has a step limit and a context window size.
+- The automatic step limit now lets hosted chat models work in rounds of 30 actions. After each round a separate reviewer looks at a fresh screenshot. Scend goes on if the task got closer and stops if it didn't, at 120 actions or 4 million tokens at most. Live models and ChatGPT still stop at 30.
+- The local task log says which rule refused an action as a repeat.
 - Scend now recognizes buttons such as "Unsubscribe", "Cancel subscription", "Cancel booking" and "Close my account" as risky and asks before clicking them, depending on your approval level. A plain "Cancel" still doesn't ask.
 
 ## 0.1.0

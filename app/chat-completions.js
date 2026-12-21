@@ -71,6 +71,11 @@ function requestFailure(error) {
   }
 }
 
+// Tokens of one reply, from whichever fields the provider reports.
+const spend = (usage) =>
+  usage.total_tokens ??
+  (usage.prompt_tokens || 0) + (usage.completion_tokens || 0);
+
 class ChatCompletions {
   constructor(key, callbacks, request = fetch) {
     Object.assign(this, callbacks);
@@ -177,11 +182,43 @@ class ChatCompletions {
         // estimate (tool schemas mostly).
         const start = messages.length;
         let overhead = 0;
-        for (
-          let i = 0;
-          i < (state ? stepLimit * 2 : LEGACY_REQUESTS) && steps < stepLimit;
-          i++
-        ) {
+        let requests = state ? stepLimit * 2 : LEGACY_REQUESTS;
+        let allowed = stepLimit;
+        // Automatic step limit: go on for another round while a reviewer sees
+        // progress, within the totals of limits.js.
+        const more = async (i) => {
+          const spent =
+            state && this.maxTokens && state.tokens >= this.maxTokens;
+          if (spent) return false;
+          if (i < requests && steps < allowed) return true;
+          if (!state || !(steps < this.maxSteps)) return false;
+          this.arm();
+          this.status(this.tr?.("Checking progress…") ?? "Checking progress…");
+          const check = await persistence.checkpoint(
+            state,
+            this.reviewer(state, turn.signal),
+            turn.signal,
+          );
+          if (turn.signal.aborted) return false;
+          this.persist?.store?.event(state.id, "checkpoint", {
+            progress: check.progress,
+            ...(check.unavailable ? { unavailable: true } : {}),
+            steps: state.steps,
+            tokens: state.tokens,
+            unmet: state.unmet().length,
+          });
+          if (check.unavailable) return false;
+          if (!check.progress) throw Error(persistence.stuck(state, stepLimit));
+          messages.splice(start + 1, Infinity, {
+            role: "assistant",
+            content: persistence.roundNote(state),
+          });
+          overhead = 0;
+          requests = i + stepLimit * 2;
+          allowed = Math.min(steps + stepLimit, this.maxSteps);
+          return true;
+        };
+        for (let i = 0; await more(i); i++) {
           this.arm();
           if (!dialogue) {
             timing.begin();
@@ -204,6 +241,7 @@ class ChatCompletions {
             if (state) trim(messages, start, this.contextWindow, overhead);
           }
           const sent = estimate(messages);
+          let counted = false;
           const driverTools = dialogue
             ? []
             : (await (this.nativeCatalog?.current?.() ??
@@ -270,6 +308,10 @@ class ChatCompletions {
                     out: usage?.completion_tokens,
                   },
                 });
+                if (state && usage) {
+                  counted = true;
+                  state.tokens += spend(usage) || sent;
+                }
                 if (usage?.prompt_tokens)
                   overhead = Math.max(0, usage.prompt_tokens - sent);
                 this.usage?.(usage);
@@ -277,6 +319,7 @@ class ChatCompletions {
             ),
           );
           if (turn.signal.aborted) return;
+          if (state && !counted) state.tokens += sent;
           if (!message) throw Error("No response from " + label + ".");
           if (!message.tool_calls?.length) {
             if (typeof message.content !== "string" || !message.content.trim())
@@ -475,6 +518,7 @@ class ChatCompletions {
             ),
           );
         }
+        if (turn.signal.aborted) return;
         if (!state)
           throw Error(
             "Stopped · Step limit. 20 steps without finishing. Check the window and ask again.",
@@ -503,9 +547,18 @@ class ChatCompletions {
   // The done-gate for "finish": file checks first, then a fresh screenshot and
   // a separate, sceptical judge call for the rest.
   verifyDone(state, claim, signal) {
-    const endpoint = this.constructor.endpoint ?? this.endpoint;
     this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
-    const ask = async ({ system, prompt }) => {
+    return persistence.review(
+      state,
+      claim,
+      this.reviewer(state, signal),
+      signal,
+    );
+  }
+  // A separate request with a fresh screenshot and none of the conversation.
+  reviewer(state, signal) {
+    const endpoint = this.constructor.endpoint ?? this.endpoint;
+    return async ({ system, prompt }) => {
       // In background-window mode the image is only a placeholder.
       if (this.bound) return null;
       const url = await this.frame();
@@ -536,9 +589,12 @@ class ChatCompletions {
       });
       if (!res.ok) return null;
       const body = await res.json();
+      if (body?.usage) {
+        state.tokens += spend(body.usage);
+        this.usage?.(body.usage);
+      }
       return body?.choices?.[0]?.message?.content;
     };
-    return persistence.review(state, claim, ask, signal);
   }
   failure(error) {
     const text = requestFailure(error);

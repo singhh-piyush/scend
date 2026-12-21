@@ -2,7 +2,12 @@
 // 0 means automatic. A saved value outside the lists counts as automatic.
 const stepChoices = [15, 60, 100];
 const contextChoices = [32000, 64000, 128000, 256000];
+// One round. Live connections and ChatGPT stop after it.
 const DEFAULT_STEPS = 30;
+// Automatic on hosted chat models: another round while a reviewer sees real
+// progress, up to these totals per request. A chosen step limit is a hard stop.
+const AUTO_STEPS = 120,
+  AUTO_TOKENS = 4000000;
 const pick = (choices, value) => (choices.includes(value) ? value : 0);
 
 // Automatic context for hosted chat models, in tokens. This is a budget, not
@@ -18,8 +23,10 @@ function defaultContext(provider, model) {
   return 64000;
 }
 function limits(config, provider, model) {
+  const chosen = pick(stepChoices, config.stepLimit);
   return {
-    stepLimit: pick(stepChoices, config.stepLimit) || DEFAULT_STEPS,
+    stepLimit: chosen || DEFAULT_STEPS,
+    ...(chosen ? {} : { maxSteps: AUTO_STEPS, maxTokens: AUTO_TOKENS }),
     contextWindow:
       pick(contextChoices, config.contextWindow) ||
       defaultContext(provider, model),
@@ -81,6 +88,8 @@ module.exports = {
   stepChoices,
   contextChoices,
   DEFAULT_STEPS,
+  AUTO_STEPS,
+  AUTO_TOKENS,
   limits,
   saveLimits,
   estimate,

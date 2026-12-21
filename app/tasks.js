@@ -437,11 +437,13 @@ class Recovery {
     );
   }
   assertFresh(step) {
+    const partial =
+      this.uncertain.length &&
+      nativeInputs(step).some((input) =>
+        this.uncertain.some((prior) => isDeepStrictEqual(prior, input)),
+      );
     if (
-      (this.uncertain.length &&
-        nativeInputs(step).some((input) =>
-          this.uncertain.some((prior) => isDeepStrictEqual(prior, input)),
-        )) ||
+      partial ||
       this.protectedSteps.some(
         (s) =>
           s.action === step.action &&
@@ -456,7 +458,18 @@ class Recovery {
         new InputPause(
           "That input was already sent. Check the result before continuing.",
         ),
-        { code: "ALREADY_SENT", step },
+        {
+          code: "ALREADY_SENT",
+          step,
+          // For the task log: which rule refused it.
+          rule: partial
+            ? "Part of this call was already sent."
+            : step.action === "drag"
+              ? "A drag from this spot was already sent."
+              : step.action.includes("click")
+                ? "A click at this spot was already sent."
+                : "The same input was already sent.",
+        },
       );
   }
   async replan(error, options) {

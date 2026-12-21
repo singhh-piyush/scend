@@ -6,6 +6,8 @@ const { saveOptions } = require("../app/providers");
 test("automatic limits follow the model, and a chosen size wins", () => {
   assert.deepEqual(limits({}, "deepseek", "deepseek-flash"), {
     stepLimit: 30,
+    maxSteps: 120,
+    maxTokens: 4000000,
     contextWindow: 128000,
   });
   assert.equal(limits({}, "custom", "qwen3-vl").contextWindow, 32000);
