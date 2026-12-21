@@ -207,7 +207,9 @@ exit 0`,
       stdio: "pipe",
       input: line + "\n",
       encoding: "utf8",
-      timeout: process.arch === "arm64" ? 60000 : 15000,
+      // This checks that the script compiles, not how fast. A busy runner has
+      // taken over 15 seconds just to start PowerShell.
+      timeout: 60000,
     });
     assert.equal(
       result.status,
