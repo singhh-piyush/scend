@@ -644,3 +644,65 @@ test("reads don't count toward the step limit; actions still stop at 20", async 
   assert.equal(stuck.acted.length, 40);
   assert.match(stuck.errors[0], /Step limit/);
 });
+
+test("the benchmark can set how much a custom gateway thinks, but not for the review", async () => {
+  const { CustomGateway } = require("../app/vercel");
+  for (const reasoning of [undefined, "none"]) {
+    const sent = [];
+    const plan = {
+      name: "plan",
+      arguments: JSON.stringify({ conditions: ["Clicked"] }),
+    };
+    const click = {
+      name: "desktop",
+      arguments: JSON.stringify({
+        steps: [{ action: "click", x: 500, y: 500 }],
+      }),
+    };
+    const script = [plan, click];
+    const client = new CustomGateway(
+      "k",
+      {
+        baseUrl: "http://127.0.0.1:8081/v1",
+        model: "m",
+        preferences: "",
+        reasoning,
+        persist: { store: null, takeResume: () => null },
+        arm() {},
+        cancel() {},
+        status() {},
+        frame: async () => "data:image/jpeg;base64,AA==",
+        act: async () => "Applied",
+        done() {},
+        error: assert.fail,
+      },
+      async (_, options) => {
+        const body = JSON.parse(options.body);
+        sent.push(body);
+        const next = body.tools && script.shift();
+        const message = next
+          ? {
+              role: "assistant",
+              tool_calls: [
+                { id: "c" + sent.length, type: "function", function: next },
+              ],
+            }
+          : {
+              role: "assistant",
+              content: body.tools
+                ? "Clicked."
+                : '{"verdicts":[{"met":true,"evidence":"seen"}]}',
+            };
+        return Response.json({ choices: [{ message }] });
+      },
+    );
+    await client.ask("Click the button");
+    client.close();
+    const steps = sent.filter((b) => b.tools),
+      reviews = sent.filter((b) => !b.tools);
+    assert.equal(steps.length, 3);
+    assert.equal(reviews.length, 1);
+    for (const body of steps) assert.equal(body.reasoning_effort, reasoning);
+    assert.equal("reasoning_effort" in reviews[0], false);
+  }
+});

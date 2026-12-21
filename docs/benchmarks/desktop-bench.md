@@ -17,6 +17,17 @@ Before a run, quit Scend and close Calculator, Notepad and Paint. Don't touch th
 - Closes the Notepad tabs a task left, with "Don't save", so they don't come back in later runs. It closes a tab only if its text is empty, matches a bench file, or holds only words from the request or that file. Your own notes stay.
 - Saves one JSONL file to `captures/bench/`: a row per task and a summary row.
 
+## Thinking level
+
+`--reasoning none|low|high|max` sets how much the model thinks before each step. It works with a custom gateway that takes `reasoning_effort`, such as Fireworks. Leave it out for the model's default. The final review always keeps the default, so a shorter answer is still checked the same way. A gateway that doesn't support the level refuses the request, and the task counts as a provider failure.
+
+Compare levels on the same commit and at about the same hour, and run each task several times:
+
+```
+npm run bench:desktop -- --provider custom --only calc-multiply,notepad-replace,tricky-count-lines --set all --budget 0.3
+npm run bench:desktop -- --provider custom --only calc-multiply,notepad-replace,tricky-count-lines --set all --budget 0.3 --reasoning none
+```
+
 ## Checks
 
 | Task                                                              | Passes when                                                                          |

@@ -6,6 +6,11 @@
 //                            [--set core|tricky|all] [--approve kinds] [--budget usd]
 //                            [--task-tokens n] [--uncapped] [--estimate] [--offpeak]
 //                            [--timeout 240] [--out file] [--list]
+//                            [--reasoning none|low|high|max]
+//
+// --reasoning sets how much the model thinks before each step, for custom
+// gateways that take reasoning_effort (Fireworks does). The final review keeps
+// the model's default.
 //
 // A run stops before it spends more than --budget (default 2 USD). --estimate
 // prints the planned cost for --provider and exits without starting anything.
@@ -52,6 +57,14 @@ if (!sets[setName]) {
   process.exit(1);
 }
 const tasks = sets[setName];
+const reasoning = option("reasoning");
+if (
+  args.includes("--reasoning") &&
+  !["none", "low", "high", "max"].includes(reasoning)
+) {
+  console.error("--reasoning must be none, low, high or max.");
+  process.exit(1);
+}
 if (args.includes("--estimate")) {
   const provider = option("provider");
   const ids = option("only", "").split(",").filter(Boolean);
@@ -489,8 +502,11 @@ async function main() {
   const bench = startBench({
     provider: option("provider"),
     model: option("model"),
+    reasoning,
   });
   const provider = bench.provider();
+  if (reasoning && provider !== "custom")
+    throw Error("--reasoning works with --provider custom only.");
   const model = bench.model();
   const budget = args.includes("--uncapped")
     ? null
@@ -516,7 +532,7 @@ async function main() {
     path.join(
       root,
       "captures/bench",
-      `desktop-${started.toISOString().slice(0, 10)}-${commit}-${provider}-${String(model).replace(/[^\w.-]+/g, "_")}.jsonl`,
+      `desktop-${started.toISOString().slice(0, 10)}-${commit}-${provider}-${String(model).replace(/[^\w.-]+/g, "_")}${reasoning ? "-reasoning-" + reasoning : ""}.jsonl`,
     );
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const clipboard = await ps("Get-Clipboard -Raw").catch(() => "");
@@ -694,6 +710,7 @@ async function main() {
     os: "Windows " + os.release(),
     provider,
     model,
+    reasoning: reasoning ?? "default",
     tasks: rows.length,
     passed: passed.length,
     passRate: rows.length

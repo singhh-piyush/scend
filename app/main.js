@@ -3132,6 +3132,7 @@ function connect() {
     needsScreen: () => guard.resultPending,
     model: modelSettings(config, providerEnv)[mode],
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
+    ...(benchRun?.reasoning && { reasoning: benchRun.reasoning }),
     speed: config.speed,
     selected: (model) => ui("model", model),
     audioEnabled: !!config.routerAudio,
@@ -3867,7 +3868,8 @@ async function submit(event, input) {
 // are denied at once and reported, so a run never waits on a person.
 function startBench(overrides = {}) {
   benchRun = new (require("node:events").EventEmitter)();
-  const { provider: name, model } = overrides;
+  const { provider: name, model, reasoning } = overrides;
+  benchRun.reasoning = reasoning;
   if (name) config.provider = name;
   if (name && model) config.models = { ...config.models, [name]: model };
   config.reviewMode = availableLevel("auto");

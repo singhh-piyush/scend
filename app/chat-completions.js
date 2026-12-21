@@ -236,6 +236,8 @@ class ChatCompletions {
                     ? undefined
                     : tools.map(({ type, ...fn }) => ({ type, function: fn })),
                   ...this.options?.(),
+                  // Not in the review: checking keeps the model's own default.
+                  ...this.effort?.(),
                 }),
               }),
             )
@@ -268,6 +270,8 @@ class ChatCompletions {
                     in: usage?.prompt_tokens,
                     cached: usage?.prompt_tokens_details?.cached_tokens,
                     out: usage?.completion_tokens,
+                    thinking:
+                      usage?.completion_tokens_details?.reasoning_tokens,
                   },
                 });
                 this.usage?.(usage);
@@ -276,6 +280,12 @@ class ChatCompletions {
           );
           if (turn.signal.aborted) return;
           if (!message) throw Error("No response from " + label + ".");
+          // How much it thought, for hosts that don't count it. Never the text.
+          timing.note({
+            thought: String(
+              message.reasoning_content ?? message.reasoning ?? "",
+            ).length,
+          });
           if (!message.tool_calls?.length) {
             if (typeof message.content !== "string" || !message.content.trim())
               return unconfirmed(this, seen.size);

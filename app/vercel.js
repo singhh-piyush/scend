@@ -55,6 +55,11 @@ class CustomGateway extends WhisperGateway {
     const root = normalizeBaseUrl(options.baseUrl);
     this.endpoint = root + chatCompletionsPath(root);
   }
+  // Only the benchmark sets this (--reasoning). A host that doesn't know the
+  // field can refuse the request, so the app itself never sends it.
+  effort() {
+    return this.reasoning ? { reasoning_effort: this.reasoning } : {};
+  }
 }
 
 module.exports = { Vercel, CustomGateway, WhisperGateway, gatewayModels };
