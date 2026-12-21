@@ -141,8 +141,8 @@ public sealed class ActiveWindow {
       catch (COMException) { }
   }
 
-  // Whether the focused control is an empty text field of this window. Reads
-  // two characters at most and reports only yes or no. An editor such as
+  // Whether the focused control is an empty text field of this window. Reports
+  // only yes or no, and reads at most two characters of a whole document. An editor such as
   // Notepad is a "document" to UI Automation. Accept only native ones, never
   // a web page.
   public void ReadBlank() {
@@ -156,11 +156,18 @@ public sealed class ActiveWindow {
       if (!info.IsEnabled || info.IsOffscreen || info.IsPassword || !info.HasKeyboardFocus ||
           info.ProcessId <= 0 || info.ProcessId == self) return;
       object pattern;
-      if (!field.TryGetCurrentPattern(TextPattern.Pattern, out pattern)) return;
-      var range = ((TextPattern)pattern).DocumentRange;
       var locked = field.GetCurrentPropertyValue(ValuePattern.IsReadOnlyProperty, true);
-      if (!(locked is bool)) locked = range.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
-      if (!Object.Equals(locked, false) || range.GetText(2).Trim().Length > 0) return;
+      if (native) {
+        if (!field.TryGetCurrentPattern(TextPattern.Pattern, out pattern)) return;
+        var range = ((TextPattern)pattern).DocumentRange;
+        if (!(locked is bool)) locked = range.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
+        if (!Object.Equals(locked, false) || range.GetText(2).Trim().Length > 0) return;
+      } else {
+        // The text pattern of a web field can cover text around the field.
+        if (!Object.Equals(locked, false) ||
+            !field.TryGetCurrentPattern(ValuePattern.Pattern, out pattern) ||
+            ((ValuePattern)pattern).Current.Value.Length > 0) return;
+      }
       var node = field;
       for (int i=0; node != null && i<40; i++) {
         if (Automation.Compare(node,root)) { blank = true; return; }
