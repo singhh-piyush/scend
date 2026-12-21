@@ -230,6 +230,7 @@ const korean = {
   Settings: "설정",
   Stop: "중지",
   "Start voice": "음성 시작",
+  Close: "닫기",
   Dismiss: "닫기",
   "Welcome to Scend": "Scend에 오신 것을 환영합니다",
   "Close settings": "설정 닫기",
@@ -738,8 +739,6 @@ const korean = {
   Responding: "답변 중",
   "Model changed. Approvals are back to risky actions.":
     "모델이 바뀌어 승인이 ‘위험한 작업만 확인’으로 돌아갔습니다.",
-  "Auto mode · Scend acts without asking":
-    "자동 모드 · Scend가 묻지 않고 실행합니다",
   "Allow once": "이번만 허용",
   "Scend is paused": "Scend가 일시정지됨",
   "Nothing runs until you choose.": "선택할 때까지 아무것도 실행되지 않습니다.",
@@ -960,6 +959,7 @@ const simplifiedChinese = {
   Settings: "设置",
   Stop: "停止",
   "Start voice": "启动语音",
+  Close: "关闭",
   Dismiss: "关闭",
   "Welcome to Scend": "欢迎使用 Scend",
   "Close settings": "关闭设置",
@@ -1506,7 +1506,6 @@ const simplifiedChinese = {
   Responding: "正在回复",
   "Model changed. Approvals are back to risky actions.":
     "模型已更改，确认已恢复为“仅询问有风险的操作”。",
-  "Auto mode · Scend acts without asking": "自动模式 · Scend 不询问直接操作",
   "Allow once": "允许一次",
   "Scend is paused": "Scend 已暂停",
   "Nothing runs until you choose.": "在你选择之前，不会执行任何操作。",
@@ -1728,6 +1727,7 @@ const traditionalChinese = {
   Settings: "設定",
   Stop: "停止",
   "Start voice": "啟動語音",
+  Close: "關閉",
   Dismiss: "關閉",
   "Welcome to Scend": "歡迎使用 Scend",
   "Close settings": "關閉設定",
@@ -2276,7 +2276,6 @@ const traditionalChinese = {
   Responding: "正在回覆",
   "Model changed. Approvals are back to risky actions.":
     "模型已變更，確認已恢復為「僅詢問有風險的操作」。",
-  "Auto mode · Scend acts without asking": "自動模式 · Scend 不詢問直接操作",
   "Allow once": "允許一次",
   "Scend is paused": "Scend 已暫停",
   "Nothing runs until you choose.": "在你選擇之前，不會執行任何操作。",

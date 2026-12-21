@@ -11,28 +11,44 @@ body {
 .block {
   position: absolute;
   box-sizing: border-box;
-  /* In em, so a bigger text size keeps the same proportions (17 px:
-     11 26 11 14 padding, 14 radius). */
-  padding: 0.65em 1.53em 0.65em 0.82em;
+  /* In em, so a bigger text size keeps the same proportions (17 px: 9 and
+     16 padding, 14 radius). The box is as wide as its longest line. */
+  width: max-content;
+  padding: 0.53em 0.94em;
   border-radius: 0.82em;
-  background: var(--narrate-dark);
   color: var(--narrate-light);
-  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.28);
   font: 500 17px / 1.4 var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  transform-origin: 0 0;
-  /* The tone follows the screen behind it. */
-  transition:
-    background-color 400ms ease,
-    color 400ms ease;
+  transition: color 400ms ease;
 }
 .block[data-tone="light"] {
-  background: var(--narrate-light);
   color: var(--narrate-dark);
 }
-.block.rtl {
-  padding: 0.65em 0.82em 0.65em 1.53em;
-  transform-origin: 100% 0;
+/* The background, apart from the words so it can start as a ball and
+   stretch (app/drop.js). The tone follows the screen behind it. */
+.ink {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--narrate-dark);
+  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.28);
+  transition: background-color 400ms ease;
+}
+[data-tone="light"] > .ink {
+  background: var(--narrate-light);
+}
+.rtl > .ink {
+  left: auto;
+  right: 0;
+}
+.lines {
+  position: relative;
+}
+.moves .ln > span {
+  display: inline-block;
 }
 .ln {
   display: block;
@@ -94,19 +110,6 @@ body.input .block.hot .close {
     transition: none;
   }
 }
-/* Leads the words; the view moves it with transforms only. */
-.dot {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 0.7em;
-  height: 0.7em;
-  margin: -0.35em 0 0 -0.35em;
-  border-radius: 50%;
-  background: currentColor;
-  transform: scale(0);
-}
-
 /* Drawings (app/annotate-view.js), under every piece of text. */
 #marks {
   position: absolute;
@@ -131,20 +134,9 @@ body.input .block.hot .close {
   position: absolute;
   box-sizing: border-box;
   width: max-content;
-  max-width: 320px;
   padding: 0.4em 0.75em;
   border-radius: 0.7em;
   font: 600 15px / 1.35 var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.28);
   pointer-events: none;
-}
-.mark-text.written {
-  max-width: 420px;
-  background: var(--narrate-dark);
-}
-.mark-text.written[data-tone="light"] {
-  background: var(--narrate-light);
 }

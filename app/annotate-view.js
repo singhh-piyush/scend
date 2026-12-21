@@ -102,20 +102,37 @@
   }
   const state = { zone: null, cursor: null };
 
+  const canvas = document.createElement("canvas").getContext("2d");
+  const arrivals = new WeakMap();
   function words(m, className) {
     const el = document.createElement("div");
     el.className = "mark-text " + className;
     el.dir = "auto";
-    el.textContent = m.text || m.label;
+    const text = m.text || m.label;
+    el.textContent = text;
+    document.body.append(el);
+    let ink;
     if (className === "written") {
       el.dataset.tone = m.paint.tone;
       el.style.color = m.paint.ink;
       if (m.size) el.style.fontSize = m.size + "px";
     } else {
-      el.style.background = m.paint.ink;
+      ink = m.paint.ink;
       el.style.color = m.paint.on;
     }
-    document.body.append(el);
+    const style = getComputedStyle(el);
+    const rtl = style.direction === "rtl";
+    el.classList.toggle("rtl", rtl);
+    canvas.font = style.font;
+    const lines = balance(
+      text,
+      (className === "written" ? 420 : 320) - 2 * parseFloat(style.paddingLeft),
+      (t) => canvas.measureText(t).width,
+      wrap,
+    );
+    const parts = layLines(el, lines);
+    if (ink) parts.ink.style.background = ink;
+    arrivals.set(el, { parts, rtl });
     return el;
   }
   function put(el, spot) {
@@ -125,14 +142,8 @@
   }
   function appear(el, delay = 0) {
     if (reduced.matches) return [];
-    return [
-      el.animate([{ opacity: 0, transform: "scale(0.96)" }, {}], {
-        delay,
-        duration: 220,
-        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-        fill: "backwards",
-      }),
-    ];
+    const { parts, rtl } = arrivals.get(el);
+    return drop(el, parts, { rtl, delay });
   }
 
   function draw(m) {
@@ -388,13 +399,14 @@
     marks.delete(id);
     const parts = [m.group, m.text?.el].filter(Boolean);
     if (now || reduced.matches) return parts.forEach((el) => el.remove());
-    for (const el of parts) {
-      const done = () => el.remove();
-      el.animate([{ opacity: 1 }, { opacity: 0 }], {
+    if (m.text) undrop(m.text.el, arrivals.get(m.text.el).rtl);
+    const done = () => m.group.remove();
+    m.group
+      .animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 260,
         fill: "forwards",
-      }).finished.then(done, done);
-    }
+      })
+      .finished.then(done, done);
   }
   // Its window moved: the whole mark goes along.
   function shift({ ids, dx, dy }) {

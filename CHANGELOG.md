@@ -7,6 +7,10 @@
 - Home has slow black and white water, and screens move smoothly into each other. On Windows, a task you send from the app glides up into the pill. All of it follows the system's reduced motion setting.
 - Auto mode is marked in red in the sidebar, on Home and next to Approvals.
 - The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
+- Text on screen arrives as a small ball that stretches into its background while the words rise out of it, and leaves the same way. The background is only as wide as the longest line.
+- The bar is as wide as what you type, then adds lines. It changes size smoothly, also while you type fast.
+- Hover the bar for an X that closes it. The X stays away while a task runs or is paused, so Stop is always in reach.
+- The bar no longer shows an "Auto" tag. Auto mode is marked in the app window instead.
 - The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
 - Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.
 - Scend now finishes what it starts. It writes a short done-contract before acting, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
