@@ -79,7 +79,16 @@ const lum = ([r, g, b]) => (r + g + b) / 3;
 const capture = require("../app/window-free-capture").create();
 function look() {
   const { bounds } = screen.getPrimaryDisplay();
-  const image = capture.grab(screen.dipToScreenRect(null, bounds), []);
+  // dipToScreenRect ignores a scale forced on the command line.
+  const image = capture.grab(
+    {
+      x: 0,
+      y: 0,
+      width: Math.floor(bounds.width * scale),
+      height: Math.floor(bounds.height * scale),
+    },
+    [],
+  );
   assert(image, "No picture of the screen");
   const { width, height, data } = image;
   return {
