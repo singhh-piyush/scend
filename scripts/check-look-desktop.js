@@ -173,14 +173,14 @@ async function run() {
           pad: parseFloat(getComputedStyle(el).paddingLeft), lines: lines.length };
       }))`);
     report("the text is on screen", !!layer?.isVisible());
-    const [block] = JSON.parse(await measure());
+    // Scend's answer hangs under the bar as a block of its own.
+    const blocks = JSON.parse(await measure());
     await picture("text");
     report(
       "the background is only as wide as the words",
-      !!block &&
-        block.lines === 4 &&
-        Math.abs(block.width - block.text - 2 * block.pad) <= 2,
-      JSON.stringify(block),
+      blocks.some((b) => b.lines === 4) &&
+        blocks.every((b) => Math.abs(b.width - b.text - 2 * b.pad) <= 2),
+      JSON.stringify(blocks),
     );
     // The same block again, held at moments of its arrival and exit.
     const hold = async (at, name) => {
