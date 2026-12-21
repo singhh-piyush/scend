@@ -156,7 +156,9 @@ class ChatCompletions {
       const seen = new Set();
       let rejected = 0;
       if (!dialogue) timing.newTask();
-      let steps = 0;
+      let steps = 0,
+        // Single inputs, not calls: one call can hold many.
+        inputs = 0;
       // The done-contract, todo list and resume snapshot of this task.
       const resume = dialogue ? null : this.persist?.takeResume?.(text);
       const state =
@@ -283,8 +285,15 @@ class ChatCompletions {
               return unconfirmed(this, seen.size);
             // After acting, a plain-text answer is a request to finish. A
             // question for the person passes through; anything else must pass
-            // the done-checks first.
-            if (state && (steps || state.steps) && !asks(message.content)) {
+            // the done-checks first. One input without a contract doesn't: the
+            // model has just seen its result, and a second look costs a request.
+            if (
+              state &&
+              !asks(message.content) &&
+              (state.contract.length || state.resumed
+                ? state.steps
+                : inputs > 1)
+            ) {
               state.note("answer", "");
               const verdict = await this.verifyDone(
                 state,
@@ -434,6 +443,7 @@ class ChatCompletions {
             ran++;
             if (!read) {
               steps++;
+              inputs += batch.length;
               if (state) state.steps++;
             }
             state?.note(persistence.describe(batch, stepName), message.content);
@@ -492,8 +502,8 @@ class ChatCompletions {
   // Text for the model when this call must not run. Throws to end the task.
   hold(state, steps, read) {
     if (!state) return null;
-    // Without a contract the first acting call is sent back once.
-    if (!state.contract.length && !state.nudged && !read) {
+    // One action needs no plan. The second one is sent back once for it.
+    if (state.steps && !state.contract.length && !state.nudged && !read) {
       state.nudged = true;
       return persistence.planFirst;
     }
