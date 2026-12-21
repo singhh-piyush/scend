@@ -2,8 +2,9 @@
 
 <p align="center">Open apps, click buttons and type across Windows by voice or text.</p>
 
+<p align="center"><a href="https://singhh-piyush.github.io/scend/">Website</a> · <a href="https://singhh-piyush.github.io/scend/privacy/">Privacy</a></p>
+
 [![Scend in Auto mode: the command "Export overdue invoices as CSV" is typed in the bar, Scend clicks Overdue and Export CSV in an invoice app, narrates the $2,450 total and finishes with Done](docs/images/demo.gif)](docs/images/demo.mp4)
-<!-- Add the website link after GitHub Pages is live. -->
 
 ## Download
 
