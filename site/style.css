@@ -1280,8 +1280,7 @@ h3 {
   gap: 0.5rem;
   margin-top: 1rem;
 }
-.tries button,
-.mood-list button {
+.tries button {
   font: inherit;
   font-size: 0.9375rem;
   color: var(--muted);
@@ -1296,117 +1295,14 @@ h3 {
     border-color 0.2s ease,
     background 0.2s ease;
 }
-.tries button:hover,
-.mood-list button:hover {
+.tries button:hover {
   color: var(--fg);
   border-color: var(--edge);
 }
-.tries button[aria-pressed="true"],
-.mood-list button[aria-pressed="true"] {
+.tries button[aria-pressed="true"] {
   color: var(--bg);
   background: var(--fg);
   border-color: var(--fg);
-}
-
-/* ───────────── Tide moods ───────────── */
-.moods-wrap {
-  display: grid;
-  gap: clamp(2rem, 6vw, 5rem);
-  align-items: center;
-}
-@media (min-width: 52rem) {
-  .moods-wrap {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-.orb-wrap {
-  position: relative;
-  display: grid;
-  place-items: center;
-  perspective: 900px;
-  padding-bottom: 3rem;
-}
-.orb {
-  --rx: 0deg;
-  --ry: 0deg;
-  position: relative;
-  width: min(22rem, 62vw);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #161616, #000 70%);
-  box-shadow:
-    0 0 0 1.5px #fafafa,
-    0 0 80px -10px #ffffff40,
-    0 50px 90px -30px #000;
-  transform: rotateX(var(--rx)) rotateY(var(--ry));
-  transition: transform 0.8s var(--ease);
-  animation: bob 7s ease-in-out infinite;
-}
-@keyframes bob {
-  50% {
-    translate: 0 -10px;
-  }
-}
-.orb svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-}
-.orb path {
-  fill: #fafafa;
-}
-/* Glass: a highlight, a rim and depth inside the sphere. */
-.orb-glass {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background:
-    radial-gradient(
-      ellipse 42% 28% at 36% 20%,
-      #ffffff66,
-      #ffffff14 55%,
-      transparent 70%
-    ),
-    radial-gradient(
-      circle at 50% 50%,
-      transparent 58%,
-      #00000070 72%,
-      #000000a8
-    );
-  box-shadow:
-    inset 0 -18px 40px -10px #ffffff30,
-    inset 0 10px 30px #00000080;
-  pointer-events: none;
-}
-.orb-floor {
-  position: absolute;
-  bottom: 0.5rem;
-  width: min(16rem, 52vw);
-  height: 1.6rem;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, #ffffff2e, transparent);
-  filter: blur(4px);
-  animation: floor 7s ease-in-out infinite;
-}
-@keyframes floor {
-  50% {
-    transform: scale(0.88);
-    opacity: 0.7;
-  }
-}
-.moods-copy p {
-  margin: 1rem 0 0;
-  max-width: 28rem;
-  color: var(--muted);
-  font-size: 1.125rem;
-}
-.mood-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1.75rem;
 }
 
 /* ───────────── Demo video ───────────── */
