@@ -8,15 +8,15 @@ const { median } = require("../scripts/results");
 test("the local test gallery links intact downloadable samples", () => {
   const gallery = join(__dirname, "fixtures/desktop");
   const page = readFileSync(join(gallery, "index.html"), "utf8");
-  const downloads = [...page.matchAll(/download="(\w+.jpg)"/g)].map(
-    (m) => m[1],
-  );
-  assert.ok(downloads.includes("Orbit.jpg"));
-  const hashes = downloads.map((file) =>
-    createHash("sha256")
-      .update(readFileSync(join(gallery, file)))
-      .digest("hex"),
-  );
+  const downloads = [
+    ...page.matchAll(/href="(\.\.\/pointing\/v2\/[^"]+\.png)"\s+download="/g),
+  ].map((m) => m[1]);
+  assert.equal(downloads.length, 4);
+  const hashes = downloads.map((href) => {
+    const image = readFileSync(join(gallery, href));
+    assert.equal(image.subarray(1, 4).toString(), "PNG");
+    return createHash("sha256").update(image).digest("hex");
+  });
   assert.equal(new Set(hashes).size, downloads.length);
 });
 test("desktop copy sequences preserve order and reject invalid actions", () => {

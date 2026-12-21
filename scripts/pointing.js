@@ -1,16 +1,23 @@
-// Published scores use these exact pixels. The live gallery changes with
-// the app window and must never be used to re-score a historical run.
 const path = require("node:path");
-const fixture = (name) =>
-  path.join(__dirname, "../test/fixtures/pointing", name + ".png");
+const fixtureVersion = "v2";
+function fixture(name) {
+  const root = path.join(__dirname, "../test/fixtures/pointing");
+  return name.startsWith("win-")
+    ? path.join(root, name + ".png")
+    : path.join(root, fixtureVersion, name + ".png");
+}
 const controls = [
-  ["permissions", "Start listening button", [644, 1039, 884, 1115]],
-  ["connect", "Permissions tab", [348, 196, 613, 262]],
-  ["preferences", "Slower mouse movement checkbox", [844, 664, 877, 697]],
-  ["gemini", "Get a key link", [750, 463, 884, 490]],
-  ["openrouter", "Skip for now button", [100, 922, 275, 957]],
-  ["command", "Settings sliders icon", [768, 67, 800, 98]],
-  ["listening", "Stop button with the square icon", [750, 49, 818, 116]],
+  ["model", "ChatGPT option in the connection setup", [230, 230, 749, 289]],
+  ["voice", "Type only option", [230, 230, 345, 262]],
+  ["approvals", "Continue button in the approval setup", [828, 574, 931, 611]],
+  ["home", "Settings in the left sidebar", [10, 96, 188, 133]],
+  ["provider", "model provider selector", [702, 177, 873, 213]],
+  [
+    "command",
+    "round button at the right of the command field",
+    [290, 5, 313, 28],
+  ],
+  ["listening", "Stop button with a square icon", [98, 6, 119, 27]],
 ];
 
 // Four redacted Windows fixtures plus controlled Settings and taskbar
@@ -96,4 +103,4 @@ function score(png, box, point) {
     hit: x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3],
   };
 }
-module.exports = { controls, windows, score, fixture };
+module.exports = { fixtureVersion, controls, windows, score, fixture };
