@@ -492,6 +492,8 @@ async function loadProvider(login = false, detect = false, refresh = false) {
       prefs.autoListen &&
       (id !== "chatgpt" || chatWhisper() === !!prefs.localVoice);
   $("controlOptions").hidden = id === "minicpm" || prefs.hypr || prefs.gnome;
+  // Local models keep their own short loop.
+  $("agentLimits").hidden = localProviders.includes(id);
   if (!refresh)
     $("shareControls").checked = prefs.provider === id && !!prefs.shareControls;
   $("getKey").hidden = !cred || !!cred.env || id === "custom";
@@ -948,6 +950,8 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   memoryProvider = null;
   loadMemory(selected());
   $("slow").checked = prefs.slow;
+  $("stepLimit").value = String(prefs.stepLimit || 0);
+  $("contextWindow").value = String(prefs.contextWindow || 0);
   $("voiceApproval").checked = !!prefs.voiceApproval;
   const autoOption = $("reviewMode").querySelector('option[value="auto"]');
   autoOption.disabled = prefs.platform === "linux";
@@ -962,6 +966,7 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   $("autoListen").checked = prefs.autoListen;
   pendingProviderLoad = !["Model", "Voice"].includes(initialPage);
   if (pendingProviderLoad) {
+    $("agentLimits").hidden = localProviders.includes(selected());
     $("controlOptions").hidden =
       !prefs.configured ||
       selected() === "minicpm" ||
@@ -1040,6 +1045,8 @@ function formPrefs(autoListen) {
     memory:
       memoryProvider === id && $("remember").checked ? $("memory").value : "",
     slow: $("slow").checked,
+    stepLimit: Number($("stepLimit").value),
+    contextWindow: Number($("contextWindow").value),
     reviewMode: $("reviewMode").value,
     voiceApproval: $("voiceApproval").checked,
     shareControls: !$("controlOptions").hidden && $("shareControls").checked,
@@ -1060,6 +1067,8 @@ async function save() {
     if (pendingProviderLoad) {
       const {
         slow,
+        stepLimit,
+        contextWindow,
         preferences,
         voiceApproval,
         reviewMode,
@@ -1068,6 +1077,8 @@ async function save() {
       } = formPrefs(false);
       prefs = await scend.invoke("saveOptions", {
         slow,
+        stepLimit,
+        contextWindow,
         preferences,
         voiceApproval,
         reviewMode,

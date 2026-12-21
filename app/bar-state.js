@@ -10,7 +10,9 @@ function barState({
 }) {
   if (paused && !busy) return "paused";
   if (busy && progress)
-    return ["label", "line", "box", "numbers"].includes(progress.action)
+    return ["label", "line", "box", "numbers", "annotate"].includes(
+      progress.action,
+    )
       ? "drawing"
       : "working";
   if (busy && !speaking) return "thinking";

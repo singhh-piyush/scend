@@ -36,9 +36,9 @@ test("only installed and supported native schemas reach models", async () => {
   });
   assert.deepEqual(
     advertised.map((t) => t.name),
-    ["desktop", "narrate", "get_window_state", "run_steps"],
+    ["desktop", "narrate", "annotate", "get_window_state", "run_steps"],
   );
-  assert.deepEqual(Object.keys(advertised[2].parameters.properties), ["pid"]);
+  assert.deepEqual(Object.keys(advertised[3].parameters.properties), ["pid"]);
   assert.throws(() => actions(advertised, "run_script", {}), /Unknown/);
   assert.throws(() => actions(advertised, "verify_state", {}), /Unknown/);
   assert.deepEqual(
@@ -50,7 +50,7 @@ test("only installed and supported native schemas reach models", async () => {
         },
       })
     ).map((t) => t.name),
-    ["desktop", "narrate"],
+    ["desktop", "narrate", "annotate"],
   );
 });
 test("reject nested session, file, foreground and scope overrides before approval", async () => {
@@ -177,9 +177,16 @@ test("live catalogs skip the large verifier schema and preserve discovery and or
   const live = await catalog(driver, true);
   assert.deepEqual(
     live.map((t) => t.name),
-    ["desktop", "narrate", "list_windows", "get_window_state", "run_steps"],
+    [
+      "desktop",
+      "narrate",
+      "annotate",
+      "list_windows",
+      "get_window_state",
+      "run_steps",
+    ],
   );
-  assert.deepEqual(live[2].parameters.properties.app, { type: "string" });
+  assert.deepEqual(live[3].parameters.properties.app, { type: "string" });
   assert.equal(
     map.get("list_windows").inputSchema.properties.app.description,
     "A long native explanation",

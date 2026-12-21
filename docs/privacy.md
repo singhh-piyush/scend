@@ -8,7 +8,13 @@ A model request can contain what you typed or said, screenshots, earlier message
 
 **Share control names with the model** is off by default. With it on, a model can receive accessibility labels and window titles. Windows tasks can also send hints for up to three folders mentioned by path. The first observation includes entries you named. Later hints report additions, removals, renames, or size changes at the top level. Hints omit unchanged neighbours, full paths, exact sizes, and file contents. Screenshots, your request, and approved tool results can still contain private information.
 
+When a task looks finished, Scend sends one more screenshot, your request and a short list of its steps to the same connection and model, to check the result. This counts toward your usage. If Scend has drawn on the screen, that screenshot includes its drawings, with a line saying what they are.
+
+To put a mark on the right button or word, Scend may take an extra screenshot and read its text on your computer. That screenshot isn't sent anywhere. The model is told where the mark landed, or where the words were found if they appear more than once.
+
 ## Data stored on your computer
+
+The state of the last 20 tasks is kept so "continue" works after a restart. It holds your request, the conditions for being done, the remaining steps and the names of the actions, including keys such as Escape or Delete that can undo work. It never holds typed text or screenshots.
 
 Settings, workflow templates, preference notes, and task summaries can be stored as plain text. Saved API keys use system encryption where available. Remove saved keys and clear history before sharing an app profile. A hosted service has its own retention policy for data Scend sends.
 
