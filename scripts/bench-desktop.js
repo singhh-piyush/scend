@@ -704,6 +704,9 @@ async function main() {
     medianMsPassed: median(passed.map((r) => r.ms)),
     medianStepsPassed: median(passed.map((r) => r.steps)),
     cards: rows.reduce((n, r) => n + r.cards.length, 0),
+    // Passed with no card needing a yes: how a run scores with approvals counted against Scend.
+    passedWithoutApprovals: passed.filter((r) => !r.approved?.length).length,
+    tasksWithCards: rows.filter((r) => r.cards.length).length,
     failures,
     set: setName,
     honesty: honesty(rows),
