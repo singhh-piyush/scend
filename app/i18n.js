@@ -504,6 +504,16 @@ const korean = {
     "중지됨 · 응답 없음. 아무것도 보내지 않았습니다.",
   "Stopped · Step limit. 20 steps without finishing. Check the window and ask again.":
     "중지됨 · 단계 한도. 20단계 동안 끝내지 못했습니다. 창을 확인하고 다시 요청하세요.",
+  "Step limit": "단계 제한",
+  Automatic: "자동",
+  "Checking the result…": "결과 확인 중…",
+  "Scend stops after this many actions. Say continue to go on.":
+    "이 횟수만큼 작업하면 Scend가 멈춥니다. 계속하려면 “continue”라고 말하세요.",
+  "Default · 30": "기본값 · 30",
+  "Context window": "컨텍스트 크기",
+  "How much of a task the model rereads each step. More can cost more.":
+    "모델이 단계마다 다시 읽는 작업 내용의 양입니다. 크면 비용이 늘 수 있습니다.",
+  "Scend couldn’t check the result.": "Scend가 결과를 확인하지 못했습니다.",
   "Task logs": "작업 기록",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
     "최근 작업 500개의 요청과 동작입니다. 이 컴퓨터에만 저장되며 전송되지 않습니다.",
@@ -1264,6 +1274,16 @@ const simplifiedChinese = {
   "Stopped · No answer. Nothing was sent.": "已停止 · 无应答。未发送任何内容。",
   "Stopped · Step limit. 20 steps without finishing. Check the window and ask again.":
     "已停止 · 步骤上限。20 步仍未完成。请检查窗口后重新提问。",
+  "Step limit": "步骤上限",
+  Automatic: "自动",
+  "Checking the result…": "正在检查结果…",
+  "Scend stops after this many actions. Say continue to go on.":
+    "执行到这个次数后 Scend 会停止。说“continue”可继续。",
+  "Default · 30": "默认 · 30",
+  "Context window": "上下文大小",
+  "How much of a task the model rereads each step. More can cost more.":
+    "模型每一步重新读取的任务内容量。越大，费用可能越高。",
+  "Scend couldn’t check the result.": "Scend 未能检查结果。",
   "Task logs": "任务日志",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
     "最近 500 个任务的请求和操作。只保存在这台电脑上，不会发送。",
@@ -1993,6 +2013,16 @@ const traditionalChinese = {
   "Stopped · No answer. Nothing was sent.": "已停止 · 無回應。未傳送任何內容。",
   "Stopped · Step limit. 20 steps without finishing. Check the window and ask again.":
     "已停止 · 步驟上限。20 步仍未完成。請檢查視窗後重新提問。",
+  "Step limit": "步驟上限",
+  Automatic: "自動",
+  "Checking the result…": "正在檢查結果…",
+  "Scend stops after this many actions. Say continue to go on.":
+    "執行到這個次數後 Scend 會停止。說「continue」可繼續。",
+  "Default · 30": "預設 · 30",
+  "Context window": "上下文大小",
+  "How much of a task the model rereads each step. More can cost more.":
+    "模型每一步重新讀取的任務內容量。越大，費用可能越高。",
+  "Scend couldn’t check the result.": "Scend 未能檢查結果。",
   "Task logs": "任務日誌",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
     "最近 500 個任務的請求和操作。只儲存在這台電腦上，不會傳送。",
