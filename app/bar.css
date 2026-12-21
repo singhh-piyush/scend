@@ -1,0 +1,397 @@
+/* The transparent host stays still. Both rows size themselves independently
+   of the shell so its animated width never feeds back into measurement. */
+#stage {
+  --x: 50%;
+  --y: 12px;
+  --room: 100vw;
+  position: absolute;
+  inset: 0;
+  font: 500 var(--text-12)/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+#bar {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 12px);
+  translate: -50% 0;
+  border-radius: 17px;
+  width: min(320px, var(--room, 100%));
+  height: 34px;
+  background: var(--desktop);
+  box-shadow: 0 10px 30px -10px var(--shade);
+  overflow: clip;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition:
+    opacity 140ms ease,
+    transform 200ms var(--ease-out-expo);
+}
+.up #bar {
+  translate: -50% -100%;
+}
+#bar.visible {
+  opacity: 1;
+  transform: none;
+}
+#bar::after {
+  position: absolute;
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  border: 1px solid var(--line);
+  border-radius: inherit;
+  transition: border-color 220ms var(--ease-out-expo);
+}
+#bar[data-state="input"]::after {
+  border-color: var(--bar-edge);
+}
+#bar:has(:focus-visible)::after {
+  border-color: var(--muted);
+}
+.row {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  max-width: var(--room, 100vw);
+  width: max-content;
+  margin: 0;
+}
+#command {
+  width: min(320px, var(--room, 100vw));
+  gap: 6px;
+  --inset: 0px;
+  padding: 5px calc(6px + var(--inset)) 5px calc(15px + var(--inset));
+  font-size: var(--text-13);
+  font-weight: 400;
+}
+#prompt {
+  padding: 0;
+  border: 0;
+  flex: 1;
+  width: auto;
+  line-height: 20px;
+  min-height: 20px;
+  max-height: 100px;
+  field-sizing: content;
+  scrollbar-width: none;
+  resize: none;
+}
+#command.submitted #prompt::placeholder {
+  color: transparent;
+}
+/* Keep the submit circle aligned with Stop during the handoff. */
+#command.submitted #go {
+  width: 22px;
+  height: 22px;
+}
+#prompt::placeholder {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#command,
+#activity {
+  transition:
+    opacity 180ms var(--ease-out-expo),
+    filter 180ms var(--ease-out-expo);
+}
+#activity {
+  position: absolute;
+  inset: 0;
+}
+#bar[data-state="input"] #activity,
+#bar:not([data-state="input"]) #command {
+  opacity: 0;
+  filter: blur(1.5px);
+  pointer-events: none;
+  transition-duration: 80ms;
+  transition-timing-function: ease;
+}
+#bar:not(.visible) :is(#activity, #command) {
+  transition: none;
+}
+#bar.away {
+  opacity: 0;
+  transition: none;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  color: inherit;
+  transition:
+    background 140ms ease,
+    color 140ms ease;
+}
+button:focus-visible {
+  outline-offset: 0;
+}
+.round {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.round svg {
+  width: 15px;
+  height: 15px;
+}
+#go {
+  width: 24px;
+  height: 24px;
+}
+#go:not(.text) {
+  color: color-mix(in srgb, var(--fg) 80%, var(--muted));
+}
+#go.text {
+  background: var(--fg);
+  color: var(--bg);
+}
+#go.text .mic,
+#go:not(.text) .arrow {
+  display: none;
+}
+#details {
+  gap: 8px;
+  padding: 5px 37px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+#state {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  text-align: center;
+}
+#bar[data-state="notice"] #state {
+  max-height: 68px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  font-size: var(--text-10);
+  line-height: 14px;
+  border: 1px solid var(--bar-edge);
+  border-radius: 9px;
+}
+#autoTag:not([hidden]) {
+  animation: tag-in 240ms var(--ease-out-expo);
+}
+@keyframes tag-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #autoTag:not([hidden]) {
+    animation: none;
+  }
+}
+button.tag {
+  min-height: 20px;
+  font-size: var(--text-11);
+}
+#modeTag {
+  gap: 4px;
+  max-width: 49%;
+}
+#modeText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#modeTag svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+#whisperHelp {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+#whisperHelp button {
+  padding: 2px 4px;
+}
+#activity > button,
+.water {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  right: 6px;
+}
+/* The ring and the water share one SVG, so they stay registered at any
+   scale. bar-motion.js snaps the ring to whole device pixels (--ring). */
+.water {
+  --ring: 1px;
+  left: 6px;
+  right: auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  -webkit-app-region: drag;
+}
+.water svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: currentColor;
+}
+.water .ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--ring);
+  vector-effect: non-scaling-stroke;
+}
+/* One sign at a time in the mark's place: Tide while Scend thinks or
+   acts, level bars while it listens, a tick when done, a dot when paused. */
+.water > :is(svg, span) {
+  position: absolute;
+  inset: 0;
+  transition:
+    opacity 160ms ease,
+    scale 220ms var(--ease-out-expo);
+}
+.water > :not(:first-child),
+#bar:is([data-state="listening"], [data-state="done"], [data-state="paused"])
+  .water
+  > :first-child {
+  opacity: 0;
+  scale: 0.6;
+}
+#bar[data-state="listening"] .voice,
+#bar[data-state="done"] .tick,
+#bar[data-state="paused"] .dot {
+  opacity: 1;
+  scale: 1;
+}
+.voice {
+  --voice: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  scale: 1 calc(0.5 + var(--voice) * 0.5);
+}
+.voice i {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: currentColor;
+  animation: voice 900ms ease-in-out infinite alternate;
+}
+.voice i:nth-child(2) {
+  animation-duration: 640ms;
+  animation-delay: -220ms;
+}
+.voice i:nth-child(3) {
+  animation-duration: 760ms;
+  animation-delay: -480ms;
+}
+.voice i:nth-child(4) {
+  animation-duration: 1040ms;
+  animation-delay: -120ms;
+}
+@keyframes voice {
+  from {
+    transform: scaleY(0.3);
+  }
+}
+/* A circle drawn from the top, then the tick inside it. */
+.tick :is(circle, path) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+.tick circle {
+  transform: rotate(-90deg);
+  transform-origin: center;
+}
+#bar[data-state="done"] .tick circle {
+  animation: tick 420ms 40ms var(--ease-out-expo) both;
+}
+#bar[data-state="done"] .tick path {
+  animation: tick 320ms 300ms var(--ease-out-expo) both;
+}
+@keyframes tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.dot {
+  margin: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (prefers-reduced-motion: reduce) {
+  .water > :is(svg, span),
+  .voice i,
+  #bar[data-state="done"] .tick :is(circle, path) {
+    transition: none;
+    animation: none;
+  }
+}
+.square {
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 1.5px;
+}
+#bar[data-state="thinking"] #state {
+  background: linear-gradient(
+      100deg,
+      var(--fg) 35%,
+      var(--muted) 50%,
+      var(--fg) 65%
+    )
+    100% 0 / 300% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 2.8s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -50% 0;
+  }
+}
+@media (forced-colors: active) {
+  #bar[data-state="thinking"] #state {
+    color: CanvasText;
+  }
+}
+#middle {
+  position: absolute;
+  inset: 0 31px;
+  overflow: clip;
+}
+#result:not([hidden]) {
+  animation: complete 230ms var(--ease-out-expo) both;
+}
+@keyframes complete {
+  from {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+}
+.previous {
+  translate: -50% 0;
+  position: absolute;
+  pointer-events: none;
+  white-space: nowrap;
+}

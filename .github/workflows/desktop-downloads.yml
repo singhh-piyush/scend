@@ -1,0 +1,146 @@
+name: Build desktop downloads
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Build all packages or retry one native target
+        type: choice
+        options: [all, win-x64, win-arm64, linux-x64, linux-arm64]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      builds: ${{ steps.select.outputs.builds }}
+    steps:
+      - id: select
+        env:
+          REQUEST: ${{ inputs.target }}
+        run: |
+          builds=$(jq -cn --arg request "$REQUEST" '[
+            { os: "windows-latest", target: "win", arch: "x64" },
+            { os: "windows-11-arm", target: "win", arch: "arm64" },
+            { os: "ubuntu-22.04", target: "linux", arch: "x64" },
+            { os: "ubuntu-22.04-arm", target: "linux", arch: "arm64" }
+          ] | map(select($request == "all" or (.target + "-" + .arch) == $request))')
+          echo "builds=$builds" >> "$GITHUB_OUTPUT"
+  package:
+    needs: targets
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.targets.outputs.builds) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          architecture: ${{ matrix.arch }}
+          cache: npm
+      - name: Verify the build host
+        run: node -e "require('node:assert').equal(process.arch, '${{ matrix.arch }}')"
+      - run: npm ci
+      - name: Prepare the official Cua runtime
+        run: npm run driver
+      - name: Check native Cua tools and cursor
+        if: runner.os != 'Linux'
+        run: npm run test:driver
+      - name: Check Cua on X11
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:driver
+      - name: Verify Cua click delivery across Windows processes
+        if: runner.os == 'Windows'
+        run: node scripts/start.js scripts/check-windows-focus.js
+      - name: Verify native click delivery on an isolated X11 display
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/start.js scripts/check-cua-x11.js
+      - name: Warm up Python before the timed GNOME helper test
+        if: runner.os == 'Windows' && runner.arch == 'ARM64'
+        run: python -I -B --version
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke
+      - if: runner.os != 'Linux'
+        run: npm run smoke
+      - run: npm run check
+      - name: Build and verify Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          npm run dist -- --linux AppImage "--$ARCH" --publish never --config.appImage.artifactName='Scend-${version}-linux-'"$ARCH"'.${ext}'
+          npm run dist -- --linux tar.gz "--$ARCH" --publish never
+          prefix="Scend-$(node -p 'require("./package.json").version')-linux-$ARCH"
+          cd dist
+          "./$prefix.AppImage" --appimage-extract > /dev/null
+          test -x squashfs-root/scend
+          tar -tzf "$prefix.tar.gz" > "$RUNNER_TEMP/files"
+          grep '/resources/app.asar$' "$RUNNER_TEMP/files"
+          manifest="latest-linux.yml"
+          if [[ $ARCH == arm64 ]]; then manifest="latest-linux-arm64.yml"; fi
+          grep -F "url: $prefix.AppImage" "$manifest"
+          grep -F "sha512: $(openssl dgst -sha512 -binary "$prefix.AppImage" | openssl base64 -A)" "$manifest"
+      - name: Verify the AppImage maps and restores its bar under XWayland
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -qq install --no-install-recommends weston xwayland xdotool
+          bash scripts/check-xwayland.sh dist/*.AppImage
+      - name: Build and test the Windows installer and portable ZIP
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Invoke the bundled native compiler directly. Its .cmd wrapper
+          # loses quotes in NSIS version strings containing spaces.
+          $bundle = node -e "require('app-builder-lib/out/toolsets/windows').getMakeNsisPath(require('./package.json').build.toolsets.nsis).then(p => console.log(require('node:path').dirname(p.path)))" | Select-Object -Last 1
+          if ($LASTEXITCODE) { throw 'NSIS download failed' }
+          $env:ELECTRON_BUILDER_NSIS_DIR = Join-Path $bundle 'windows'
+          if (!(Test-Path "$env:ELECTRON_BUILDER_NSIS_DIR/Bin/makensis.exe")) { throw 'Missing NSIS compiler' }
+          npm run dist -- --win "--$env:ARCH" --publish never
+          if ($LASTEXITCODE) { throw 'Packaging failed' }
+          $portable = Join-Path $env:RUNNER_TEMP 'scend-zip'
+          Expand-Archive -Path 'dist/*.zip' -DestinationPath $portable
+          function Invoke-Setup([string]$path) {
+            $process = Start-Process -FilePath $path -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+            if ($process.ExitCode) { throw "$path exited with $($process.ExitCode)" }
+          }
+          Invoke-Setup (Get-Item 'dist/*-Setup.exe').FullName
+          $exe = Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Scend.exe -File
+          if (@($exe).Count -ne 1) { throw 'Missing per-user installation' }
+          foreach ($file in Get-ChildItem $portable -Recurse -File) {
+            $relative = [IO.Path]::GetRelativePath($portable, $file.FullName)
+            $installed = Join-Path $exe.DirectoryName $relative
+            if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash $installed).Hash) {
+              throw "Installed file differs from ZIP at $relative"
+            }
+          }
+          Invoke-Setup (Join-Path $exe.DirectoryName 'Uninstall Scend.exe')
+          if (Test-Path $exe.FullName) { throw 'Uninstall failed' }
+      - name: Stage only public files
+        shell: bash
+        run: |
+          set -euo pipefail
+          prefix="Scend-$(node -p 'require("./package.json").version')-$TARGET-$ARCH"
+          mkdir downloads
+          cd dist
+          case "$TARGET" in
+            win) cp "$prefix-Setup.exe" "$prefix.zip" ../downloads/ ;;
+            linux) cp "$prefix.AppImage" "$prefix.tar.gz" latest-linux*.yml ../downloads/ ;;
+          esac
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.target }}-${{ matrix.arch }}
+          path: downloads/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error

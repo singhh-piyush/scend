@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; media-src 'self' blob:; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Scend</title>
+    <link
+      rel="preload"
+      href="../assets/geist.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="bar.css" />
+  </head>
+  <body>
+    <main id="stage">
+      <div id="bar" data-state="input">
+        <form id="command" class="row">
+          <textarea
+            id="prompt"
+            rows="1"
+            dir="auto"
+            placeholder="Control computer"
+            autocomplete="off"
+            aria-label="Command"
+            title="Enter to send · Shift+Enter for a new line"
+          ></textarea>
+
+          <button type="button" id="modeTag" class="tag" hidden>
+            <span id="modeText"></span
+            ><svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 7l10 10M17 7 7 17" />
+            </svg></button
+          ><button
+            id="go"
+            class="round"
+            title="Start voice"
+            aria-label="Start voice"
+          >
+            <svg class="mic" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="12" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
+            ><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 20V4m-7 7 7-7 7 7" />
+            </svg>
+          </button>
+        </form>
+        <div id="activity" inert>
+          <span class="water" aria-hidden="true" title="Drag to move Scend">
+            <svg viewBox="96 0 128 128">
+              <clipPath id="tideClip">
+                <circle cx="160" cy="64" r="60" />
+              </clipPath>
+              <g clip-path="url(#tideClip)">
+                <path class="back" />
+                <path class="mid" />
+                <path class="front" />
+              </g>
+              <circle class="ring" cx="160" cy="64" r="61" /></svg
+            ><!-- Tide is for thinking, working and drawing. Listening, done
+            and paused have their own signs. -->
+            <span class="voice"><i></i><i></i><i></i><i></i></span>
+            <svg class="tick" viewBox="0 0 22 22">
+              <circle cx="11" cy="11" r="9" pathLength="1" />
+              <path d="M7.4 11.3l2.5 2.5 4.8-5" pathLength="1" />
+            </svg>
+            <span class="dot"></span
+          ></span>
+          <div id="middle">
+            <!-- While a task runs: the mark, one state word and Stop. -->
+            <div id="details" class="row">
+              <span id="state" role="status" dir="auto"></span>
+              <span id="autoTag" class="tag" hidden>Auto</span>
+              <span id="whisperHelp" hidden
+                ><button id="whisperGuide">Setup guide ↗</button
+                ><button id="whisperCheck">Refresh</button></span
+              >
+            </div>
+          </div>
+          <button
+            id="stop"
+            type="button"
+            class="round primary"
+            title="Stop"
+            aria-label="Stop"
+          >
+            <span class="square" aria-hidden="true"></span>
+          </button>
+
+          <button
+            id="result"
+            class="round"
+            title="Home"
+            aria-label="Home"
+            hidden
+          >
+            <svg class="open" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 19L19 5M6 5h13v13" />
+            </svg>
+          </button>
+          <button
+            id="dismiss"
+            class="round"
+            title="Dismiss"
+            aria-label="Dismiss"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </main>
+    <script src="i18n.js"></script>
+    <script src="speaker.js"></script>
+    <script src="tide.js"></script>
+    <script src="bar-state.js"></script>
+    <script src="bar-motion.js"></script>
+    <script src="bar.js"></script>
+    <script src="activity.js"></script>
+    <script src="model-names.js"></script>
+    <script src="bar-init.js"></script>
+  </body>
+</html>

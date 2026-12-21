@@ -1,0 +1,57 @@
+.number {
+  width: 32px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  background: var(--pointer);
+  border: 2px solid var(--on-pointer);
+  border-radius: var(--radius-9);
+  color: var(--on-pointer);
+  font: 700 var(--text-16) / 24px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  box-shadow: var(--shadow-badge);
+}
+.label {
+  filter: drop-shadow(0 1px 1px var(--on-pointer));
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* Leave the target readable. The tip ends at the model's exact coordinate. */
+.label::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  bottom: 0;
+  width: 18px;
+  height: 33px;
+  background: var(--pointer);
+  clip-path: polygon(0 70%, 40% 70%, 40% 0, 60% 0, 60% 70%, 100% 70%, 50% 100%);
+}
+.label.below::before {
+  bottom: auto;
+  top: 0;
+  transform: rotate(180deg);
+}
+.label span,
+.box span,
+.line span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 600 var(--text-17) / 1.4 var(--font-sans);
+  color: var(--on-pointer);
+  border-radius: var(--radius-14);
+  padding: 8px 14px;
+  box-shadow: var(--shadow-label);
+  background: var(--pointer);
+  width: max-content;
+  max-width: 36vw;
+  max-height: calc(100vh - 16px);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+}
+.box span {
+  transform: translateY(-110%);
+}

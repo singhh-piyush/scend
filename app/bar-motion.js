@@ -1,0 +1,354 @@
+// Solve x for the shared
+// cubic-bezier(.16, 1, .3, 1) curve, then evaluate y.
+function ease(x) {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  let low = 0,
+    high = 1;
+  for (let i = 0; i < 12; i++) {
+    const t = (low + high) / 2;
+    const at = t * (0.48 + t * (-0.06 + 0.58 * t));
+    if (at < x) low = t;
+    else high = t;
+  }
+  return 1 - (1 - (low + high) / 2) ** 3;
+}
+
+// Integrate velocity, never restart a loop. SVG units match the bar crop.
+// The repeating crest pattern is exactly one shift wide on each layer.
+class TideMotion {
+  time = 0;
+  level = 0;
+  rate = 1;
+  sweep = 1;
+  constructor(tide = barTide()) {
+    this.use(tide);
+  }
+  use(tide) {
+    this.tide = tide;
+    this.phase = tide.layers.map((_, i) => this.phase?.[i] ?? 0);
+  }
+  // Each state's speed, level and front-layer sweep.
+  static target(state, age = 0, volume = 0) {
+    let speed = 1,
+      lift = 0,
+      front = 1;
+    switch (state) {
+      case "listening":
+        speed = 0.84;
+        lift = 2 + volume * 17;
+        break;
+      case "working":
+        speed = 1.56;
+        lift = 10;
+        break;
+      case "drawing":
+        speed = 1.22;
+        lift = 8;
+        front = 1.8;
+        break;
+      case "paused":
+        speed = 0;
+        lift = -17;
+        break;
+      case "done":
+        speed = 0.72;
+        lift = 11 + 16 * Math.sin(Math.PI * Math.min(1, age / 780));
+        break;
+      case "result":
+      case "notice":
+        speed = 0.42;
+        lift = -6;
+        break;
+    }
+    return { speed, lift, front };
+  }
+  advance(ms, state, age, volume) {
+    const { speed, lift, front } = TideMotion.target(state, age, volume);
+    const mix = 1 - Math.exp(-ms / 105);
+    this.rate += (speed - this.rate) * mix;
+    this.sweep += (front - this.sweep) * mix;
+    this.level += (lift - this.level) * mix;
+    if (state === "paused" && this.rate < 0.001) {
+      this.rate = 0;
+      this.level = lift;
+    }
+    const step = ms * this.rate;
+    this.time += step;
+    const { layers } = this.tide;
+    layers.forEach((layer, i) => {
+      const period = i === layers.length - 1 ? layer.ms / this.sweep : layer.ms;
+      this.phase[i] = (this.phase[i] + step / period) % 1;
+    });
+  }
+  // The shared level: state lift plus a slow 6 s swell.
+  get y() {
+    return (
+      -this.level -
+      this.tide.swell * (1 - Math.cos((Math.PI * this.time) / 3000))
+    );
+  }
+}
+
+function barMotion(bar, send) {
+  const stage = bar.parentElement,
+    form = bar.querySelector("#command"),
+    details = bar.querySelector("#details"),
+    activity = bar.querySelector("#activity");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const tide = new TideMotion();
+  const paths = [".back", ".mid", ".front"].map((name) =>
+    bar.querySelector(".water " + name),
+  );
+  let waves;
+  function look() {
+    waves = tide.tide.layers.map((layer, i) => {
+      paths[i].setAttribute("d", layer.d);
+      paths[i].setAttribute("opacity", layer.opacity);
+      return { el: paths[i], shift: layer.shift };
+    });
+    queue();
+  }
+  // A thin ring on whole device pixels: 1 px at 100 %, 2 px at 150–200 %.
+  const water = bar.querySelector(".water");
+  function ring() {
+    const dpr = devicePixelRatio || 1;
+    const width = Math.max(1, Math.round(1.1 * dpr)) / dpr;
+    water.style.setProperty("--ring", width + "px");
+    // Clip the water just inside the ring's outer edge so no gap shows.
+    const unit = 128 / 22;
+    water.querySelector(".ring").setAttribute("r", 64 - (width * unit) / 2);
+    water
+      .querySelector("#tideClip circle")
+      .setAttribute("r", 64 - width * unit * 0.6);
+  }
+  let anchor,
+    state = "input",
+    changed = 0,
+    last = 0,
+    level = 0;
+  let frame,
+    target,
+    start,
+    size,
+    started,
+    area,
+    visible = false,
+    covered = false;
+  function queue() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  function fit() {
+    if (!anchor) return;
+    // Natural size, independent of the animated clip. Never scale glyphs.
+    const row = (state === "input" ? form : details).getBoundingClientRect();
+    const width = Math.ceil(row.width),
+      height = Math.ceil(row.height);
+    if (target?.width === width && target.height === height) return;
+    start = visible ? size : null;
+    started = performance.now();
+    target = { width, height };
+    queue();
+  }
+  function position() {
+    if (!anchor) return;
+    anchor.zoom = dive.zoom();
+    const x = anchor.x / anchor.zoom,
+      y = anchor.y / anchor.zoom;
+    stage.style.setProperty("--x", x + "px");
+    stage.style.setProperty("--y", y + "px");
+    stage.style.setProperty(
+      "--room",
+      Math.max(1, Math.floor(2 * Math.min(x, innerWidth - x) - 16)) + "px",
+    );
+    stage.classList.toggle("up", anchor.up);
+    ring();
+    area = null;
+    fit();
+    queue();
+  }
+  function draw(now) {
+    frame = null;
+    if (!anchor || !target) return;
+    const t =
+      !start || reduced.matches || !visible ? 1 : ease((now - started) / 360);
+    size =
+      t === 1
+        ? target
+        : {
+            width: start.width + (target.width - start.width) * t,
+            height: start.height + (target.height - start.height) * t,
+          };
+    if (
+      start ||
+      bar.style.width !== size.width + "px" ||
+      bar.style.height !== size.height + "px"
+    ) {
+      // Move the submit circle with the right edge into Stop. The row
+      // retains its intrinsic width when it is being measured.
+      const inset = Math.max(0, (form.offsetWidth - size.width) / 2);
+      form.style.setProperty("--inset", inset + "px");
+      bar.style.width = size.width + "px";
+      bar.style.height = size.height + "px";
+      if (t === 1) start = null;
+    }
+    // Use the same frame for input and the review anchor. Native window
+    // coordinates are DIPs. OS scale is already accounted for by Electron.
+    const r = bar.getBoundingClientRect(),
+      z = anchor.zoom;
+    const rect = {
+      x: r.x * z,
+      y: r.y * z,
+      width: r.width * z,
+      height: r.height * z,
+    };
+    const key =
+      visible && !covered
+        ? JSON.stringify(Object.values(rect).map((v) => Math.round(v * 10)))
+        : "";
+    if (key !== area) {
+      area = key;
+      send("resize", key ? [rect] : [], 17 * z);
+    }
+    const moving = visible && state !== "input" && !reduced.matches;
+    if (moving)
+      tide.advance(
+        last ? Math.min(64, Math.max(0, now - last)) : 0,
+        state,
+        Math.max(0, now - changed),
+        level,
+      );
+    last = moving ? now : 0;
+    // The level bars follow the microphone while Scend listens.
+    if (state === "listening")
+      water.style.setProperty("--voice", Math.min(1, level).toFixed(2));
+    if (state !== "input") {
+      waves.forEach(({ el, shift }, i) =>
+        el.setAttribute(
+          "transform",
+          "translate(" + shift * tide.phase[i] + " " + tide.y + ")",
+        ),
+      );
+    }
+    if (
+      t < 1 ||
+      bar.getAnimations().length ||
+      (moving && (state !== "paused" || tide.rate))
+    )
+      queue();
+  }
+  function update(next, show, review) {
+    const input = next === "input";
+    if (next !== state) changed = performance.now();
+    if (!visible && show) start = null;
+    state = bar.dataset.state = next;
+    visible = show;
+    covered = review;
+    form.inert = !input || !show || review;
+    activity.inert = input || !show || review;
+    bar.classList.toggle("visible", show);
+    fit();
+    queue();
+  }
+  // Hold each item at its previous centre as the row reflows. Animate
+  // the translation alone so Stop, labels and Tide are never stretched.
+  let previous = new Map();
+  function label(el, text) {
+    const old = el.textContent;
+    if (old !== text) el.textContent = text;
+    const row = new Map();
+    for (const item of details.children) {
+      if (item.hidden || !item.id) continue;
+      row.set(
+        item,
+        item.offsetLeft + item.offsetWidth / 2 - details.offsetWidth / 2,
+      );
+    }
+    const animate =
+      visible && !covered && !reduced.matches && state !== "input" && !!text;
+    const curve = "cubic-bezier(.16,1,.3,1)";
+    if (animate) {
+      for (const [item, x] of row) {
+        const before = previous.get(item);
+        if (before === undefined) {
+          item.animate(
+            [
+              { opacity: 0, filter: "blur(2px)" },
+              { opacity: 1, filter: "blur(0px)" },
+            ],
+            { duration: 145, delay: 45, fill: "backwards" },
+          );
+        } else if (Math.abs(x - before) > 1) {
+          item.animate(
+            [
+              { transform: "translateX(" + (before - x) + "px)" },
+              { transform: "none" },
+            ],
+            { duration: 360, easing: curve },
+          );
+        }
+      }
+    }
+    const x = previous.get(el);
+    previous = row;
+    if (old === text) return;
+    details.querySelector(".previous")?.remove();
+    if (!animate || !old || x === undefined) return;
+    const ghost = document.createElement("span");
+    ghost.className = "previous";
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.textContent = old;
+    ghost.style.left = "calc(50% + " + x + "px)";
+    el.before(ghost);
+    const fade = ghost.animate(
+      [
+        { opacity: 1 },
+        { opacity: 0, filter: "blur(2px)", transform: "translateY(-3px)" },
+      ],
+      { duration: 95, fill: "forwards" },
+    );
+    fade.onfinish = fade.oncancel = () => ghost.remove();
+    el.animate(
+      [
+        { opacity: 0, filter: "blur(2px)", translate: "0 3px" },
+        { opacity: 1, filter: "blur(0px)", translate: "0 0" },
+      ],
+      { duration: 190, delay: 40, fill: "backwards", easing: curve },
+    );
+  }
+  const observer = new ResizeObserver(fit);
+  observer.observe(form);
+  observer.observe(details);
+  document.fonts.ready.then(fit);
+  look();
+  ring();
+  // Moving to a display with another scale changes the device pixel.
+  (function watchScale() {
+    matchMedia("(resolution: " + devicePixelRatio + "dppx)").addEventListener(
+      "change",
+      () => {
+        ring();
+        watchScale();
+      },
+      { once: true },
+    );
+  })();
+  window.addEventListener("resize", position);
+  reduced.addEventListener("change", () => {
+    if (reduced.matches)
+      bar.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    queue();
+  });
+  return {
+    update,
+    label,
+    anchor(data) {
+      anchor = data;
+      position();
+    },
+    volume(v) {
+      level = v;
+    },
+  };
+}
+if (typeof module !== "undefined") module.exports = { ease, TideMotion };

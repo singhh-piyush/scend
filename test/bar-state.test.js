@@ -1,0 +1,142 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { barState, outcomeLabel, isProgress } = require("../app/bar-state");
+const { ease, TideMotion } = require("../app/bar-motion");
+const { translate } = require("../app/i18n");
+const { wave, smallTide, smoothWave, barTide } = require("../app/tide");
+test("active work wins over stale voice, pause and completion events", () => {
+  assert.equal(barState({}), "input");
+  assert.equal(barState({ voice: true }), "listening");
+  assert.equal(barState({ speaking: true }), "listening");
+  assert.equal(barState({ paused: true, voice: true }), "paused");
+  assert.equal(
+    barState({ busy: true, paused: true, outcome: "Finished" }),
+    "thinking",
+  );
+  assert.equal(
+    barState({ busy: true, progress: { action: "click" } }),
+    "working",
+  );
+  assert.equal(
+    barState({ busy: true, progress: { action: "line" } }),
+    "drawing",
+  );
+  assert.equal(
+    barState({ progress: { action: "line" }, outcome: "Finished" }),
+    "done",
+  );
+  for (const outcome of [
+    "Simulated",
+    "Check result",
+    "Cancelled",
+    "Stopped · Input check",
+    "Failed",
+  ]) {
+    assert.equal(barState({ outcome }), "result");
+    assert.notEqual(outcomeLabel(outcome), "Done");
+  }
+});
+test("Tide keeps phase through interruptions, freezes and resumes smoothly", () => {
+  const tide = barTide();
+  const t = new TideMotion(tide);
+  const step = (state, n) => {
+    for (let i = 0; i < n; i++)
+      t.advance(1000 / 60, state, (i * 1000) / 60, 0.4);
+  };
+  step("thinking", 60);
+  assert(Math.abs(t.phase[0] - 1000 / tide.layers[0].ms) < 1e-8);
+  step("working", 45);
+  assert(t.rate > 1.5);
+  assert(t.y < -10);
+  step("drawing", 45);
+  assert(t.sweep > 1.7);
+  step("paused", 60);
+  const held = [...t.phase];
+  const y = t.y;
+  step("paused", 30);
+  assert.deepEqual(t.phase, held);
+  assert.equal(t.y, y);
+  step("listening", 1);
+  assert(t.phase[1] !== held[1]);
+  assert(Math.abs(t.phase[1] - held[1]) < 0.001);
+  step("done", 25);
+  assert(t.y < -20);
+  assert.equal(t.tide.layers.length, 3);
+});
+test("motion eases monotonically to the exact target", () => {
+  assert.equal(ease(0), 0);
+  assert.equal(ease(1), 1);
+  for (let i = 1; i <= 60; i++) assert(ease(i / 60) >= ease((i - 1) / 60));
+});
+test("bar controls and states have all three translations", () => {
+  for (const locale of ["ko", "zh-Hans", "zh-Hant"])
+    for (const key of [
+      "Control computer",
+      "Mic off",
+      "Unmute microphone",
+      "Thinking",
+      "Working",
+      "Drawing",
+      "Listening",
+      "Paused",
+      "Done",
+      "Check result",
+      "Stopped",
+      "Failed",
+      "Simulated",
+      "Preparing voice…",
+      "Step {n}",
+    ])
+      assert.notEqual(translate(locale, key), key);
+});
+test("progress messages are the pill's state, never a reply", () => {
+  for (const text of ["Thinking…", "Looking…", "Listening…", "Checking…"])
+    assert.equal(isProgress(text), true, text);
+  assert.equal(isProgress("Done"), false);
+  assert.equal(isProgress("The file is saved."), false);
+  const ko = (text) => translate("ko", text);
+  assert.equal(isProgress(ko("Thinking…"), ko), true);
+});
+
+test("each Tide wave layer loops after exactly its scroll distance", () => {
+  assert.equal(wave(0, 10, 4, [2], 2, 20), "M0 10 q2 -2 4 0 q2 2 4 0 V20 H0 Z");
+  for (const layer of Object.values(smallTide)) {
+    const half = Number(layer.d.match(/q(\S+)/)[1]) * 2;
+    // Four alternating crests make one repeat.
+    assert.equal(Math.abs(layer.shift), half * 4);
+    // The layer starts one repeat outside the box, so the scroll never
+    // shows an edge.
+    assert.equal(Number(layer.d.match(/^M(-?\d+)/)[1]), -Math.abs(layer.shift));
+  }
+});
+
+test("the bar's Tide waves are smooth, wide and loop without a seam", () => {
+  {
+    const name = "bar";
+    for (const layer of barTide().layers) {
+      const { period } = layer;
+      // One repeat beyond each side of the 96–224 window.
+      assert.equal(Number(layer.d.match(/^M(-?[\d.]+)/)[1]), 96 - period);
+      assert.equal(Math.abs(layer.shift), period);
+      // At most two crests per repeat that is wider than the circle:
+      // never more than about two crests across the mark.
+      assert(period >= 192, name);
+      // Each joint is smooth: both handles have the same slope.
+      const numbers = layer.d
+        .match(/C[^C]+/g)
+        .map((c) => c.slice(1).trim().split(/\s+/).map(Number));
+      for (let j = 1; j < numbers.length; j++) {
+        const [, , x2, y2, x, y] = numbers[j - 1];
+        const [x1, y1] = numbers[j];
+        const bend = (y - y2) / (x - x2) - (y1 - y) / (x1 - x);
+        assert(Math.abs(bend) < 0.01, name + " joint " + j);
+      }
+    }
+  }
+  // A whole number of steps per repeat keeps the loop exact.
+  const d = smoothWave({ base: 60, period: 160, harmonics: [[1, 4, 0]] }, 8);
+  assert.match(d, /^M-64 62.35 C/);
+  // It reaches one repeat past the right edge (224 + 160).
+  const end = d.match(/ ([\d.]+) [\d.]+ V200 H-64 Z$/);
+  assert(Number(end[1]) >= 384);
+});

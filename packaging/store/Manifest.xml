@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+ xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+ xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+ xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+ xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+ IgnorableNamespaces="uap uap3 desktop rescap">
+ <Identity Name="@NAME@" Publisher="@PUBLISHER@" ProcessorArchitecture="x64" Version="@VERSION@"/>
+ <Properties>
+  <DisplayName>Scend</DisplayName>
+  <PublisherDisplayName>@DISPLAY@</PublisherDisplayName>
+  <Logo>Assets\Store.png</Logo>
+ </Properties>
+ <Dependencies>
+  <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
+  <PackageDependency Name="Microsoft.VCLibs.140.00" MinVersion="14.0.30704.0" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"/>
+ </Dependencies>
+ <Resources><Resource Language="en-US"/><Resource Language="fr-FR"/></Resources>
+ <Applications>
+  <Application Id="App" Executable="Desktop\Scend.exe" EntryPoint="Windows.FullTrustApplication">
+   <uap:VisualElements DisplayName="Scend" Description="Scend" Square150x150Logo="Assets\Tile.png" Square44x44Logo="Assets\Small.png" BackgroundColor="transparent"/>
+  </Application>
+  <Application Id="Widget" Executable="Widget.exe" EntryPoint="Scend.WidgetApp">
+   <uap:VisualElements DisplayName="Scend" Description="Scend" Square150x150Logo="Assets\Tile.png" Square44x44Logo="Assets\Small.png" BackgroundColor="transparent" AppListEntry="none">
+    <uap:SplashScreen Image="Assets\Splash.png" BackgroundColor="#291b2b"/>
+   </uap:VisualElements>
+   <Extensions>
+    <uap3:Extension Category="windows.appExtension">
+     <uap3:AppExtension Name="microsoft.gameBarUIExtension" Id="ScendControls" DisplayName="Scend" Description="Scend" PublicFolder="GameBar">
+      <uap3:Properties>
+       <GameBarWidget Type="Standard">
+        <HomeMenuVisible>true</HomeMenuVisible><PinningSupported>true</PinningSupported>
+        <Window>
+         <Size><Height>235</Height><Width>320</Width><MinHeight>200</MinHeight><MinWidth>270</MinWidth><MaxHeight>420</MaxHeight><MaxWidth>600</MaxWidth></Size>
+         <ResizeSupported><Horizontal>true</Horizontal><Vertical>true</Vertical></ResizeSupported>
+        </Window>
+       </GameBarWidget>
+      </uap3:Properties>
+     </uap3:AppExtension>
+    </uap3:Extension>
+    <desktop:Extension Category="windows.fullTrustProcess" Executable="Desktop\Scend.exe">
+     <desktop:FullTrustProcess>
+      <desktop:ParameterGroup GroupId="Show" Parameters="--show"/>
+      <desktop:ParameterGroup GroupId="Stop" Parameters="--stop"/>
+     </desktop:FullTrustProcess>
+    </desktop:Extension>
+   </Extensions>
+  </Application>
+ </Applications>
+ <Extensions>
+  @PROXY@
+  <Extension Category="windows.activatableClass.inProcessServer">
+   <InProcessServer>
+    <Path>Microsoft.Gaming.XboxGameBar.dll</Path>
+    <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarWidget" ThreadingModel="both"/>
+   </InProcessServer>
+  </Extension>
+ </Extensions>
+ <Capabilities>
+  <Capability Name="internetClient"/>
+  <rescap:Capability Name="runFullTrust"/>
+  <DeviceCapability Name="microphone"/>
+ </Capabilities>
+</Package>

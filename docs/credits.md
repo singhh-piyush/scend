@@ -1,0 +1,89 @@
+# Notices from retired translated guides
+
+### bg.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### ca.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### cs.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### da.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### el.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### fi.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### hr.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### hu.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### it.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### lt.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### nb.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### nl.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### pl.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### pt-BR.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### pt.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### ro.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### sk.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### sl.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### sr-Latn.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### sr.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### sv.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.
+
+### uk.md
+
+Copyright 2026 Saad Kamal and OpenDive contributors.

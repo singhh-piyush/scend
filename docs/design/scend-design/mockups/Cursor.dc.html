@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scend agent cursor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.glide{animation:glide 4.8s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes glide{0%{transform:translate(-300px,-170px)}45%,100%{transform:translate(0,0)}}
+.press{animation:press 4.8s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes press{0%,48%{transform:scale(1)}52%{transform:scale(.82)}58%,100%{transform:scale(1)}}
+.ripple{animation:ripple 4.8s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes ripple{0%,49%{transform:scale(.2);opacity:0}52%{opacity:.5}75%,100%{transform:scale(2.2);opacity:0}}
+.tag{animation:tag 4.8s cubic-bezier(.16,1,.3,1) infinite}
+@keyframes tag{0%,30%{opacity:0;transform:translate(-6px,4px) scale(.9)}42%,88%{opacity:1;transform:none}100%{opacity:0}}
+.caret{animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+@media (prefers-reduced-motion: reduce){.glide,.press,.ripple,.tag,.caret{animation:none !important}}
+</style>
+</helmet>
+<div style="width:880px;height:720px;box-sizing:border-box;background:#000;color:#fafafa;font-family:Geist, system-ui, sans-serif;padding:40px 48px;display:flex;flex-direction:column;gap:28px">
+  <div style="display:flex;justify-content:space-between;align-items:baseline">
+    <h1 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-.02em">Agent cursor</h1>
+    <span style="font-size:13px;color:#8f8f8f">Soft arrow · label · ripple</span>
+  </div>
+
+  <div style="position:relative;height:380px;border-radius:24px;background:#0e0e0e;border:1px solid #262626;overflow:hidden">
+    <div style="position:absolute;top:0;left:0;right:0;height:44px;border-bottom:1px solid #262626;display:flex;align-items:center;gap:8px;padding:0 18px">
+      <span style="width:10px;height:10px;border-radius:5px;background:#262626"></span>
+      <span style="width:10px;height:10px;border-radius:5px;background:#262626"></span>
+      <span style="width:10px;height:10px;border-radius:5px;background:#262626"></span>
+      <span style="margin-left:14px;font-size:13px;color:#8f8f8f">Untitled document</span>
+    </div>
+    <div style="position:absolute;top:80px;left:40px;display:flex;flex-direction:column;gap:12px;width:360px">
+      <div style="height:12px;border-radius:6px;background:#1a1a1a;width:100%"></div>
+      <div style="height:12px;border-radius:6px;background:#1a1a1a;width:86%"></div>
+      <div style="height:12px;border-radius:6px;background:#1a1a1a;width:92%"></div>
+      <div style="height:12px;border-radius:6px;background:#1a1a1a;width:60%"></div>
+    </div>
+    <div style="position:absolute;right:56px;bottom:56px;height:44px;padding:0 22px;border-radius:22px;background:#fafafa;color:#000;font-size:14px;font-weight:600;display:flex;align-items:center">Save</div>
+
+    <div style="position:absolute;right:88px;bottom:72px;width:0;height:0">
+      <div class="ripple" style="position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:22px;border:1.5px solid #fafafa;opacity:0"></div>
+      <div class="glide" style="position:absolute;left:0;top:0">
+        <div class="press" style="transform-origin:4px 4px">
+          <svg width="26" height="28" viewBox="0 0 26 28" aria-hidden="true" style="display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))"><path d="M4.2 3.1c-.5-.9.4-1.9 1.4-1.5l17.1 7.3c1 .4.9 1.8-.1 2.1l-6.9 2c-.4.1-.7.4-.9.8l-3 6.6c-.4 1-1.8 1-2.2 0L4.2 3.1z" fill="#fafafa" stroke="#000" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+        </div>
+        <div class="tag" style="position:absolute;right:8px;top:30px;height:28px;padding:0 12px;border-radius:14px;background:#fafafa;color:#000;font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.4)">
+          <span style="width:6px;height:6px;border-radius:3px;background:#000"></span>Click Save
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px">
+    <div style="height:150px;border-radius:20px;border:1px solid #262626;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+      <svg width="26" height="28" viewBox="0 0 26 28" aria-hidden="true"><path d="M4.2 3.1c-.5-.9.4-1.9 1.4-1.5l17.1 7.3c1 .4.9 1.8-.1 2.1l-6.9 2c-.4.1-.7.4-.9.8l-3 6.6c-.4 1-1.8 1-2.2 0L4.2 3.1z" fill="#fafafa" stroke="#000" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+      <span style="font-size:13px;color:#8f8f8f">Moving</span>
+    </div>
+    <div style="height:150px;border-radius:20px;border:1px solid #262626;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+      <div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center">
+        <div style="position:absolute;inset:0;border-radius:22px;border:1.5px solid #5c5c5c"></div>
+        <svg width="22" height="24" viewBox="0 0 26 28" aria-hidden="true"><path d="M4.2 3.1c-.5-.9.4-1.9 1.4-1.5l17.1 7.3c1 .4.9 1.8-.1 2.1l-6.9 2c-.4.1-.7.4-.9.8l-3 6.6c-.4 1-1.8 1-2.2 0L4.2 3.1z" fill="#fafafa" stroke="#000" stroke-width="1.4" stroke-linejoin="round"></path></svg>
+      </div>
+      <span style="font-size:13px;color:#8f8f8f">Clicking</span>
+    </div>
+    <div style="height:150px;border-radius:20px;border:1px solid #262626;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px">
+      <div style="height:30px;padding:0 12px;border-radius:15px;background:#fafafa;color:#000;font-size:13px;font-weight:500;display:flex;align-items:center;gap:2px">hello<span class="caret" style="width:2px;height:16px;background:#000;border-radius:1px;margin-left:2px"></span></div>
+      <span style="font-size:13px;color:#8f8f8f">Typing</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

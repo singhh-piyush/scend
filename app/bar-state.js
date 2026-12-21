@@ -1,0 +1,55 @@
+// One task surface. Late events from the previous turn cannot beat a live task.
+function barState({
+  busy,
+  progress,
+  voice,
+  speaking,
+  paused,
+  outcome,
+  notice,
+}) {
+  if (paused && !busy) return "paused";
+  if (busy && progress)
+    return ["label", "line", "box", "numbers"].includes(progress.action)
+      ? "drawing"
+      : "working";
+  if (busy && !speaking) return "thinking";
+  if (voice || speaking) return "listening";
+  if (notice) return "notice";
+  if (outcome) return outcome === "Finished" ? "done" : "result";
+  return "input";
+}
+function outcomeLabel(outcome) {
+  switch (outcome) {
+    case "Finished":
+      return "Done";
+    case "Check result":
+      return "Check result";
+    case "Simulated":
+      return "Simulated";
+    case "Cancelled":
+    case "Stopped":
+      return "Stopped";
+    default:
+      return outcome.startsWith("Stopped ·") ? "Stopped" : "Failed";
+  }
+}
+
+const progressMessages = [
+  "Thinking…",
+  "Thinking locally…",
+  "Looking…",
+  "Checking…",
+  "Checking the new window…",
+  "Transcribing locally…",
+  "Listening…",
+  "Waiting for Cua Driver…",
+  "Connecting to ChatGPT…",
+  "Reconnecting to ChatGPT…",
+];
+function isProgress(text, tr = (t) => t) {
+  return progressMessages.some((m) => text === m || text === tr(m));
+}
+
+if (typeof module !== "undefined")
+  module.exports = { barState, outcomeLabel, isProgress };

@@ -1,0 +1,42 @@
+name: Bug report
+description: Share a command I can try and what happened on your desktop.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use sample data and remove private prompts, screenshots and keys.
+        [Report security issues privately](https://github.com/singhh-piyush/scend/security/advisories/new).
+  - type: input
+    id: environment
+    attributes:
+      label: Which version of Scend and which desktop are you using?
+      description: Include your OS, processor architecture, desktop session and display scale if you know them.
+      placeholder: Scend 0.1.0, Windows 11 x64 or KDE Plasma 6 Wayland, one display at 125%
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Which connection were you using?
+      options:
+        - Built-in command
+        - ChatGPT subscription · Codex
+        - Gemini Live · Google AI Studio
+        - Gemini Live · OpenRouter
+        - OpenAI API · Realtime
+        - OpenRouter API
+        - DeepSeek API
+        - TrustedRouter API
+        - OpenAI-compatible API
+        - Vercel AI Gateway
+        - MonstarX Studio
+        - Ollama
+        - MiniCPM Live
+        - Other or unknown
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you try and what happened?
+      description: Include a safe example, what you expected, any error message and whether Stop worked.
+    validations:
+      required: true

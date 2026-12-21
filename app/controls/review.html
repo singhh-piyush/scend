@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self'"
+    />
+    <link rel="stylesheet" href="../tokens.css" />
+    <link rel="stylesheet" href="review.css" />
+    <title>Scend</title>
+  </head>
+  <body>
+    <section id="card">
+      <!-- The bar's row, with a dot for Scend: it rides on the card's top edge. -->
+      <header id="row">
+        <span id="mark" aria-hidden="true"></span>
+        <span id="state"></span>
+        <button id="stop" type="button">
+          <span class="square" aria-hidden="true"></span>
+        </button>
+      </header>
+      <div id="content">
+        <main>
+          <span id="title"></span>
+          <b id="action" dir="auto"></b>
+          <p id="reason"></p>
+          <img id="preview" hidden alt="" />
+          <p id="note"></p>
+          <button id="more" class="link" aria-expanded="false"></button>
+          <div id="details" dir="auto" hidden></div>
+        </main>
+        <footer>
+          <kbd id="shortcut"></kbd>
+          <button id="cancel"></button>
+          <button id="allow"></button>
+        </footer>
+      </div>
+    </section>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/singhh-piyush/scend/security/advisories/new
+    about: Use a private report for security issues. Omit keys and personal data.
+  - name: Ask a question or suggest a feature
+    url: https://github.com/singhh-piyush/scend/issues/new
+    about: Open a Scend issue with a question or suggestion.

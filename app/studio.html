@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:"
+    />
+    <title>Scend · Apps & tools</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../assets/icon.svg" width="24" alt="" />
+      Scend <span>/</span>
+      <h1>Apps &amp; tools</h1>
+    </header>
+    <nav>
+      <button id="overview" aria-pressed="true">Overview</button>
+      <button id="apps" aria-pressed="false">Applications</button>
+      <button id="tools" aria-pressed="false">Advanced tools</button>
+      <button id="cancel" hidden>Stop</button>
+      <button id="refresh">Refresh</button>
+    </nav>
+    <section id="summary">
+      <div class="guide">
+        <div class="intro">
+          <div class="eyebrow">
+            <span id="connection">Connecting…</span
+            ><span id="version">Cua Driver</span>
+          </div>
+          <h2>Ask Scend</h2>
+          <p>Say or type “Open browser”. Scend finds the app.</p>
+        </div>
+        <div class="options">
+          <button data-view="apps">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="2" />
+              <rect x="14" y="3" width="7" height="7" rx="2" />
+              <rect x="3" y="14" width="7" height="7" rx="2" />
+              <rect x="14" y="14" width="7" height="7" rx="2" />
+            </svg>
+            <span>Browse apps<small>Find and open an app yourself</small></span>
+          </button>
+          <button data-view="tools">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m5 6 6 6-6 6m8 0h7" />
+            </svg>
+            <span>Test a tool<small>See its parameters and try it</small></span>
+          </button>
+        </div>
+        <p id="hint"></p>
+      </div>
+    </section>
+    <div class="search" hidden>
+      <input
+        type="search"
+        placeholder="Find an app"
+        aria-label="Search"
+        id="search"
+      /><small id="count"></small>
+    </div>
+    <main hidden>
+      <aside id="items"></aside>
+      <article id="detail">
+        <h2 id="heading"></h2>
+        <p id="desc"></p>
+        <div id="tool" hidden>
+          <details>
+            <summary>Parameters</summary>
+            <pre id="schema"></pre>
+          </details>
+          <label for="args">Arguments · JSON</label
+          ><textarea id="args" rows="3" spellcheck="false"></textarea>
+          <p>
+            Check the arguments first. Some tools change files, control apps or
+            use the network.
+          </p>
+        </div>
+        <button id="run" hidden>Run once</button>
+        <div id="output"></div>
+      </article>
+    </main>
+    <div role="status" id="status"></div>
+    <footer>
+      <span>Results don’t go to the chat</span>
+      <button data-help="themes">Cursor themes ↗</button>
+      <button data-help="platforms">Platform support ↗</button>
+      <button data-help="reference">Cua docs ↗</button>
+    </footer>
+    <script src="studio.js"></script>
+  </body>
+</html>

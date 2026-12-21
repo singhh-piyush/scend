@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scend setup flow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font-family:inherit;cursor:pointer}
+.step{animation:step .7s cubic-bezier(.16,1,.3,1) both}
+@keyframes step{from{opacity:0;filter:blur(8px);transform:translateY(14px)}}
+.seg{transition:background-color .6s cubic-bezier(.16,1,.3,1)}
+.row{transition:border-color .35s ease,background-color .35s ease}
+.knob{transition:transform .5s cubic-bezier(.16,1,.3,1)}
+.orb{animation:breathe 3s cubic-bezier(.45,0,.55,1) infinite}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(.8)}}
+@media (prefers-reduced-motion: reduce){.step,.seg,.row,.knob,.orb{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width:1280px;height:800px;background:#000;color:#fafafa;font-family:Geist, system-ui, sans-serif;display:flex;align-items:center;justify-content:center">
+  <div style="width:460px;height:580px;box-sizing:border-box;border-radius:28px;background:#0e0e0e;border:1px solid #262626;padding:28px;display:flex;flex-direction:column;box-shadow:0 40px 100px -30px rgba(0,0,0,.8)">
+    <div style="display:flex;align-items:center;gap:12px;height:32px">
+      <sc-if value="{{showBack}}" hint-placeholder-val="{{ false }}">
+        <button onClick="{{back}}" aria-label="Back" style="width:32px;height:32px;border-radius:16px;border:1px solid #262626;background:transparent;color:#fafafa;display:flex;align-items:center;justify-content:center">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>
+        </button>
+      </sc-if>
+      <div style="flex:1;display:flex;gap:6px">
+        <sc-for list="{{segs}}" as="g" hint-placeholder-count="4">
+          <div class="seg" style="flex:1;height:3px;border-radius:2px;background:{{g.bg}}"></div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="flex:1;display:flex;flex-direction:column;margin-top:28px;min-height:0">
+      <sc-if value="{{s0}}" hint-placeholder-val="{{ true }}">
+        <div class="step" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px">
+          <div class="orb" style="width:56px;height:56px;border-radius:28px;background:#fafafa;margin-bottom:12px"></div>
+          <h1 style="margin:0;font-size:30px;font-weight:600;letter-spacing:-.03em">Welcome to Scend</h1>
+          <p style="margin:0;font-size:15px;line-height:1.5;color:#8f8f8f;max-width:360px">It sees your screen and uses your apps for you.</p>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{s1}}" hint-placeholder-val="{{ false }}">
+        <div class="step" style="display:flex;flex-direction:column;gap:8px">
+          <h2 style="margin:0 0 14px;font-size:24px;font-weight:600;letter-spacing:-.02em">Choose a model</h2>
+          <sc-for list="{{providers}}" as="p" hint-placeholder-count="4">
+            <button class="row" onClick="{{p.pick}}" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;border:1px solid {{p.border}};background:{{p.bg}};color:#fafafa;text-align:left">
+              <span style="flex:1;display:flex;flex-direction:column;gap:3px">
+                <span style="font-size:15px;font-weight:500">{{p.name}}</span>
+                <span style="font-size:13px;color:#8f8f8f">{{p.note}}</span>
+              </span>
+              <span style="width:18px;height:18px;border-radius:9px;border:1.5px solid {{p.ring}};display:flex;align-items:center;justify-content:center"><span style="width:8px;height:8px;border-radius:4px;background:{{p.dot}}"></span></span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+        <div class="step" style="display:flex;flex-direction:column;gap:8px">
+          <h2 style="margin:0 0 14px;font-size:24px;font-weight:600;letter-spacing:-.02em">Allow access</h2>
+          <sc-for list="{{perms}}" as="p" hint-placeholder-count="3">
+            <div class="row" style="display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:16px;border:1px solid #262626">
+              <span style="flex:1;display:flex;flex-direction:column;gap:3px">
+                <span style="font-size:15px;font-weight:500">{{p.name}}</span>
+                <span style="font-size:13px;color:#8f8f8f">{{p.note}}</span>
+              </span>
+              <sc-if value="{{p.on}}" hint-placeholder-val="{{ false }}">
+                <span style="width:34px;height:34px;border-radius:17px;background:#fafafa;color:#000;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-label="Allowed" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+              </sc-if>
+              <sc-if value="{{p.off}}" hint-placeholder-val="{{ true }}">
+                <button onClick="{{p.grant}}" style="height:34px;padding:0 16px;border-radius:17px;border:1px solid #333;background:#1a1a1a;color:#fafafa;font-size:13px;font-weight:500">Allow</button>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+        <div class="step" style="display:flex;flex-direction:column;gap:20px">
+          <h2 style="margin:0 0 2px;font-size:24px;font-weight:600;letter-spacing:-.02em">How do you want to talk?</h2>
+          <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:4px;padding:4px;border-radius:16px;background:#1a1a1a">
+            <sc-for list="{{modes}}" as="m" hint-placeholder-count="2">
+              <button onClick="{{m.pick}}" class="row" style="height:40px;border-radius:12px;border:0;background:{{m.bg}};color:{{m.fg}};font-size:14px;font-weight:500">{{m.name}}</button>
+            </sc-for>
+          </div>
+          <button onClick="{{toggleSpeak}}" style="display:flex;align-items:center;padding:0;border:0;background:transparent;color:#fafafa;text-align:left">
+            <span style="flex:1;font-size:15px;font-weight:500">Speak replies</span>
+            <span class="row" style="width:44px;height:26px;border-radius:13px;background:{{trackBg}};position:relative;display:block">
+              <span class="knob" style="position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:10px;background:{{knobBg}};transform:translateX({{knobX}}px)"></span>
+            </span>
+          </button>
+          <div style="display:flex;align-items:center">
+            <span style="flex:1;font-size:15px;font-weight:500">Shortcut</span>
+            <span style="display:flex;gap:6px;font-size:13px;font-weight:500">
+              <span style="padding:6px 10px;border-radius:8px;border:1px solid #333;background:#1a1a1a">Ctrl</span>
+              <span style="padding:6px 10px;border-radius:8px;border:1px solid #333;background:#1a1a1a">Space</span>
+            </span>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{s4}}" hint-placeholder-val="{{ false }}">
+        <div class="step" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px">
+          <div style="width:56px;height:56px;border-radius:28px;background:#fafafa;color:#000;display:flex;align-items:center;justify-content:center;margin-bottom:12px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+          <h2 style="margin:0;font-size:28px;font-weight:600;letter-spacing:-.03em">You're set</h2>
+          <p style="margin:0;font-size:15px;line-height:1.5;color:#8f8f8f">Press Ctrl Space to ask Scend anything.</p>
+        </div>
+      </sc-if>
+    </div>
+
+    <button onClick="{{next}}" style="height:48px;border-radius:24px;border:0;background:#fafafa;color:#000;font-size:15px;font-weight:600;margin-top:20px">{{cta}}</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+const PROVIDERS = [
+  { id: 'codex', name: 'ChatGPT', note: 'Sign in with your ChatGPT plan' },
+  { id: 'gemini', name: 'Gemini Live', note: 'Fast voice, Google API key' },
+  { id: 'openrouter', name: 'OpenRouter', note: 'Any model, one API key' },
+  { id: 'local', name: 'On this computer', note: 'Ollama, nothing leaves your machine' }
+];
+const PERMS = [
+  { id: 'control', name: 'Desktop control', note: 'Click and type in your apps' },
+  { id: 'screen', name: 'Screen', note: 'See what is on your display' },
+  { id: 'mic', name: 'Microphone', note: 'Optional, for voice' }
+];
+const CTA = ['Get started', 'Continue', 'Continue', 'Continue', 'Start using Scend'];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { step: 0, provider: 'codex', granted: {}, mode: 'voice', speak: true };
+  }
+  renderVals() {
+    const s = this.state;
+    const segs = [1, 2, 3, 4].map((i) => ({ bg: s.step >= i ? '#fafafa' : '#262626' }));
+    const providers = PROVIDERS.map((p) => {
+      const on = p.id === s.provider;
+      return { ...p, border: on ? '#fafafa' : '#262626', bg: on ? '#161616' : 'transparent', ring: on ? '#fafafa' : '#444', dot: on ? '#fafafa' : 'transparent', pick: () => this.setState({ provider: p.id }) };
+    });
+    const perms = PERMS.map((p) => ({ ...p, on: !!s.granted[p.id], off: !s.granted[p.id], grant: () => this.setState({ granted: { ...s.granted, [p.id]: true } }) }));
+    const modes = [{ id: 'voice', name: 'Voice' }, { id: 'text', name: 'Text' }].map((m) => {
+      const on = m.id === s.mode;
+      return { ...m, bg: on ? '#fafafa' : 'transparent', fg: on ? '#000' : '#fafafa', pick: () => this.setState({ mode: m.id }) };
+    });
+    return {
+      s0: s.step === 0, s1: s.step === 1, s2: s.step === 2, s3: s.step === 3, s4: s.step === 4,
+      showBack: s.step > 0 && s.step < 4,
+      segs, providers, perms, modes,
+      trackBg: s.speak ? '#fafafa' : '#333',
+      knobBg: s.speak ? '#000' : '#8f8f8f',
+      knobX: s.speak ? 18 : 0,
+      toggleSpeak: () => this.setState({ speak: !s.speak }),
+      cta: CTA[s.step],
+      next: () => this.setState({ step: s.step >= 4 ? 0 : s.step + 1 }),
+      back: () => this.setState({ step: Math.max(0, s.step - 1) })
+    };
+  }
+}
+</script>
+</body>
+</html>

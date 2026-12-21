@@ -1,0 +1,313 @@
+/* The approval card is the bar's pill, reshaped. It opens in the pill's
+   exact place and shape, grows to fill this window, and shrinks back into
+   the pill when the question ends (app/controls/review.js). */
+:root {
+  color-scheme: light dark;
+  /* Closing is shorter than opening and eases in as well as out: a shrink
+     that starts at full speed reads as a jump. It ends just as the bar
+     takes the pill back (timing.close in review.js, after a 70 ms start). */
+  --morph-close: 0.42s;
+  --ease-close: cubic-bezier(0.32, 0.08, 0.24, 1);
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+body {
+  color: var(--fg);
+  font: var(--text-15) / 1.4 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+/* The shape. Same surface and outline as the bar; the outline is an inset
+   shadow so it takes no room. */
+#card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 20px;
+  background: var(--desktop);
+  box-shadow: inset 0 0 0 1px var(--line);
+  overflow: hidden;
+  visibility: hidden;
+}
+body.shown #card {
+  visibility: visible;
+}
+#card.anim {
+  transition:
+    left var(--morph) var(--ease-out-expo),
+    top var(--morph) var(--ease-out-expo),
+    bottom var(--morph) var(--ease-out-expo),
+    width var(--morph) var(--ease-out-expo),
+    height var(--morph) var(--ease-out-expo),
+    border-radius var(--morph) var(--ease-out-expo);
+}
+/* The content keeps the window's size and place while the shape grows
+   around it, so nothing reflows during the morph. */
+#content {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* The native exposure check samples near 88 % of the height, over Allow
+     (app/native.js), so the card stays between 170 and 480 tall. */
+  padding: 38px 16px 14px;
+  opacity: 0;
+  pointer-events: none;
+}
+#card.anim #content {
+  transition:
+    left var(--morph) var(--ease-out-expo),
+    top var(--morph) var(--ease-out-expo),
+    opacity 0.45s ease;
+}
+/* Under #card.anim, or that rule's transition would win and the buttons
+   would linger inside the shrinking pill. */
+#content.in {
+  opacity: 1;
+}
+#card.anim #content.in {
+  transition-delay: 0s, 0s, 0.12s;
+}
+#content.out {
+  opacity: 0;
+}
+#card.anim #content.out {
+  transition-duration: var(--morph), var(--morph), 0.16s;
+}
+/* Closing: the words fade and settle first, then the shape folds back
+   into the pill, so the text is never seen cut off by the shrinking edge. */
+#card.anim.closing {
+  transition-duration: var(--morph-close);
+  transition-timing-function: var(--ease-close);
+  transition-delay: 70ms;
+}
+#card.anim.closing #content.out {
+  transform: scale(0.97);
+  transform-origin: 50% 0;
+  transition:
+    left var(--morph-close) var(--ease-close) 70ms,
+    top var(--morph-close) var(--ease-close) 70ms,
+    opacity 110ms ease-out,
+    transform 110ms ease-out;
+}
+/* At rest the content follows the card's height (Details grows it). */
+body.settled #content {
+  top: 0;
+  left: 0;
+  min-height: 0;
+  height: 100%;
+}
+body.settled.up #content {
+  top: auto;
+  bottom: 0;
+}
+body.settled #content.in {
+  pointer-events: auto;
+}
+/* Measuring wins over the settled height, or Details could never grow. */
+body.settled #content.measure,
+#content.measure {
+  min-height: 0;
+  height: auto;
+}
+/* The bar's row, drawn as the bar draws it (bar.css), on the card's top
+   edge: dot, state word, Stop. */
+#row {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  right: 0;
+  height: 34px;
+  font: 500 var(--text-12) / 34px var(--font-sans);
+  white-space: nowrap;
+}
+#mark,
+#stop {
+  position: absolute;
+  top: 6px;
+  width: 22px;
+  height: 22px;
+}
+/* A dot where the bar shows its mark, as the bar does when paused. */
+#mark {
+  left: 6px;
+}
+#mark::after {
+  position: absolute;
+  inset: 7px;
+  content: "";
+  border-radius: 50%;
+  background: currentColor;
+}
+#state {
+  position: absolute;
+  left: 37px;
+  right: 37px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#stop {
+  right: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg);
+}
+#stop:hover {
+  background: var(--raised);
+}
+.square {
+  display: block;
+  margin: auto;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 1.5px;
+}
+#title {
+  font-size: var(--text-12);
+  color: var(--muted);
+}
+kbd {
+  margin-right: auto;
+  font: 500 var(--text-12) var(--font-sans);
+  color: var(--muted);
+}
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 0;
+}
+#action {
+  font-size: var(--text-16);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#reason,
+#note {
+  margin: 0;
+  font-size: var(--text-12);
+  line-height: 1.45;
+  color: var(--muted);
+}
+#reason:empty,
+#note:empty,
+kbd:empty {
+  display: none;
+}
+#details {
+  flex: none;
+  width: 100%;
+  font-size: var(--text-13);
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  max-height: 120px;
+  overflow: auto;
+  scrollbar-width: none;
+  animation: reveal 0.5s var(--ease-out-expo) both;
+}
+#details::-webkit-scrollbar {
+  display: none;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+#preview {
+  margin-top: 6px;
+  object-fit: contain;
+  max-width: 100%;
+  max-height: 180px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+/* Deny, then Allow at the right edge (under the exposure check). */
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+button {
+  font: 500 var(--text-15) var(--font-sans);
+  cursor: pointer;
+  transition:
+    background-color 0.35s ease,
+    opacity 0.35s ease;
+}
+footer button {
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 17px;
+  font-size: var(--text-13);
+}
+#cancel {
+  color: var(--fg);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+#cancel:hover {
+  background: var(--raised);
+}
+#allow {
+  color: var(--bg);
+  background: var(--fg);
+  border: 0;
+  padding: 0 18px;
+  font-weight: 600;
+}
+#allow:hover {
+  opacity: 0.88;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-12);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.link:hover {
+  color: var(--fg);
+}
+button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #card.anim,
+  #card.anim #content,
+  #card.anim #content.in,
+  #card.anim #content.out,
+  #details,
+  button {
+    transition: none;
+    animation: none;
+  }
+}

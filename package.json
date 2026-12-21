@@ -1,0 +1,151 @@
+{
+  "name": "scend",
+  "productName": "Scend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Control your desktop by voice or text",
+  "author": "Scend contributors, based on OpenDive by elreco",
+  "main": "app/main.js",
+  "bin": {
+    "scend": "bin/scend.cjs"
+  },
+  "scripts": {
+    "test:mcp": "node scripts/check-mcp.js",
+    "bench:stress": "node scripts/start.js scripts/bench.js --stress",
+    "bench": "node scripts/start.js scripts/bench.js",
+    "bench:desktop": "node scripts/start.js scripts/bench-desktop.js",
+    "doctor": "node scripts/start.js scripts/doctor.js",
+    "test:agent": "node scripts/check-agent.js",
+    "test:driver": "node scripts/check-cua.js",
+    "driver": "node scripts/cua-package.js",
+    "start": "node scripts/start.js",
+    "test": "node --test",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder",
+    "smoke": "node scripts/start.js scripts/smoke.js",
+    "check": "prettier --check app scripts test package.json && node --test",
+    "audit:deps": "node scripts/check-dependencies.js && npm audit --include=dev --include=optional --include=peer --audit-level=moderate && npm audit signatures",
+    "dist:linux": "electron-builder --linux AppImage --x64 --publish never --config.appImage.artifactName='Scend-${version}-linux-x64.${ext}' && electron-builder --linux tar.gz --x64 --publish never",
+    "test:chatgpt": "node scripts/start.js scripts/check-chatgpt.js",
+    "test:gnome": "node scripts/start.js scripts/check-gnome.js",
+    "test:gemini": "node scripts/check-gemini.js",
+    "test:local": "node scripts/start.js scripts/check-local.js",
+    "test:scroll": "node scripts/start.js scripts/check-scroll.js",
+    "results": "node scripts/results.js",
+    "assets": "node scripts/assets.js",
+    "costs": "node scripts/costs.js"
+  },
+  "build": {
+    "appId": "app.scend.desktop",
+    "files": [
+      "app/**",
+      "assets/**",
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
+    ],
+    "npmRebuild": false,
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/singhh-piyush/scend/releases/latest/download/"
+    },
+    "win": {
+      "target": [
+        "zip",
+        "nsis"
+      ],
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-darwin-*/**",
+        "!node_modules/@koromix/koffi-linux-*/**"
+      ]
+    },
+    "icon": "assets/icon.png",
+    "beforePack": "./scripts/cua-package.js",
+    "extraResources": [
+      "LICENSE",
+      "bin/scend.cjs",
+      {
+        "from": "vendor/${platform}-${arch}",
+        "to": "cua"
+      },
+      {
+        "from": "packaging/cua",
+        "to": "cua/notices"
+      }
+    ],
+    "afterPack": "./scripts/verify-package.js",
+    "linux": {
+      "asarUnpack": [
+        "app/gnome-portal.py",
+        "app/linux-startup.js"
+      ],
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Utility",
+      "executableName": "scend",
+      "files": [
+        "app/**",
+        "assets/**",
+        "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/@koromix/koffi-darwin-*/**",
+        "!node_modules/@koromix/koffi-win32-*/**"
+      ],
+      "extraResources": [
+        "packaging/omarchy/scend.lua"
+      ]
+    },
+    "artifactName": "Scend-${version}-${os}-${arch}.${ext}",
+    "compression": "normal",
+    "toolsets": {
+      "nsis": "1.2.1"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "packElevateHelper": false,
+      "artifactName": "Scend-${version}-win-${arch}-Setup.exe"
+    }
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@resvg/resvg-js": "^2.6.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "geist": "1.10.0",
+    "prettier": "^3.10.3"
+  },
+  "dependencies": {
+    "@google/genai": "3.11.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@tesseract.js-data/eng": "1.0.0",
+    "electron-updater": "6.8.11",
+    "eventsource-parser": "3.1.1",
+    "koffi": "^3.5.0",
+    "marked": "18.4.1",
+    "openai": "7.76.0",
+    "tesseract-wasm": "0.11.0",
+    "ws": "^8.23.2",
+    "zod": "4.6.7"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/singhh-piyush/scend.git"
+  },
+  "homepage": "https://github.com/singhh-piyush/scend",
+  "bugs": {
+    "url": "https://github.com/singhh-piyush/scend/issues"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "overrides": {
+    "@electron/asar": "$@electron/asar",
+    "tar": "8.1.8",
+    "minimatch@>=7": "11.0.13",
+    "semver@7": "7.8.6"
+  }
+}

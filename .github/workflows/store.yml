@@ -1,0 +1,85 @@
+name: Microsoft Store
+on:
+  release:
+    types: [published]
+  pull_request:
+    paths: ['packaging/store/**', '.github/workflows/store.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  msix:
+    if: github.repository == 'singhh-piyush/scend' && !github.event.release.prerelease && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - name: Require a stable release from main
+        if: github.event_name == 'release'
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF -cne "refs/tags/v$version") { throw 'Tag and package version differ' }
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE) { throw 'Release commit must be on main' }
+      - run: npm ci
+      - run: npm run driver
+      - name: Build and verify MSIX and Game Bar widget
+        shell: pwsh
+        env:
+          IDENTITY: ${{ vars.MS_STORE_IDENTITY || 'app.scend.desktop' }}
+          PUBLISHER: ${{ vars.MS_STORE_PUBLISHER }}
+          DISPLAY_NAME: ${{ vars.MS_STORE_DISPLAY_NAME }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
+            $env:IDENTITY = 'app.scend.desktop'
+            $env:PUBLISHER = 'CN=Scend Placeholder'
+            $env:DISPLAY_NAME = 'Scend Placeholder'
+          } elseif (!$env:PUBLISHER -or !$env:DISPLAY_NAME -or $env:PUBLISHER -eq 'CN=Scend Placeholder') {
+            throw 'Set the Scend Partner Center publisher and display name first.'
+          }
+          ./packaging/store/Build.ps1 -Identity $env:IDENTITY -Publisher $env:PUBLISHER -DisplayName $env:DISPLAY_NAME -OutputDirectory "$env:RUNNER_TEMP/store"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: store-x64
+          path: ${{ runner.temp }}/store/*.msix
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+  submit:
+    if: github.event_name == 'release' && vars.MS_STORE_PUBLISH == 'true'
+    needs: msix
+    runs-on: windows-latest
+    environment: microsoft-store
+    timeout-minutes: 30
+    concurrency: store-submission
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          name: store-x64
+          path: package
+      - uses: microsoft/microsoft-store-apppublisher@15abd1c50fcc164b19cb240fb04ef3c49bf715a2
+      - name: Submit the verified package for certification
+        shell: pwsh
+        env:
+          PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
+          TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+          SELLER: ${{ secrets.SELLER_ID }}
+          CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+        run: |
+          if ($env:PRODUCT_ID -cnotmatch '^[A-Z0-9]{12}$') { throw 'Set the Scend Partner Center product ID first.' }
+          if (!$env:TENANT -or !$env:SELLER -or !$env:CLIENT -or !$env:CLIENT_SECRET) { throw 'Missing Store credentials' }
+          $package = @(Get-ChildItem package -File -Filter '*.msix')
+          if ($package.Count -ne 1) { throw 'Expected one package' }
+          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:CLIENT_SECRET
+          if ($LASTEXITCODE) { throw 'Store authentication failed' }
+          msstore publish $package[0].FullName -id $env:PRODUCT_ID

@@ -1,0 +1,108 @@
+/* Narration blocks (DESIGN.md, board 2; app/narrate-view.js). The tone is
+   picked from the screenshot behind the block: dark on light screens, light
+   on dark ones. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+.block {
+  position: absolute;
+  box-sizing: border-box;
+  /* In em, so a bigger text size keeps the same proportions (17 px:
+     11 26 11 14 padding, 14 radius). */
+  padding: 0.65em 1.53em 0.65em 0.82em;
+  border-radius: 0.82em;
+  background: var(--narrate-dark);
+  color: var(--narrate-light);
+  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.28);
+  font: 500 17px / 1.4 var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  transform-origin: 0 0;
+  /* The tone follows the screen behind it. */
+  transition:
+    background-color 400ms ease,
+    color 400ms ease;
+}
+.block[data-tone="light"] {
+  background: var(--narrate-light);
+  color: var(--narrate-dark);
+}
+.block.rtl {
+  padding: 0.65em 0.82em 0.65em 1.53em;
+  transform-origin: 100% 0;
+}
+.ln {
+  display: block;
+  width: max-content;
+  white-space: pre;
+}
+.rtl .ln {
+  margin-left: auto;
+}
+.leaving {
+  pointer-events: none;
+}
+/* Close, on hover, only while no task runs (body.input, set by main). */
+.close {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 11px;
+  background: var(--narrate-light);
+  color: var(--narrate-dark);
+  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.35);
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+  pointer-events: none;
+}
+.block[data-tone="light"] .close {
+  background: var(--narrate-dark);
+  color: var(--narrate-light);
+}
+.rtl .close {
+  right: auto;
+  left: -8px;
+}
+body.input .block:hover .close,
+body.input .block.hot .close {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.close svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: reduce) {
+  .close {
+    transition: none;
+  }
+}
+/* Leads the words; the view moves it with transforms only. */
+.dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0.7em;
+  height: 0.7em;
+  margin: -0.35em 0 0 -0.35em;
+  border-radius: 50%;
+  background: currentColor;
+  transform: scale(0);
+}

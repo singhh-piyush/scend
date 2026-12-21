@@ -1,0 +1,49 @@
+name: Model benchmarks
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '21 6 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    # Live calls require explicit opt-in. Never run on pull request code.
+    if: github.ref == 'refs/heads/main' && vars.SCEND_BENCH_MODELS != ''
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        os: [windows-latest, ubuntu-22.04]
+        connection: ${{ fromJSON(vars.SCEND_BENCH_MODELS || '[]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run 50 tasks in a private window
+        shell: bash
+        env:
+          PROVIDER: ${{ matrix.connection.provider }}
+          MODEL: ${{ matrix.connection.model }}
+          GEMINI_API_KEY: ${{ matrix.connection.provider == 'gemini' && secrets.BENCH_GEMINI || '' }}
+          OPENAI_API_KEY: ${{ matrix.connection.provider == 'api' && secrets.BENCH_OPENAI || '' }}
+          OPENROUTER_API_KEY: ${{ matrix.connection.provider == 'openrouter' && secrets.BENCH_OPENROUTER || '' }}
+        run: |
+          case "$PROVIDER" in gemini|api|openrouter) ;; *) exit 2 ;; esac
+          cmd=(npm run bench -- "$PROVIDER" "$MODEL")
+          if [[ "$RUNNER_OS" == Linux ]]; then cmd=(xvfb-run -a "${cmd[@]}"); fi
+          set -o pipefail
+          "${cmd[@]}" | tee results.log
+      - name: Record platform and model summary
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f results.log ]]; then tail -n 1 results.log >> "$GITHUB_STEP_SUMMARY"; fi

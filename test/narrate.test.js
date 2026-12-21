@@ -1,0 +1,213 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { Narration, clean, lumaGrid, tone } = require("../app/narrate");
+const { validate } = require("../app/commands");
+const { wrap, place } = require("../app/narrate-view");
+
+test("narration is text only, three blocks at most, by id", () => {
+  const n = new Narration();
+  const add = (id) =>
+    n.apply({ action: "narrate", id, text: "Opening Export.", x: 100, y: 200 });
+  assert.deepEqual(add("a").view, {
+    op: "set",
+    id: "a",
+    text: "Opening Export.",
+    x: 100,
+    y: 200,
+    w: undefined,
+    size: undefined,
+    at: undefined,
+    tone: "dark",
+  });
+  add("b");
+  add("c");
+  assert.throws(() => add("d"), /At most 3/);
+  // Updating an existing block is not a new one.
+  assert.equal(
+    n.apply({ action: "narrate", id: "a", text: "Saving as PDF." }).view.text,
+    "Saving as PDF.",
+  );
+  const moved = n.apply({ action: "narrate_move", id: "b", x: 500, y: 600 });
+  assert.equal(moved.view.x, 500);
+  assert.equal(moved.view.text, "Opening Export.");
+  assert.equal(
+    n.apply({ action: "narrate_resize", id: "b", w: 300 }).view.w,
+    300,
+  );
+  assert.deepEqual(n.apply({ action: "narrate_remove", id: "c" }).view, {
+    op: "remove",
+    id: "c",
+  });
+  assert.throws(
+    () => n.apply({ action: "narrate_move", id: "zz", x: 1, y: 1 }),
+    /No narration block/,
+  );
+  assert.throws(
+    () => n.apply({ action: "narrate", id: "new", text: "Hi" }),
+    /with x and y/,
+  );
+  assert.equal(n.clear(), true);
+  assert.equal(n.size, 0);
+  assert.equal(n.clear(), false);
+});
+
+test("narration steps are checked like any other step", () => {
+  assert.doesNotThrow(() =>
+    validate([
+      { action: "narrate", id: "step-1", text: "Hello", x: 10, y: 20, w: 300 },
+      { action: "narrate_remove", id: "step-1" },
+    ]),
+  );
+  const bad = [
+    { action: "narrate", id: "has space", text: "x", x: 1, y: 1 },
+    { action: "narrate", id: "a", text: "  ", x: 1, y: 1 },
+    { action: "narrate", id: "a", text: "x", x: 1 },
+    { action: "narrate_move", id: "a" },
+    { action: "narrate_resize", id: "a", w: 20 },
+    { action: "narrate_remove" },
+  ];
+  for (const step of bad) assert.throws(() => validate([step]));
+});
+
+test("narration text drops control and direction characters", () => {
+  assert.equal(clean("a\u0007b\u202ec\r\n\n\nd   e"), "abc\nd e");
+  assert.equal(clean("x".repeat(500)).length, 240);
+});
+
+test("the box takes the opposite tone of the screen behind it", () => {
+  // Left half white, right half black.
+  const grid = {
+    width: 4,
+    height: 2,
+    luma: Uint8Array.from([255, 255, 0, 0, 255, 255, 0, 0]),
+  };
+  assert.equal(tone(grid, { x: 0, y: 0, w: 300, h: 100 }), "dark");
+  assert.equal(tone(grid, { x: 600, y: 0, w: 300, h: 100 }), "light");
+  assert.equal(tone(null, { x: 0, y: 0, w: 10, h: 10 }), "dark");
+  const bitmap = Buffer.alloc(4 * 4 * 2, 255);
+  const img = {
+    resize: () => ({
+      toBitmap: () => bitmap,
+      getSize: () => ({ width: 4, height: 2 }),
+    }),
+  };
+  assert.equal(lumaGrid(img).luma[0], 255);
+});
+
+test("lines wrap at the width, long words between characters", () => {
+  const measure = (t) => t.length * 10;
+  assert.deepEqual(wrap("one two three", 70, measure), ["one two", "three"]);
+  assert.deepEqual(wrap("abcdefghij", 40, measure), ["abcd", "efgh", "ij"]);
+  assert.deepEqual(wrap("a\nb", 100, measure), ["a", "b"]);
+});
+
+test("blocks stay on screen and clear of the cards", () => {
+  const screen = { width: 1000, height: 800 };
+  assert.deepEqual(place({ x: 990, y: 5, width: 200, height: 60 }, screen), {
+    x: 792,
+    y: 8,
+  });
+  const zone = { x: 400, y: 0, width: 200, height: 300 };
+  // Beside the cards' area: the nearest free spot.
+  assert.deepEqual(
+    place({ x: 420, y: 100, width: 100, height: 50 }, screen, zone),
+    { x: 276, y: 100 },
+  );
+  assert.deepEqual(
+    place({ x: 100, y: 100, width: 100, height: 50 }, screen, zone),
+    { x: 100, y: 100 },
+  );
+});
+
+test("the narrate tool's calls become narrate steps", () => {
+  const { actions } = require("../app/driver-tools");
+  assert.deepEqual(
+    actions([], "narrate", { op: "show", id: "a", text: "Hi", x: 5, y: 6 }),
+    [{ id: "a", text: "Hi", x: 5, y: 6, action: "narrate" }],
+  );
+  assert.deepEqual(actions([], "narrate", { op: "remove", id: "a" }), [
+    { id: "a", action: "narrate_remove" },
+  ]);
+  assert.throws(() => actions([], "narrate", { op: "draw", id: "a" }));
+});
+
+test("blocks stay until removed, and results say what is showing", () => {
+  const n = new Narration();
+  const shown = n.apply({
+    action: "narrate",
+    id: "fact",
+    text: "Hi",
+    x: 1,
+    y: 1,
+  });
+  assert.equal(shown.result, 'Showing "fact". Showing: "fact".');
+  assert.throws(
+    () => n.apply({ action: "narrate_remove", id: "other" }),
+    /Showing: "fact"/,
+  );
+  assert.equal(n.remove("fact"), true);
+  n.apply({ action: "narrate", id: "a", text: "Hi", x: 1, y: 1 });
+  assert.deepEqual(n.apply({ action: "narrate_clear" }).view, { op: "clear" });
+  assert.equal(n.size, 0);
+  const { actions } = require("../app/driver-tools");
+  assert.deepEqual(actions([], "narrate", { op: "clear" }), [
+    { action: "narrate_clear" },
+  ]);
+});
+
+test("the reply is a block the model can change, outside the limit", () => {
+  const n = new Narration();
+  const at = { x: 960, y: 60, above: false };
+  assert.deepEqual(n.reply("Hi there", at, "dark"), {
+    op: "set",
+    id: "reply",
+    text: "Hi there",
+    at,
+    tone: "dark",
+  });
+  for (const id of ["a", "b", "c"])
+    n.apply({ action: "narrate", id, text: "x", x: 1, y: 1 });
+  assert.match(n.describe(), /"reply": "Hi there"; "a": "x"/);
+  const bigger = n.apply({ action: "narrate_resize", id: "reply", size: 34 });
+  assert.equal(bigger.view.size, 34);
+  assert.deepEqual(bigger.view.at, at);
+  const moved = n.apply({
+    action: "narrate_move",
+    id: "reply",
+    x: 100,
+    y: 100,
+  });
+  assert.equal(moved.view.at, undefined);
+  assert.throws(() =>
+    validate([{ action: "narrate_resize", id: "reply", size: 200 }]),
+  );
+  assert.throws(() => validate([{ action: "narrate_resize", id: "reply" }]));
+  assert.equal(new Narration().describe(), "");
+  assert.equal(clean("a".repeat(500), 360).length, 360);
+});
+
+test("blocks age by requests, and new text clears an old answer", () => {
+  const n = new Narration();
+  n.begin();
+  n.reply("Hey!", { x: 1, y: 1 }, { x: 0, y: 0, w: 100, h: 50 });
+  assert.deepEqual(n.begin(), []);
+  const shown = n.apply({ action: "narrate", id: "a", text: "x", x: 1, y: 1 });
+  assert.deepEqual(shown.drop, ["reply"]);
+  assert.deepEqual(n.begin(), []);
+  assert.deepEqual(n.begin(), ["a"]);
+  assert.equal(n.size, 0);
+});
+
+test("blocks take a new tone when the screen behind changes", () => {
+  const n = new Narration();
+  const grid = (v) => ({
+    width: 2,
+    height: 2,
+    luma: new Uint8Array(4).fill(v),
+  });
+  n.seen(grid(250));
+  n.apply({ action: "narrate", id: "a", text: "x", x: 1, y: 1 });
+  assert.deepEqual(n.retone(), []);
+  n.seen(grid(10));
+  assert.deepEqual(n.retone(), [{ id: "a", tone: "light" }]);
+});
