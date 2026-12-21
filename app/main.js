@@ -15,6 +15,7 @@ const {
   ipcMain,
   screen,
   desktopCapturer,
+  utilityProcess,
   session,
   systemPreferences,
   safeStorage,
@@ -97,6 +98,7 @@ const { permissions } = require("./permissions");
 const { frame, barFrame, draggedPill, review } = require("./bar-bounds");
 const { Narration, lumaGrid, clean, tone } = require("./narrate");
 const { Drawing, legacy } = require("./drawing");
+const { CleanShot } = require("./clean-shot");
 const { composite } = require("./annotate");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
 const { EventEmitter } = require("node:events");
@@ -2059,6 +2061,11 @@ async function mediaNow(kind, arg) {
   // An approval card that is still closing must not appear in a capture.
   await reviewSettled();
   if (token !== epoch) throw Error("Cancelled");
+  if (recordable() && !voice && !shields && kind !== "record") {
+    const shot = await withoutScend();
+    if (token !== epoch) throw Error("Cancelled");
+    if (shot) return encodeShot(shot, kind, arg);
+  }
   visibility?.beginCapture();
   const veiled = kind !== "record" && (await veil(true));
   const shielded = shield(true);
@@ -2102,35 +2109,66 @@ function shield(on) {
   else visibility.endCapture(true);
   return true;
 }
+// The whole display without Scend's windows, or null (clean-shot.js). Their
+// capture protection isn't touched, so other recorders keep showing them.
+// Windows that are always protected, like the approval card, stay so.
+let cleanShot;
+async function withoutScend() {
+  cleanShot ??= new CleanShot(() =>
+    utilityProcess.fork(path.join(__dirname, "capture-host.js"), [], {
+      serviceName: "Scend capture",
+      stdio: "ignore",
+    }),
+  );
+  if (!cleanShot.available) return null;
+  // Input that was just sent shows from the next frame on.
+  await delay(20);
+  const shot = await cleanShot.grab(
+    screen.dipToScreenRect(null, primary().bounds),
+    [bar, overlay, ...layerWindows()]
+      .filter((w) => w && !w.isDestroyed())
+      .map((w) => w.getNativeWindowHandle()),
+  );
+  if (!shot) return null;
+  const { width, height, data } = shot;
+  const img = nativeImage.createFromBitmap(Buffer.from(data), {
+    width,
+    height,
+  });
+  return img.isEmpty() ? null : img;
+}
+function encodeShot(img, kind, arg) {
+  const { width, height } = img.getSize();
+  // Narration takes the opposite tone of the screen behind it.
+  if (kind !== "crop") narrateSeen(img);
+  if (kind === "crop") {
+    const x = Math.floor((width * arg.x) / 1000),
+      y = Math.floor((height * arg.y) / 1000);
+    return img
+      .crop({
+        x,
+        y,
+        width: Math.max(1, Math.floor((width * arg.w) / 1000)),
+        height: Math.max(1, Math.floor((height * arg.h) / 1000)),
+      })
+      .toDataURL();
+  }
+  const t = performance.now();
+  if (Math.max(width, height) > 1440)
+    img = img.resize(width >= height ? { width: 1440 } : { height: 1440 });
+  const jpeg = img.toJPEG(78);
+  timing.add("encode", performance.now() - t);
+  timing.note({
+    image: { width, height, kb: Math.round(jpeg.length / 1024) },
+  });
+  return "data:image/jpeg;base64," + jpeg.toString("base64");
+}
 async function readMedia(kind, arg) {
   if (driver.gnome && kind === "record") shared();
   if (compositor && kind !== "record") {
-    let img = await timing.time("capture", async () => await capture());
+    const img = await timing.time("capture", async () => await capture());
     if (img.isEmpty()) throw Error("No screen image from the desktop.");
-    const { width, height } = img.getSize();
-    // Narration takes the opposite tone of the screen behind it.
-    if (kind !== "crop") narrateSeen(img);
-    if (kind === "crop") {
-      const x = Math.floor((width * arg.x) / 1000),
-        y = Math.floor((height * arg.y) / 1000);
-      return img
-        .crop({
-          x,
-          y,
-          width: Math.max(1, Math.floor((width * arg.w) / 1000)),
-          height: Math.max(1, Math.floor((height * arg.h) / 1000)),
-        })
-        .toDataURL();
-    }
-    const t = performance.now();
-    if (Math.max(width, height) > 1440)
-      img = img.resize(width >= height ? { width: 1440 } : { height: 1440 });
-    const jpeg = img.toJPEG(78);
-    timing.add("encode", performance.now() - t);
-    timing.note({
-      image: { width, height, kb: Math.round(jpeg.length / 1024) },
-    });
-    return "data:image/jpeg;base64," + jpeg.toString("base64");
+    return encodeShot(img, kind, arg);
   }
   return new Promise((resolve, reject) => {
     const id = ++requestId;
@@ -4252,6 +4290,7 @@ function mcpDesktop() {
   };
 }
 function cleanup() {
+  cleanShot?.close();
   cua.close();
   whisper?.stop();
   numbers.clear();
