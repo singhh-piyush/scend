@@ -1,42 +1,34 @@
 name: Bug report
-description: Share a command I can try and what happened on your desktop.
+description: Report a problem with the app, desktop input or built-in commands.
+labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
-        Please use sample data and remove private prompts, screenshots and keys.
-        [Report security issues privately](https://github.com/singhh-piyush/scend/security/advisories/new).
+        Use sample data. Remove keys, private prompts, personal paths and screenshots of real work.
+        [Ask questions in Discussions](https://github.com/singhh-piyush/scend/discussions). [Report vulnerabilities privately](https://github.com/singhh-piyush/scend/security/advisories/new).
   - type: input
     id: environment
     attributes:
-      label: Which version of Scend and which desktop are you using?
-      description: Include your OS, processor architecture, desktop session and display scale if you know them.
-      placeholder: Scend 0.1.0, Windows 11 x64 or KDE Plasma 6 Wayland, one display at 125%
+      label: Scend version and desktop
+      description: Include the OS, architecture, session and display scale.
+      placeholder: Scend 0.1.0, Windows 11 x64, one display at 125%
     validations:
       required: true
-  - type: dropdown
-    id: connection
-    attributes:
-      label: Which connection were you using?
-      options:
-        - Built-in command
-        - ChatGPT subscription · Codex
-        - Gemini Live · Google AI Studio
-        - Gemini Live · OpenRouter
-        - OpenAI API · Realtime
-        - OpenRouter API
-        - DeepSeek API
-        - TrustedRouter API
-        - OpenAI-compatible API
-        - Vercel AI Gateway
-        - MonstarX Studio
-        - Ollama
-        - MiniCPM Live
-        - Other or unknown
   - type: textarea
     id: steps
     attributes:
-      label: What did you try and what happened?
-      description: Include a safe example, what you expected, any error message and whether Stop worked.
+      label: How can we reproduce it?
+      description: Name the app or window, the command you tried and any relevant settings.
+      placeholder: |
+        1. Open a blank Notepad window.
+        2. Type “type Hello” in Scend.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect and what happened instead?
+      description: If Scend was controlling the desktop, tell us whether Pause and Stop worked.
     validations:
       required: true

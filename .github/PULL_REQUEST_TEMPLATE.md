@@ -1,9 +1,15 @@
 ## What changes for users?
 
-## How did you test it?
+<!-- Give one example. Link the bug or feature request and any related Discussion. -->
 
-Include the OS, desktop session and display scale for input or overlay changes. Use synthetic data for any screenshots.
+## How did you verify it?
 
-- [ ] `npm run check` passes
-- [ ] I tested interruption and failure handling where relevant
-- [ ] I updated the docs for new permissions, dependencies or data sharing
+<!-- List commands and results. For desktop changes include the OS, session, display scale and what happened when you paused or stopped. Use sample data only. -->
+
+## Permissions and data
+
+<!-- Describe any changes to desktop access, approvals, dependencies or data sent to a provider. Remove this section if it does not apply. -->
+
+- [ ] `npm run check` passes.
+- [ ] I added regression coverage for any bug fix.
+- [ ] I updated the affected docs, changelog and UI translations where needed.
