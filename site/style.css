@@ -1997,5 +1997,27 @@ pre.cmd code {
   top: 10px;
 }
 .scene.m .sbar {
-  top: 14px;
+  top: 44px;
+}
+
+/* Phones: the two hero buttons sit side by side, and the bar gets room. */
+@media (max-width: 30rem) {
+  .hero .actions {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    padding: 0 0.75rem;
+  }
+  .hero .actions .button {
+    padding: 0.6rem 1rem;
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+  .stage {
+    margin-top: 2.5rem;
+  }
+}
+@media (max-width: 22rem) {
+  .hero .actions {
+    flex-wrap: wrap;
+  }
 }
