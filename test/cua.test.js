@@ -489,7 +489,13 @@ test("native drag works in either direction and validates both endpoints before 
   const { Recovery } = require("../app/tasks");
   const r = new Recovery();
   r.protect([step]);
-  assert.throws(() => r.assertFresh({ ...step, toX: 40 }), /already sent/);
+  assert.throws(() => r.assertFresh({ ...step }), /already sent/);
+  assert.throws(
+    () => r.assertFresh({ ...step, toX: step.toX + 2 }),
+    /already sent/,
+  );
+  // Same start, different end: another line, such as the next ray of a sun.
+  r.assertFresh({ ...step, toX: 40 });
 });
 
 test("the agent cursor uses Scend's theme unless Cua's own is chosen", () => {

@@ -340,6 +340,7 @@ const {
   Journal,
   stopReason,
   Recovery,
+  clearlyWorked,
   preview,
   revise,
   voiceRevision,
@@ -2648,12 +2649,12 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     const result = targetWindow
       ? await executeBound(steps, batch, signal, targetWindow)
       : await execute(steps, localOnly, resolveStep, batch);
-    if (
-      token === epoch &&
-      !localOnly &&
-      (guard.awaitingScreen || guard.unverified)
-    )
-      recovery.protect(batch.inputs);
+    if (token === epoch && !localOnly) {
+      // Before protect, so this batch never releases its own input.
+      if (clearlyWorked(batch, guard.resultPending)) recovery.worked();
+      if (guard.awaitingScreen || guard.unverified)
+        recovery.protect(batch.inputs);
+    }
     if (batch.entry?.state === "Dispatching")
       batch.entry.state =
         guard.unverified || guard.awaitingScreen ? "Unconfirmed" : "Sent";
@@ -3450,6 +3451,7 @@ function connect() {
       const hint = bound
         ? workspace.instructions(bound)
         : await guard.observe(frame, share && config.shareControls === true);
+      recovery.observed();
       const recent =
         voice && share && interruption && Date.now() - interruption.at < 30000
           ? "Previous request interrupted. Only use this to avoid duplicate input, never to resume without instructions. " +
