@@ -105,6 +105,7 @@ async function ready(name, request = fetch, signal) {
     if (health?.status !== "ok") throw new WhisperUnavailable();
     return;
   }
+  // Keep the health marker returned by the published MiniCPM server.
   if (
     health?.status !== "ok" ||
     (name === "minicpm" &&

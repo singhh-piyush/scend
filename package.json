@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Control your desktop by voice or text",
-  "author": "Scend contributors, based on OpenDive by elreco",
+  "author": "Scend contributors",
   "main": "app/main.js",
   "bin": {
     "scend": "bin/scend.cjs"

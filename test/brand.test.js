@@ -7,7 +7,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const pkg = require("../package.json");
 
-// Stable IPC, clipboard and portal identifiers, plus a local server field.
+// The published MiniCPM server uses this field in its health response.
 const internal = ["opensky_local"];
 const oldName = /open[\s_-]*dive|opensky/i;
 
@@ -65,10 +65,8 @@ test("package identity and release feed belong to Scend", () => {
     build.publish.url,
     /^https:\/\/github\.com\/singhh-piyush\/scend\//,
   );
-  // Only the author credit may name the upstream project.
-  const { author, ...rest } = pkg;
-  assert.match(author, /OpenDive by elreco/);
-  assert.doesNotMatch(JSON.stringify(rest), /opendive|opensky|elreco/i);
+  assert.equal(pkg.author, "Scend contributors");
+  assert.doesNotMatch(JSON.stringify(pkg), /opendive|opensky|elreco/i);
 });
 
 test("the updater checks only Scend releases", () => {

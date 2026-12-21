@@ -13,7 +13,7 @@ test("the app icon matches the Tide generator", () => {
   );
 });
 
-test("every icon the app and packages load exists and the sunset is gone", () => {
+test("every required app and package icon uses the Scend assets", () => {
   const png = (file) => {
     const data = fs.readFileSync(path.join(root, file));
     assert.equal(data.toString("latin1", 1, 4), "PNG", file);
