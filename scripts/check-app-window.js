@@ -4,7 +4,7 @@
 //
 //   node scripts/start.js scripts/check-app-window.js [scale]
 //   e.g. 1.5 for a 150 % display
-const { app, BrowserWindow, screen } = require("electron");
+const { app, BrowserWindow, screen, systemPreferences } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -36,6 +36,12 @@ fs.writeFileSync(
     captureBar: true,
   }),
 );
+// Hosted Windows turns animations off, which would skip the glide.
+systemPreferences.getAnimationSettings = () => ({
+  shouldRenderRichAnimation: true,
+  scrollAnimationsEnabledBySystem: true,
+  prefersReducedMotion: false,
+});
 // The cursor belongs to a helper process this check doesn't need.
 const { Cua } = require("../app/cua");
 Cua.prototype.connect = async () => new Map();
