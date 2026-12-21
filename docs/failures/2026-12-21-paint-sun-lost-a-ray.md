@@ -25,6 +25,15 @@ The key was probably Escape. In Paint a new line stays selected until you click 
 - The reviewer sees which keys that can remove work were pressed, and is told to look for missing parts.
 - The local task state log now names these keys (Escape, Delete, Backspace, undo, cut), so the next case can be confirmed.
 
+## Checked in Paint, 21 December 2026, 23:01 to 23:12 UTC
+
+- **Escape:** one line drawn by hand with the Line tool, then Escape. The line disappeared. The rest of the picture stayed.
+- **Same task again:** stopped at the 30-step limit after 184 s, with the circle and 6 rays drawn. The run never reached the done-check, so it does not show whether a finished sun keeps all its rays. Three batches of drags were cut short with "The drag target changed".
+- **Many-part drawing with the step limit at 15:** stopped at 15 steps, with the ground and one sun ray drawn. "Continue" resumed the same task, and the done-check sent a wrong finish back with 5 parts unmet. Scend then asked for approval, because Paint was open before the resumed run. The test declines every approval, so it ended there.
+
+- **Same task with the step limit at 60, 23:16 UTC:** finished in 151 s with 42 logged steps. All 12 rays stayed, and the last one was still selected in Paint. The done-check passed.
+
 ## Still to confirm
 
-Repeat the task in Paint and check that all rays remain. Then draw one line, press Escape, and see whether Paint removes it.
+- "Continue" finishes the drawing once the approval is given.
+- Two batches of drags were cut short with "The drag target changed". The model recovered, but this costs steps.
