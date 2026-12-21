@@ -1,0 +1,60 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { limits, trim, estimate } = require("../app/limits");
+const { saveOptions } = require("../app/providers");
+
+test("automatic limits follow the model, and a chosen size wins", () => {
+  assert.deepEqual(limits({}, "deepseek", "deepseek-flash"), {
+    stepLimit: 30,
+    contextWindow: 128000,
+  });
+  assert.equal(limits({}, "custom", "qwen3-vl").contextWindow, 32000);
+  assert.equal(limits({}, "custom", "something").contextWindow, 64000);
+  for (const id of ["api", "gemini", "routerlive", "chatgpt"])
+    assert.equal(limits({}, id, "gemini-4-live").contextWindow, 0);
+  assert.deepEqual(
+    limits({ stepLimit: 60, contextWindow: 32000 }, "api", "x"),
+    { stepLimit: 60, contextWindow: 32000 },
+  );
+  assert.equal(limits({ stepLimit: 9999 }, "api", "x").stepLimit, 30);
+});
+
+test("Settings save only listed limits and keep them when not shown", () => {
+  const base = { preferences: "" };
+  let next = saveOptions({}, { ...base, stepLimit: 60, contextWindow: 7 });
+  assert.equal(next.stepLimit, 60);
+  assert.equal(next.contextWindow, undefined);
+  next = saveOptions(next, base);
+  assert.equal(next.stepLimit, 60);
+  next = saveOptions(next, { ...base, stepLimit: 0 });
+  assert.equal("stepLimit" in next, false);
+});
+
+test("a full context drops the oldest rounds and keeps request and results paired", () => {
+  const user = (text) => ({ role: "user", content: [{ type: "text", text }] });
+  const messages = [
+    { role: "system", content: "rules" },
+    { role: "assistant", content: "an earlier answer" },
+    user("Draw a sun"),
+  ];
+  for (let i = 0; i < 12; i++)
+    messages.push(
+      { role: "assistant", content: "round " + i, tool_calls: [{ id: i }] },
+      { role: "tool", tool_call_id: i, content: "x".repeat(4000) },
+      user("Updated screen"),
+    );
+  assert.equal(trim(messages, 2, 0), 0);
+  assert.equal(trim(messages, 2, 100000), 0);
+  const dropped = trim(messages, 2, 10000);
+  assert.ok(dropped > 0);
+  assert.ok(estimate(messages) <= 6000);
+  assert.equal(messages[1].content, "an earlier answer");
+  assert.equal(messages[2].content[0].text, "Draw a sun");
+  assert.match(messages[2].content[1].text, /left out/);
+  assert.equal(messages[3].role, "assistant");
+  assert.equal(messages[4].tool_call_id, messages[3].tool_calls[0].id);
+  assert.equal(messages.at(-3).content, "round 11");
+  // Four rounds always stay, however small the window.
+  trim(messages, 2, 10);
+  assert.equal(messages.filter((m) => m.role === "tool").length, 4);
+});

@@ -7,21 +7,13 @@ const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, narrateTool, validate, LocalCommands } = require("./commands");
 const timing = require("./step-timing");
-const { toolName } = require("./tasks");
-const { readTools } = require("./approvals");
 const persistence = require("./persistence");
+const { readOnly, stepName, asks, unchecked } = require("./task-run");
+const { DEFAULT_STEPS, estimate, trim } = require("./limits");
 
-// A native read (list_windows, get_window_state…) only looks. It never
-// counts as a step, so a model that checks its work isn't stopped for it.
-const readOnly = (batch) =>
-  Array.isArray(batch) &&
-  batch.length === 1 &&
-  batch[0]?.action === "cua" &&
-  readTools.has(toolName(batch[0]));
-// At most 30 steps that act, and 60 model requests in all. Running out ends
-// the task as "budget used up", and "continue" resumes it.
-const STEPS = 30,
-  REQUESTS = 60;
+// The step limit (limits.js) counts steps that act, with twice as many model
+// requests in all. Running out ends the task as "budget used up", and
+// "continue" resumes it.
 // Without the persistence layer (no persist option) the old limits apply.
 const LEGACY_STEPS = 20,
   LEGACY_REQUESTS = 40;
@@ -178,10 +170,16 @@ class ChatCompletions {
               );
       if (state) this.persist?.store?.begin(state);
       try {
-        const stepLimit = state ? STEPS : LEGACY_STEPS;
+        const stepLimit = state
+          ? (this.stepLimit ?? DEFAULT_STEPS)
+          : LEGACY_STEPS;
+        // Where the request sits, and what the provider counts beyond our
+        // estimate (tool schemas mostly).
+        const start = messages.length;
+        let overhead = 0;
         for (
           let i = 0;
-          i < (state ? REQUESTS : LEGACY_REQUESTS) && steps < stepLimit;
+          i < (state ? stepLimit * 2 : LEGACY_REQUESTS) && steps < stepLimit;
           i++
         ) {
           this.arm();
@@ -203,7 +201,9 @@ class ChatCompletions {
               { type: "image_url", image_url: { url } },
             ];
             messages.push({ role: "user", content });
+            if (state) trim(messages, start, this.contextWindow, overhead);
           }
+          const sent = estimate(messages);
           const driverTools = dialogue
             ? []
             : (await (this.nativeCatalog?.current?.() ??
@@ -270,6 +270,8 @@ class ChatCompletions {
                     out: usage?.completion_tokens,
                   },
                 });
+                if (usage?.prompt_tokens)
+                  overhead = Math.max(0, usage.prompt_tokens - sent);
                 this.usage?.(usage);
               },
             ),
@@ -282,11 +284,7 @@ class ChatCompletions {
             // After acting, a plain-text answer is a request to finish. A
             // question for the person passes through; anything else must pass
             // the done-checks first.
-            if (
-              state &&
-              (steps || state.steps) &&
-              !/\?\s*$/.test(message.content.trim())
-            ) {
+            if (state && (steps || state.steps) && !asks(message.content)) {
               state.note("answer", "");
               const verdict = await this.verifyDone(
                 state,
@@ -295,18 +293,26 @@ class ChatCompletions {
                 requestSignal,
               );
               if (turn.signal.aborted) return;
+              if (verdict.unavailable) {
+                state.status = "awaiting_user";
+                this.persist?.store?.event(state.id, "verify", {
+                  ok: false,
+                  unavailable: true,
+                });
+                timing.end({ answer: true, gate: "unavailable" });
+                this.done(
+                  unchecked(message.content, this.tr),
+                  true,
+                  "Check result",
+                );
+                return;
+              }
               if (!verdict.ok) {
                 messages.at(-1).content.splice(1);
                 if (state.retries++ >= persistence.RETRIES) {
                   state.status = "failed";
                   timing.end({ answer: true, gate: "not done" });
-                  this.done(
-                    "Not done: " +
-                      state.unmet().join("; ") +
-                      ". Say continue to keep going.",
-                    true,
-                    "Not done",
-                  );
+                  this.done(persistence.notDone(state), true, "Not done");
                   return;
                 }
                 this.persist?.store?.event(state.id, "verify", {
@@ -315,19 +321,14 @@ class ChatCompletions {
                 });
                 messages.push(message, {
                   role: "user",
-                  content:
-                    "Not finished. A reviewer checked the screen and these are unmet:\n" +
-                    verdict.critique +
-                    "\nKeep working on them. Do not claim success until you can see it.",
+                  content: persistence.sendBack(verdict),
                 });
                 continue;
               }
               this.persist?.store?.event(state.id, "verify", { ok: true });
               state.status = "done";
             } else if (state)
-              state.status = /\?\s*$/.test(message.content.trim())
-                ? "awaiting_user"
-                : "done";
+              state.status = asks(message.content) ? "awaiting_user" : "done";
             this.history = [
               ...this.history,
               { role: "user", content: text || "Previous spoken request" },
@@ -430,52 +431,38 @@ class ChatCompletions {
           ) {
             state.nudged = true;
             messages.at(-1).content.splice(1);
-            messages.push(
-              message,
-              ...replies(
-                () =>
-                  "Nothing ran. Call plan first with 1-6 checkable done-conditions and a short todo, then act.",
-              ),
-            );
+            messages.push(message, ...replies(() => persistence.planFirst));
+            continue;
+          }
+          if (state?.discards(batches[0])) {
+            messages.at(-1).content.splice(1);
+            messages.push(message, ...replies(() => persistence.keepShape));
             continue;
           }
           // The same action again and again is no progress: replan, then stop.
           const loop = state?.repeat(persistence.hash(batches[0]));
-          if (loop === "stop")
-            throw Error(
-              "Stopped · No progress. The same action kept being tried. Check the window and ask again.",
-            );
+          if (loop === "stop") throw Error(persistence.noProgress);
           if (loop === "replan") {
             messages.at(-1).content.splice(1);
-            messages.push(
-              message,
-              ...replies(
-                () =>
-                  "Nothing ran. That exact action was tried " +
-                  persistence.REPEATS +
-                  " times with no change. Replan: choose a different approach and rewrite your todo with plan.",
-              ),
-            );
+            messages.push(message, ...replies(() => persistence.replan));
             continue;
           }
-          const first = batches[0]?.[0] ?? batches[0];
-          const name =
-            first?.action === "cua"
-              ? toolName(first)
-              : first?.action || calls[0].function?.name;
           timing.note({ tool: calls[0].function?.name, calls: calls.length });
           if (!readOnly(batches[0])) {
             steps++;
             if (state) state.steps++;
           }
-          state?.note(name, message.content);
+          state?.note(
+            persistence.describe(batches[0], stepName),
+            message.content,
+          );
           // Write ahead: an intent with no matching done is an unknown outcome.
-          const key = persistence.hash([batches[0], state?.steps, Date.now()]);
-          this.persist?.store?.event(state?.id, "action_intent", {
-            tool: name,
-            key,
-            risk: persistence.riskOf(name, readOnly(batches[0])),
-          });
+          const key = persistence.logIntent(
+            this.persist?.store,
+            state,
+            batches[0],
+            { tool: stepName(batches[0][0]), read: readOnly(batches[0]) },
+          );
           const result = await timing.time("act", () => this.act(batches[0]));
           if (turn.signal.aborted) return;
           this.persist?.store?.event(state?.id, "action_done", { key });
@@ -493,15 +480,7 @@ class ChatCompletions {
             "Stopped · Step limit. 20 steps without finishing. Check the window and ask again.",
           );
         state.status = "paused";
-        throw Error(
-          "Stopped · Step limit. Budget used up after " +
-            state.steps +
-            " steps" +
-            (state.unmet().length
-              ? "; unmet: " + state.unmet().join("; ")
-              : "") +
-            ". Say continue to resume.",
-        );
+        throw Error(persistence.budget(state));
       } catch (e) {
         if (state) state.status = turn.signal.aborted ? "paused" : "failed";
         throw e;
@@ -524,55 +503,40 @@ class ChatCompletions {
   // The done-gate for "finish": file checks first, then a fresh screenshot and
   // a separate, sceptical judge call for the rest.
   verifyDone(state, claim, signal) {
-    const { label } = this.constructor;
     const endpoint = this.constructor.endpoint ?? this.endpoint;
-    this.status("Checking the result…");
-    const judge = async (conditions) => {
-      const unknown = (why) =>
-        conditions.map(() => ({ met: false, evidence: why }));
+    this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
+    const ask = async ({ system, prompt }) => {
       const url = await this.frame();
-      if (signal.aborted) return unknown("Stopped.");
-      if (!url) return unknown("No fresh screenshot to check.");
-      try {
-        const res = await requestModel(this.request, endpoint, {
-          method: "POST",
-          redirect: "error",
-          signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
-          headers: {
-            ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
-            "Content-Type": "application/json",
-            ...this.constructor.headers,
-          },
-          body: JSON.stringify({
-            model: this.model,
-            messages: [
-              { role: "system", content: persistence.judgeSystem },
-              {
-                role: "user",
-                content: [
-                  {
-                    type: "text",
-                    text: persistence.judgePrompt(state, claim, conditions),
-                  },
-                  { type: "image_url", image_url: { url } },
-                ],
-              },
-            ],
-            ...this.options?.(),
-          }),
-        });
-        if (!res.ok) return unknown(label + " could not review the result.");
-        const body = await res.json();
-        return persistence.parseVerdicts(
-          body?.choices?.[0]?.message?.content,
-          conditions.length,
-        );
-      } catch (e) {
-        if (signal.aborted) throw e;
-        return unknown("The review did not complete.");
-      }
+      if (signal.aborted || !url) return null;
+      const res = await requestModel(this.request, endpoint, {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+        headers: {
+          ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
+          "Content-Type": "application/json",
+          ...this.constructor.headers,
+        },
+        body: JSON.stringify({
+          model: this.model,
+          messages: [
+            { role: "system", content: system },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: prompt },
+                { type: "image_url", image_url: { url } },
+              ],
+            },
+          ],
+          ...this.options?.(),
+        }),
+      });
+      if (!res.ok) return null;
+      const body = await res.json();
+      return body?.choices?.[0]?.message?.content;
     };
-    return persistence.gate(state, { judge });
+    return persistence.review(state, claim, ask, signal);
   }
   failure(error) {
     const text = requestFailure(error);

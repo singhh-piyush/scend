@@ -4,6 +4,7 @@ const { modelFetch } = require("./model-fetch");
 const { TaskLog } = require("./task-log");
 const { SessionMemory, memoryCommand } = require("./session-memory");
 const { TaskStore, resumeRequest } = require("./persistence");
+const { limits } = require("./limits");
 const { performance } = require("node:perf_hooks");
 const {
   app,
@@ -1282,6 +1283,8 @@ function settings() {
     preferences: config.preferences || "",
     memories: config.memories || {},
     slow: !!config.slow,
+    stepLimit: config.stepLimit || 0,
+    contextWindow: config.contextWindow || 0,
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
     showCursor: config.showCursor !== false,
@@ -3131,6 +3134,7 @@ function connect() {
     },
     needsScreen: () => guard.resultPending,
     model: modelSettings(config, providerEnv)[mode],
+    ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     speed: config.speed,
     selected: (model) => ui("model", model),

@@ -3,12 +3,22 @@ const native = require("./driver-tools");
 const WebSocket = require("ws");
 const { isDeepStrictEqual } = require("node:util");
 const { setTimeout: delay } = require("node:timers/promises");
-const { validate, modelSteps, local, trimSentence } = require("./commands");
+const {
+  tool,
+  narrateTool,
+  validate,
+  modelSteps,
+  local,
+  trimSentence,
+} = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { recoverIdle, ready } = require("./live-recovery");
 const { SpeechOnset } = require("./speech");
 const { google, router } = require("./gemini-wire");
 const { liveModels } = require("./providers");
+const { planTool, budget } = require("./persistence");
+const { TaskRun, guide, unchecked } = require("./task-run");
+const { geminiReview } = require("./gemini-review");
 
 const jpeg = "data:image/jpeg;base64,";
 const frameInterval = 1000;
@@ -122,8 +132,9 @@ class Gemini {
     this.wire = (this.direct ? google : router)(
       key,
       this.model,
-      this.preferences,
+      [this.preferences, this.persist && guide].filter(Boolean).join("\n"),
       this.speaker ? this.replyVoice : undefined,
+      this.contextWindow,
     );
     this.rate = this.wire.rate;
     this.seen = new Set();
@@ -169,7 +180,14 @@ class Gemini {
           (await (this.nativeCatalog.ready ?? this.nativeCatalog));
         if (!current()) return;
         this.tools = tools;
-        this.send(this.wire.setup(this.handle, this.tools));
+        this.send(
+          this.wire.setup(
+            this.handle,
+            this.persist
+              ? [...(tools ?? [tool, narrateTool]), planTool]
+              : this.tools,
+          ),
+        );
       };
       this.finishConnect = resolve;
       this.timeout = setTimeout(
@@ -320,13 +338,18 @@ class Gemini {
     )
       this.barge();
   }
-  begin() {
+  begin(text) {
     this.speaker?.(null);
     this.turn?.controller.abort();
     const turn = (this.turn = {
       rounds: 0,
       reply: "",
       controller: new AbortController(),
+      run: TaskRun.start(this, text),
+    });
+    // Every way a turn can end aborts it. An unfinished task stays resumable.
+    turn.controller.signal.addEventListener("abort", () => turn.run?.close(), {
+      once: true,
     });
     this.arm();
     this.prepare?.();
@@ -364,7 +387,7 @@ class Gemini {
   }
   async ask(text) {
     if (this.closed) return;
-    const turn = this.begin();
+    const turn = this.begin(text);
     turn.preparing = true;
     await this.connect();
     if (this.turn !== turn) return;
@@ -379,7 +402,7 @@ class Gemini {
     turn.observed = true;
     turn.preparing = false;
     for (const message of this.wire.text(
-      hint ? hint + "\n" + text : text,
+      [hint, turn.run?.note(), text].filter(Boolean).join("\n"),
       data,
     ))
       this.send(message);
@@ -463,6 +486,7 @@ class Gemini {
         ? (turn.heard || "") + e.transcript
         : e.transcript;
       this.expect(turn, turn.heard);
+      turn.run?.hear(turn.heard);
       this.goalKnown?.(turn.heard);
       if (!turn.rounds) this.deadline(turn);
     }
@@ -495,14 +519,94 @@ class Gemini {
         return;
       }
       if (turn.pending) return;
-      turn.controller.abort();
-      this.turn = null;
-      clearTimeout(this.timer);
       const answer = turn.reply.trim();
-      if (answer || turn.played) this.done(answer || "Voice reply");
-      else unconfirmed(this, turn.rounds);
-      this.renewIfIdle();
+      if (
+        (answer || turn.played) &&
+        !turn.builtin &&
+        !turn.target &&
+        turn.run?.needsReview(answer)
+      )
+        return this.review(turn, answer);
+      this.finish(turn, () => {
+        if (answer || turn.played) this.done(answer || "Voice reply");
+        else unconfirmed(this, turn.rounds);
+      });
     }
+  }
+  finish(turn, report) {
+    turn.controller.abort();
+    this.turn = null;
+    clearTimeout(this.timer);
+    report();
+    this.renewIfIdle();
+  }
+  // The model says it is done. Check that on a fresh screen before showing it.
+  async review(turn, answer) {
+    const { run, controller } = turn;
+    // Late calls wait for their acknowledgement, as during an action.
+    turn.pending = new Set();
+    clearTimeout(this.timer);
+    this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
+    this.arm();
+    const data = await this.screen.update(this.direct);
+    if (this.turn !== turn) return;
+    const frame = this.screen.previous;
+    const result = await run.review(
+      answer || "Done.",
+      ({ system, prompt }) =>
+        geminiReview({
+          Socket: this.Socket,
+          wire: this.wire,
+          direct: this.direct,
+          frame,
+          system,
+          prompt,
+          signal: controller.signal,
+        }),
+      controller.signal,
+    );
+    if (this.turn !== turn) return;
+    if (!result.again)
+      return this.finish(turn, () => {
+        const message = result.message || "Voice reply";
+        this.done(
+          result.unchecked ? unchecked(message, this.tr) : message,
+          false,
+          result.outcome,
+        );
+      });
+    turn.pending = null;
+    turn.reply = "";
+    turn.played = false;
+    turn.followup = false;
+    turn.toolTurn = false;
+    // A fixed step may need the same input as the last one before the check.
+    turn.previous = null;
+    turn.skipped = false;
+    this.deadline(turn);
+    if (turn.deferred) {
+      for (const message of this.wire.results(turn.deferred, data, true))
+        this.send(message);
+      turn.deferred = null;
+    }
+    for (const message of this.wire.text(result.again, data))
+      this.send(message);
+  }
+  // Answers calls that sent no input, with the current screen.
+  async answerCalls(turn, results) {
+    turn.reply = "";
+    turn.played = false;
+    turn.toolTurn = this.direct;
+    turn.followup = false;
+    turn.pending = new Set(results.map((r) => r.id));
+    const data = await this.screen.update(this.direct);
+    if (this.turn !== turn) return;
+    if (turn.deferred) results.push(...turn.deferred);
+    turn.deferred = null;
+    turn.pending = null;
+    results.at(-1).response.output += "\n" + turn.run.note();
+    this.deadline(turn);
+    for (const message of this.wire.results(results, data)) this.send(message);
   }
   renewIfIdle() {
     if (!this.renew || this.turn || this.speaking || this.closed) return;
@@ -512,6 +616,25 @@ class Gemini {
   }
   async execute(turn, calls) {
     if (calls.every((c) => this.seen.has(c.id))) return;
+    const { run } = turn;
+    const limit = run?.calls ?? 20;
+    // plan only writes the contract and todo list. It never acts.
+    const plans = [];
+    if (run) {
+      for (const { id, name, args } of calls) {
+        if (name !== planTool.name || this.seen.has(id)) continue;
+        if (typeof id !== "string" || !id || turn.rounds >= limit)
+          throw Error("Invalid Gemini Live tool call.");
+        this.seen.add(id);
+        turn.rounds++;
+        plans.push({ id, name, response: { output: run.plan(args) } });
+      }
+      calls = calls.filter((c) => c.name !== planTool.name);
+      if (turn.pending) (turn.deferred ??= []).push(...plans);
+      else if (!calls.length && plans.length)
+        return this.answerCalls(turn, plans);
+      if (!calls.length) return;
+    }
     const single = !!(turn.builtin || turn.target);
     // Do not queue actions planned against an obsolete frame. Acknowledge
     // their IDs alongside the active tool's result and one fresh observation.
@@ -522,7 +645,7 @@ class Gemini {
           typeof id !== "string" ||
           !id ||
           !native.supports(this.tools, name) ||
-          turn.rounds >= 20
+          turn.rounds >= limit
         )
           throw Error("Invalid Gemini Live tool call.");
         this.seen.add(id);
@@ -537,8 +660,8 @@ class Gemini {
       }
       return;
     }
-    if (turn.rounds + calls.length > 20)
-      throw Error("Paused. Ask to continue.");
+    if (turn.rounds + calls.length > limit)
+      throw Error(run ? budget(run.ensure()) : "Paused. Ask to continue.");
     const ids = new Set();
     const batches = calls.map((c) => {
       if (
@@ -626,6 +749,22 @@ class Gemini {
       this.renewIfIdle();
       return;
     }
+    // Nothing in the group runs when one part of it must not.
+    let held;
+    if (run && !single && !repeat)
+      for (const steps of batches) if ((held ??= run.hold(steps))) break;
+    if (held) {
+      for (const id of ids) this.seen.add(id);
+      turn.rounds += calls.length;
+      return this.answerCalls(turn, [
+        ...plans,
+        ...calls.map(({ id, name }) => ({
+          id,
+          name,
+          response: { output: held },
+        })),
+      ]);
+    }
     turn.previous = batches;
     turn.skipped = repeat;
     turn.pending = ids;
@@ -633,7 +772,7 @@ class Gemini {
     turn.followup = false;
     turn.rounds += calls.length;
     for (const id of ids) this.seen.add(id);
-    const results = [];
+    const results = [...plans];
     let needsObservation = false;
     try {
       // Live audio has no initial text turn. Keep the first lookup local.
@@ -653,12 +792,15 @@ class Gemini {
               { action: "label", text: turn.target, ...point },
             ]);
         }
+        const key =
+          run && !skip && !single ? run.intent(input, turn.reply) : null;
         const output = needsObservation
           ? "Skipped. Inspect the updated screen and plan the remaining steps."
           : skip
             ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."
             : await this.act(input);
         if (this.turn !== turn) return;
+        if (key) run.acted(key);
         // Separate tool calls in a single event were planned on one frame.
         // Never let one spill into a new window or an unverified result.
         if (
@@ -698,6 +840,7 @@ class Gemini {
       turn.deferred = null;
       const feedback = results.at(-1).response;
       if (hint) feedback.output += "\n" + hint;
+      if (run?.state) feedback.output += "\n" + run.note();
       const goal = turn.request || turn.heard;
       if (goal && goal.length <= 2048) feedback.task = goal;
       // Narration produced before the result cannot confirm its outcome.

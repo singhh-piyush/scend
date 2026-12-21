@@ -284,3 +284,79 @@ test("continue is recognised and a resume seeds the contract", async (t) => {
   assert.match(JSON.stringify(body.messages), /\[ \] A sun with rays/);
   assert.match(JSON.stringify(body.messages), /Resumed: look at the screen/);
 });
+
+const drag = { action: "drag", x: 500, y: 300, toX: 500, toY: 200 };
+const press = (text) => ({ action: "press", text });
+test("Escape right after a drag is held once, because it can delete the shape", async (t) => {
+  const state = new p.TaskState("Draw a sun");
+  assert.equal(state.discards([press("escape")]), false);
+  assert.equal(state.discards([drag, { action: "wait" }]), false);
+  assert.equal(state.discards([press("escape")]), true);
+  assert.equal(state.discards([press("escape")]), false, "sent again: it runs");
+  assert.equal(state.discards([drag, press("esc")]), true);
+  assert.equal(state.discards([drag]), false);
+  assert.equal(
+    state.discards([{ action: "click", x: 1, y: 1 }, press("escape")]),
+    false,
+    "a click elsewhere commits the shape",
+  );
+  assert.equal(state.discards([drag]), false);
+  assert.equal(
+    state.discards([
+      {
+        action: "cua",
+        text: '{"tool":"press_key","arguments":{"key":"escape"}}',
+      },
+    ]),
+    true,
+  );
+
+  // The run from 21 December: rays, Escape, then Done.
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(t, store, [
+    call("plan", { conditions: ["A sun with rays"] }),
+    call("desktop", { steps: [drag, drag] }),
+    call("desktop", { steps: [press("escape")] }),
+    text("Drew a sun."),
+  ]);
+  f.judge.push({ met: true, evidence: "12 rays" });
+  await f.client.ask("Open Paint and draw a sun");
+  assert.deepEqual(f.acts, [[drag, drag]]);
+  assert.equal(f.done[0].message, "Drew a sun.");
+});
+
+test("a reviewer that fails leaves finished work alone", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(t, store, [
+    call("plan", { conditions: ["A sun with rays"] }),
+    call("desktop", click),
+    text("Drew a sun."),
+  ]);
+  const { request } = f.client;
+  let failed = 0;
+  f.client.request = async (url, options) =>
+    JSON.parse(options.body).tools
+      ? request(url, options)
+      : (failed++, new Response("", { status: 400 }));
+  await f.client.ask("Draw a sun in Paint");
+  assert.equal(failed, 2);
+  assert.equal(f.acts.length, 1);
+  assert.equal(f.done[0].outcome, "Check result");
+  assert.match(f.done[0].message, /^Drew a sun\.\n\nScend couldn’t check/);
+  assert.equal(store.resumable().status, "awaiting_user");
+});
+
+test("the reviewer and the log learn about keys that can remove work", (t) => {
+  assert.equal(
+    p.describe([drag, drag, press("primary+z"), press("a")]),
+    "drag x2, press primary+z, press",
+  );
+  const store = new p.TaskStore(tmp(t));
+  const state = new p.TaskState("x");
+  store.begin(state);
+  p.logIntent(store, state, [press("Escape"), press("a")], {
+    tool: "press",
+    read: false,
+  });
+  assert.deepEqual(store.unknown(state.id)[0].pressed, ["escape"]);
+});

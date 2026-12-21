@@ -3,7 +3,8 @@
 // of the context, and a write-ahead log plus a snapshot let "continue" resume
 // the last unfinished task after a stop or a restart. Everything stays local.
 // The log never holds typed text, screenshots or keys, only tool names, a risk
-// class and a hash that identifies each action.
+// class, a hash that identifies each action, and a few named keys that can
+// undo work (Escape, Delete, Ctrl+Z).
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -50,11 +51,15 @@ const planTool = {
         maxItems: MAX_TODO,
         items: { type: "string" },
       },
+      goal: {
+        type: "string",
+        description: "Only for a spoken request: the request in their words.",
+      },
     },
   },
 };
 
-const guide = `Finish what you start. Before your first action, call plan with 1-6 checkable done-conditions and a short todo list. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
+const guide = `Finish what you start. Before your first action, call plan with 1-6 checkable done-conditions and a short todo list. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
 
 const clip = (value, n) =>
   typeof value === "string"
@@ -108,6 +113,65 @@ function riskOf(name, isRead) {
   return risky.test(String(name)) ? "irreversible" : "reversible";
 }
 
+// What the model is told when its steps did not run, or did not finish.
+const planFirst =
+  "Nothing ran. Call plan first with 1-6 checkable done-conditions and a short todo, then act.";
+const replan =
+  "Nothing ran. That exact action was tried " +
+  REPEATS +
+  " times with no change. Replan: choose a different approach and rewrite your todo with plan.";
+const keepShape =
+  "Nothing ran. Escape right after a drag can delete the shape you just drew, as in Paint. A shape that is still selected is fine: leave it, or choose another tool to deselect it. Send Escape again only if you want to cancel that drag.";
+const noProgress =
+  "Stopped · No progress. The same action kept being tried. Check the window and ask again.";
+const sendBack = (verdict) =>
+  "Not finished. A reviewer checked the screen and these are unmet:\n" +
+  verdict.critique +
+  "\nFix only these. Leave everything that is already right as it is: do not undo, delete or redo it. Do not claim success until you can see it.";
+const notDone = (state) =>
+  "Not done: " + state.unmet().join("; ") + ". Say continue to keep going.";
+function budget(state) {
+  const unmet = state.unmet();
+  return (
+    "Stopped · Step limit. Budget used up after " +
+    state.steps +
+    " steps" +
+    (unmet.length ? "; unmet: " + unmet.join("; ") : "") +
+    ". Say continue to resume."
+  );
+}
+
+// Keys that can remove finished work. Only these are ever named in the log.
+const undoing = /^(?:esc|escape|delete|backspace|(?:primary|ctrl)\+[zx])$/i;
+const escapes = (step) =>
+  step?.action === "press"
+    ? /^esc(?:ape)?$/i.test(String(step.text).trim())
+    : step?.action === "cua" &&
+      /"keys?"\s*:\s*\[?\s*"esc(?:ape)?"/i.test(String(step.text));
+const drags = (step) =>
+  step?.action === "drag" ||
+  (step?.action === "cua" && /"tool"\s*:\s*"drag"/.test(String(step.text)));
+// Steps that send no input leave the last shape as it was.
+const passive = (step) =>
+  /^(?:wait|label|box|line|move|narrate\w*)$/.test(step?.action) ||
+  (step?.action === "cua" &&
+    /"tool"\s*:\s*"(?:get_|list_|verify_)/.test(String(step.text)));
+
+// One line for the reviewer, such as "drag x6, press escape".
+function describe(steps, name = (step) => step?.action || "") {
+  const parts = [];
+  for (const step of steps) {
+    const text =
+      name(step) +
+      (step?.action === "press" && undoing.test(step.text)
+        ? " " + step.text
+        : "");
+    if (parts.at(-1)?.text === text) parts.at(-1).n++;
+    else parts.push({ text, n: 1 });
+  }
+  return parts.map(({ text, n }) => text + (n > 1 ? " x" + n : "")).join(", ");
+}
+
 class TaskState {
   id = null;
   status = "running";
@@ -121,6 +185,8 @@ class TaskState {
   nudged = false;
   last = null;
   run = 0;
+  fresh = false;
+  warned = false;
   constructor(goal, platform = {}) {
     this.goal = clip(goal, 2000);
     this.platform = platform;
@@ -178,6 +244,21 @@ class TaskState {
     this.last = null;
     return ++this.replans >= REPLANS ? "stop" : "replan";
   }
+  // True when these steps would press Escape on a shape drawn just before.
+  // The model hears about it once; the same key sent again goes through.
+  discards(steps) {
+    let fresh = this.fresh;
+    for (const step of steps) {
+      if (drags(step)) fresh = true;
+      else if (escapes(step)) {
+        if (fresh && !this.warned) return (this.warned = true);
+        fresh = false;
+      } else if (!passive(step)) fresh = false;
+    }
+    this.fresh = fresh;
+    this.warned = false;
+    return false;
+  }
   // The block kept at the end of the context, rebuilt each round.
   block() {
     const lines = ["Task state (" + this.steps + " steps used):"];
@@ -228,24 +309,34 @@ function judgePrompt(state, claim, conditions = state.contract) {
     "The attached image is the screen now.",
   ].join("\n");
 }
-const judgeSystem = `You review whether a desktop task is really finished. Be sceptical: agents often claim success they did not check. Mark a condition met only when the screenshot shows direct evidence for it right now. A claim in the agent's own words is not evidence. A requested object must have its named parts (a sun needs rays, not just a circle). Reply with JSON only: {"verdicts":[{"met":true|false,"evidence":"what you see, or what is missing"}]} with one entry per condition, in order.`;
+const judgeSystem = `You review whether a desktop task is really finished. Be sceptical: agents often claim success they did not check. Mark a condition met only when the screenshot shows direct evidence for it right now. A claim in the agent's own words is not evidence. A requested object must have its named parts (a sun needs rays, not just a circle). If the last steps include a key that can remove work (escape, delete, undo), look for a missing part before you mark anything met. Reply with JSON only: {"verdicts":[{"met":true|false,"evidence":"what you see, or what is missing"}]} with one entry per condition, in order.`;
 
-function parseVerdicts(text, count) {
-  let list = [];
+// null when the reply holds no verdicts at all.
+function readVerdicts(text, count) {
+  let list;
   try {
     const start = String(text).indexOf("{");
     const end = String(text).lastIndexOf("}");
     const data = JSON.parse(String(text).slice(start, end + 1));
     if (Array.isArray(data.verdicts)) list = data.verdicts;
   } catch {
-    // An unreadable verdict counts as not confirmed.
+    // Handled below.
   }
+  if (!list?.length) return null;
   return Array.from({ length: count }, (_, i) => ({
     met: list[i]?.met === true && clip(list[i]?.evidence, 200).length > 0,
     evidence:
       clip(list[i]?.evidence, 200) || "The reviewer did not confirm this.",
   }));
 }
+
+// An unreadable verdict counts as not confirmed.
+const parseVerdicts = (text, count) =>
+  readVerdicts(text, count) ??
+  Array.from({ length: count }, () => ({
+    met: false,
+    evidence: "The reviewer did not confirm this.",
+  }));
 
 // finish is a request. Deterministic checks win, the judge covers the rest.
 async function gate(state, { exists = fileExists, judge }) {
@@ -259,6 +350,9 @@ async function gate(state, { exists = fileExists, judge }) {
   });
   if (open.length) {
     const verdicts = await judge(open.map((i) => state.contract[i]));
+    // No review is not a failed review. Sending the model back would make it
+    // change work that may be finished.
+    if (!verdicts) return { ok: false, unavailable: true, unmet: [] };
     open.forEach((i, k) => {
       state.contract[i].met = !!verdicts[k]?.met;
       state.contract[i].evidence = verdicts[k]?.evidence || "";
@@ -270,6 +364,41 @@ async function gate(state, { exists = fileExists, judge }) {
     unmet: failed.map((c) => c.text),
     critique: failed.map((c) => "- " + c.text + ": " + c.evidence).join("\n"),
   };
+}
+
+// Runs the gate with a separate reviewer. ask({ system, prompt }) returns the
+// reviewer's text. A failed or unreadable reply is tried once more.
+function review(state, claim, ask, signal) {
+  return gate(state, {
+    judge: async (conditions) => {
+      const prompt = judgePrompt(state, claim, conditions);
+      for (let i = 0; i < 2 && !signal?.aborted; i++) {
+        try {
+          const text = await ask({ system: judgeSystem, prompt });
+          const verdicts = readVerdicts(text, conditions.length);
+          if (verdicts) return verdicts;
+        } catch {
+          // Tried again, then reported as unavailable.
+        }
+      }
+      return null;
+    },
+  });
+}
+
+// Written before the steps run. Returns the key that confirms them.
+function logIntent(store, state, steps, { tool, read }) {
+  const key = hash([steps, state?.steps, Date.now()]);
+  const pressed = steps
+    .filter((s) => s?.action === "press" && undoing.test(s.text))
+    .map((s) => s.text.toLowerCase());
+  store?.event(state?.id, "action_intent", {
+    tool,
+    key,
+    risk: riskOf(tool, read),
+    ...(pressed.length ? { pressed } : {}),
+  });
+  return key;
 }
 
 class TaskStore {
@@ -416,6 +545,16 @@ module.exports = {
   judgeSystem,
   parseVerdicts,
   gate,
+  review,
+  logIntent,
+  describe,
+  planFirst,
+  replan,
+  keepShape,
+  noProgress,
+  sendBack,
+  notDone,
+  budget,
   TaskStore,
   resumeRequest,
 };
