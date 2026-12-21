@@ -695,14 +695,17 @@ class Gemini {
       turn.rounds += calls.length;
       turn.toolTurn = this.direct;
       turn.followup = false;
-      const results = calls.map(({ id, name }) => ({
-        id,
-        name,
-        response: {
-          output:
-            "No actions ran in this batch. Use visit with a public HTTPS homepage only, or launch with an installed app name. If unsure, ask for clarification.",
-        },
-      }));
+      const results = [
+        ...plans,
+        ...calls.map(({ id, name }) => ({
+          id,
+          name,
+          response: {
+            output:
+              "No actions ran in this batch. Use visit with a public HTTPS homepage only, or launch with an installed app name. If unsure, ask for clarification.",
+          },
+        })),
+      ];
       for (const message of this.wire.results(
         results,
         this.screen.previous.slice(jpeg.length),

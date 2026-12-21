@@ -313,6 +313,7 @@ class Live {
     this.started = null;
     if (!this.rounds) this.seen = new Set();
     this.pending = true;
+    this.held = false;
     this.played = false;
     this.reply = "";
     this.send("response.create", {
@@ -376,7 +377,8 @@ class Live {
       let result;
       if (plan) result = run.plan(planArguments(call));
       else if (skip) result = skipped;
-      else if (!(result = run?.hold(steps))) {
+      else if ((result = run?.hold(steps))) this.held = true;
+      else {
         const key = run?.intent(steps, this.reply);
         result = await this.act(steps);
         if (key && !this.closed && g === this.generation) run.acted(key);
@@ -655,7 +657,8 @@ class Live {
             await this.started.work;
           else await this.perform(call, g, skip);
           if (this.closed || g !== this.generation) return;
-          skip ||= !!this.needsScreen?.();
+          // Later calls assumed the held one had run.
+          skip ||= this.held || !!this.needsScreen?.();
         }
         await this.respond(g);
       }

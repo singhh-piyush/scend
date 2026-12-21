@@ -345,6 +345,7 @@ class Subscription {
       audio = null;
     }
     if (this.localVoice && text) this.goalKnown?.(text);
+    this.endRun();
     const run = TaskRun.start(this, text);
     this.run = run;
     this.status("Looking…");

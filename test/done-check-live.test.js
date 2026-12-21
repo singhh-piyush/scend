@@ -422,3 +422,58 @@ test("a chosen context window reaches each connection", async (t) => {
     assert.equal(setup.truncation ?? setup.config, undefined);
   }
 });
+
+test("Realtime skips the calls planned after a held one", async (t) => {
+  const { bot, log, ws } = await realtime(t);
+  await bot.ask("Draw a line");
+  await settle();
+  const drag = { action: "drag", x: 1, y: 1, toX: 9, toY: 9 };
+  const call = (id, step) => ({
+    type: "function_call",
+    call_id: id,
+    name: "desktop",
+    arguments: JSON.stringify({ steps: [step] }),
+  });
+  const { turn } = ws.sent.at(-1).response.metadata;
+  ws.message({
+    type: "response.done",
+    response: {
+      status: "completed",
+      metadata: { turn },
+      output: [
+        { ...call("p", drag), name: "plan", arguments: JSON.stringify(plan) },
+        call("a", drag),
+        call("b", { action: "press", text: "escape" }),
+        call("c", { action: "click", x: 5, y: 5 }),
+      ],
+    },
+  });
+  await settle();
+  assert.deepEqual(log.errors, []);
+  assert.deepEqual(log.acts, [[drag]]);
+  const outputs = ws.sent
+    .filter((m) => m.item?.type === "function_call_output")
+    .map((m) => m.item.output);
+  assert.equal(outputs.length, 4);
+  assert.match(outputs[2], /Escape right after a drag/);
+  assert.match(outputs[3], /^Not executed/);
+});
+test("Gemini answers a plan sent together with a rejected destination", async (t) => {
+  const { bot, log, ws } = await gemini(t);
+  await bot.ask("Open the site");
+  const visit = { steps: [{ action: "visit", text: "http://127.0.0.1" }] };
+  ws.message({
+    toolCall: {
+      functionCalls: [
+        { id: "p", name: "plan", args: plan },
+        { id: "v", name: "desktop", args: visit },
+      ],
+    },
+  });
+  await settle();
+  assert.deepEqual(log.errors, []);
+  assert.deepEqual(
+    ws.sent.at(-1).toolResponse.functionResponses.map((r) => r.id),
+    ["p", "v"],
+  );
+});
