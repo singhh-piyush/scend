@@ -5,12 +5,17 @@
 //   - the app in front when the task started
 //   - apps the request names ("in Calculator", "open Word")
 //   - apps the task itself opened
-// Input to any other app asks once for that app, at every approval level.
-// So do system-wide shortcuts (Win+D, Alt+Tab), which act outside any app.
+// With "Ask for risky actions", input to any other app asks once for that
+// app. So do system-wide shortcuts (Win+D, Alt+Tab), which act outside any
+// app. Auto mode goes on by itself and asks only where a mistake would last
+// (autoAsks below).
 //
 // Without this, a model that loses its window clicks whatever is in front:
 // on 19 Dec 2026 a failed File Explorer launch led to clicks in Chrome,
 // Firefox and Word, and Win+D, with no card.
+const fs = require("node:fs");
+const path = require("node:path");
+const { namedFolders } = require("../folders");
 
 // Process names (lowercase, no .exe) and the words people use for them.
 const spoken = {
@@ -132,16 +137,30 @@ function namedPaths(goal) {
 // The file or folder name a window's title shows: "note.txt" in
 // "*note.txt - Notepad", "scend-bench" in "scend-bench and 2 more tabs -
 // File Explorer".
-function titleName(title) {
+const titleName = (title) => key(titleText(title));
+function titleText(title) {
   let t = String(title || "")
     .replace(/^\*+/u, "")
     .trim();
   const cut = t.lastIndexOf(" - ");
   if (cut > 0) t = t.slice(0, cut);
-  return key(t.replace(/\s+and \d+ more tabs?$/iu, ""));
+  return t.replace(/\s+and \d+ more tabs?$/iu, "").trim();
 }
 
 const explorerIds = new Set(["explorer", "fileexplorer"]);
+const isExplorer = (app) =>
+  [app?.id, app?.name].some((n) => explorerIds.has(key(n)));
+
+// A real folder directly inside `dir`, not a link to somewhere else.
+function folderIn(dir, name) {
+  if (!name || /[\\/:]/u.test(name) || /^\.+$/u.test(name)) return null;
+  const full = path.join(dir, name);
+  try {
+    return fs.lstatSync(full).isDirectory() ? full : null;
+  } catch {
+    return null;
+  }
+}
 
 // A request that opens an app ("Open Calculator and …") wants a window of
 // its own, not one the person already had open.
@@ -151,8 +170,7 @@ class TaskApps {
   // `before`: handles of the windows open when the task started, or
   // undefined where Scend can't list windows (then only apps count).
   constructor(goal = "", before) {
-    this.goal = key(goal);
-    this.paths = namedPaths(this.goal);
+    this.setGoal(goal);
     this.allowed = new Set();
     this.opened = new Set();
     this.before = before ? new Set(before) : null;
@@ -164,10 +182,32 @@ class TaskApps {
     // What the person declined. Another route to it is declined too.
     this.declined = { apps: new Set(), windows: new Set(), closes: new Set() };
     this.declinedSystem = false;
+    // The folders File Explorer windows showed inside a folder the request
+    // names, by window handle.
+    this.places = new Map();
   }
   setGoal(goal) {
+    if (this.said === goal) return;
+    this.said = goal;
+    this.folders = null; // read from disk when first needed
     this.goal = key(goal);
     this.paths = namedPaths(this.goal);
+  }
+  // The task ended with these windows open: the ones that came up during it.
+  end(windows) {
+    this.left = this.before
+      ? (windows || []).filter((hwnd) => !this.before.has(hwnd))
+      : [];
+  }
+  // This task continues an earlier one ("continue", "do that again"), so the
+  // windows and apps that one opened are still the task's, not the person's.
+  // Its approvals don't carry over.
+  resume(earlier) {
+    for (const hwnd of earlier.left || []) this.before?.delete(hwnd);
+    for (const name of earlier.opened) this.opened.add(name);
+    for (const hwnd of earlier.left || [])
+      if (earlier.places.has(hwnd))
+        this.places.set(hwnd, earlier.places.get(hwnd));
   }
   // Was this window open before the task? Unknown counts as no: the app
   // check still applies.
@@ -193,12 +233,37 @@ class TaskApps {
   pathWindow(win) {
     const { hwnd, app, title } = win;
     if (!app || frame(app) || isShell(app)) return false;
-    const explorer = [app.id, app.name].some((n) => explorerIds.has(key(n)));
+    const explorer = isExplorer(app);
     const appeared =
       !!this.before && Number.isSafeInteger(hwnd) && !this.before.has(hwnd);
     if (!explorer && !appeared) return false;
     const name = titleName(title);
     return !!name && this.paths.has(name);
+  }
+  // A File Explorer window inside a folder the request names. Titles show
+  // only a folder's own name, so follow the window down one folder at a time
+  // from the named one. A window the person already had open counts only once
+  // it has shown the named folder: its "src" could be any other "src".
+  folderWindow({ hwnd, app, title }) {
+    if (!isExplorer(app) || !Number.isSafeInteger(hwnd)) return false;
+    const name = titleText(title);
+    if (!name) return false;
+    this.folders ??= namedFolders(this.said);
+    const seen = this.places.get(hwnd) || [];
+    const enter = (dir) => {
+      if (!seen.includes(dir)) this.places.set(hwnd, [...seen, dir]);
+      return true;
+    };
+    for (const dir of this.folders)
+      if (path.basename(dir).toLowerCase() === name.toLowerCase())
+        return enter(dir);
+    const appeared = !!this.before && !this.before.has(hwnd);
+    for (const dir of [...seen, ...(appeared ? this.folders : [])]) {
+      if (path.basename(dir).toLowerCase() === name.toLowerCase()) return true;
+      const inside = folderIn(dir, name);
+      if (inside) return enter(inside);
+    }
+    return false;
   }
   // The request names a window that was already open: by a part of its
   // title ("scend-bench", "note.txt"), or by its app when it doesn't ask to
@@ -215,6 +280,7 @@ class TaskApps {
     if (!win) return false;
     const { hwnd, app, title } = win;
     if (app?.self) return true;
+    if (this.folderWindow(win)) return true;
     if (!this.allows(app)) return this.pathWindow(win);
     if (!this.existed(hwnd) || this.windows.has(hwnd)) return true;
     return this.names(app, title);
@@ -332,6 +398,55 @@ function launchShortcut(keys, platform = process.platform) {
   return launchKeys[parts[1 - win]] ?? null;
 }
 
+// System shortcuts that only switch, arrange or show windows, or open Start,
+// Search or File Explorer. Others can run a command (Win+R), lock the PC
+// (Win+L) or reach the power menu (Win+X).
+const gentleKeys = new Set(
+  "tab d m e i s q a n h v home up down left right 1 2 3 4 5 6 7 8 9 0".split(
+    " ",
+  ),
+);
+function gentleShortcut(keys) {
+  const parts = (Array.isArray(keys) ? keys : String(keys || "").split("+"))
+    .map((k) => key(k))
+    .filter(Boolean);
+  const meta = (p) => ["meta", "win", "windows", "super"].includes(p);
+  const rest = parts.filter((p) => !meta(p) && p !== "shift");
+  if (parts.some(meta))
+    return !rest.length || (rest.length === 1 && gentleKeys.has(rest[0]));
+  if (rest.length !== 2) return false;
+  if (rest.includes("alt"))
+    return rest.some((p) => ["tab", "esc", "escape"].includes(p));
+  return (
+    rest.some((p) => ["ctrl", "control"].includes(p)) &&
+    rest.some((p) => ["esc", "escape"].includes(p))
+  );
+}
+
+// Buttons in Start and on the taskbar that end the person's session.
+const power =
+  /(?<![\p{L}\p{N}])(?:shut ?down|restart|sign ?out|log ?off|hibernate|update and (?:shut ?down|restart))(?![\p{L}\p{N}])/iu;
+
+// Whether Auto mode still asks about a step that left the task. It goes on
+// by itself unless a mistake would last:
+// - `lasting`: it pays, deletes, sends, submits, runs a command, types a
+//   secret or grants something in an app the task didn't lead to
+// - a system shortcut that isn't gentle, or a power button
+// - closing a window the person had open and didn't mention
+function autoAsks(kind, { lasting, gentle, mentioned, app, name } = {}) {
+  if (lasting) return true;
+  if (kind === "system") return !gentle;
+  if (kind === "close") return !mentioned;
+  return isShell(app) && power.test(String(name || ""));
+}
+
+// Costs are known by program name (cost.js). The desktop and the new File
+// Explorer delete files just as File Explorer does.
+const costApp = (app) =>
+  isExplorer(app) || key(app?.id) === "desktop"
+    ? { ...app, id: "explorer.exe" }
+    : app;
+
 // The app a taskbar button stands for: "File Explorer - 2 running
 // windows pinned" is File Explorer. Null for other taskbar controls.
 function taskbarApp(name) {
@@ -430,6 +545,9 @@ function shortcutName(keys, platform = process.platform) {
 module.exports = {
   TaskApps,
   systemShortcut,
+  gentleShortcut,
+  autoAsks,
+  costApp,
   launchShortcut,
   taskbarApp,
   closeShortcut,

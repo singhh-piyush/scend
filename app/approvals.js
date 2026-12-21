@@ -3,7 +3,8 @@
 //   everything  every action that changes something asks
 //   risky       (default) only payments, sending, deleting and other costly
 //               or uncertain actions ask (controls/cost.js decides)
-//   auto        nothing asks
+//   auto        nothing asks, except the few cases in asks() below and in
+//               controls/scope.js, and only where a mistake would last
 // Reading the screen or a window never asks.
 const { cost, named, looksSecret } = require("./controls/cost");
 
@@ -47,17 +48,40 @@ const readTools = new Set([
 ]);
 const reads = (tool) => readTools.has(tool);
 
+// Reasons a mistake would last: money, deletion, commands, secrets, anything
+// that reaches someone else, and permissions. Auto mode asks for these only
+// where the request didn't lead there (another app, a replay, a number).
+// Enter in a browser also starts a search or opens an address, so a key that
+// may submit a form doesn't count. A click on a Submit button does.
+const lastingKinds = new Set([
+  "pay",
+  "delete",
+  "run",
+  "secret",
+  "send",
+  "submit",
+  "agree",
+]);
+const lasting = (kind, { pressed = false } = {}) =>
+  lastingKinds.has(kind) && !(pressed && kind === "submit");
+
 // Whether a step that could change something should ask.
 // `kind` is cost.js's reason ("pay", "send", "unknown"…) or null.
-// Some requests ask at every level, Auto included:
-// - `numbered`: a numbered selection (SECURITY.md promises a preview)
+// `external`, another app driving Scend through its MCP server, asks at every
+// level. Two more always ask, but in Auto only where a mistake would last:
+// - `numbered`: a numbered selection. A number can be misheard.
 // - `replay`: a saved sequence replayed outside the request that made it
-// - `external`: another app driving Scend through its MCP server
+// `pressed`: the step is a key or typed text, not a click.
 // `recovery` (a retry after a failed or unconfirmed step) asks unless Auto.
-function asks(level, { kind = null, numbered, replay, external, recovery }) {
-  if (numbered || replay || external) return true;
+function asks(
+  level,
+  { kind = null, numbered, replay, external, recovery, pressed },
+) {
+  if (external) return true;
   level = approvalLevel(level);
-  if (level === "auto") return false;
+  if (level === "auto")
+    return !!(numbered || replay) && lasting(kind, { pressed });
+  if (numbered || replay) return true;
   if (level === "everything" || recovery) return true;
   return !!kind;
 }
@@ -76,7 +100,9 @@ const chord = (keys) =>
       k.toLowerCase().replace(/^(?:cmd|command|ctrl|control)$/, "primary"),
     )
     .join("+");
-function cuaStepKind(tool, args = {}, label) {
+// `app`: the app the keys go to, where known. Enter runs a command in a
+// terminal and sends in a messenger.
+function cuaStepKind(tool, args = {}, label, app = null) {
   if (reads(tool)) return null;
   switch (tool) {
     case "click":
@@ -94,12 +120,14 @@ function cuaStepKind(tool, args = {}, label) {
     case "browser_type": {
       const text = String(args.text ?? args.value ?? "");
       if (looksSecret(text)) return "secret";
-      return /[\r\n]/.test(text) ? "unknown" : null;
+      return /[\r\n]/.test(text)
+        ? cost({ action: "type", text }, { app }) || "unknown"
+        : null;
     }
     case "press_key":
     case "hotkey": {
       const text = chord(args.keys ?? args.key);
-      return text ? cost({ action: "press", text }, { app: null }) : "unknown";
+      return text ? cost({ action: "press", text }, { app }) : "unknown";
     }
     case "browser_select":
       return named(args.label ?? args.value);
@@ -132,6 +160,22 @@ function cuaKind(tool, args = {}, label) {
     order.find((k) => found.includes(k)) ||
     (found.includes("unknown") ? "unknown" : null)
   );
+}
+
+// The first step of a native call where a mistake would last, or null.
+function cuaLasting(tool, args = {}, label, app = null) {
+  const steps =
+    tool === "run_steps"
+      ? Array.isArray(args.steps)
+        ? args.steps
+        : []
+      : [{ tool, args }];
+  for (const step of steps) {
+    const kind = cuaStepKind(step?.tool, step?.args || {}, label, app);
+    const pressed = !String(step?.tool).includes("click");
+    if (lasting(kind, { pressed })) return kind;
+  }
+  return null;
 }
 
 // Plain words for keys: "primary+shift+s" → "Ctrl+Shift+S".
@@ -349,7 +393,9 @@ module.exports = {
   readTools,
   reads,
   asks,
+  lasting,
   cuaKind,
+  cuaLasting,
   describeStep,
   describeCua,
   stepLabel,

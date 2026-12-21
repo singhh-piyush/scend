@@ -196,8 +196,22 @@ test("changed or declined targets never activate or fall back to coordinates", a
   assert(!events.some((e) => e[0] === "cua"));
 });
 
-test("numbered selections always show review, and declining prevents activation", async (t) => {
-  for (const mode of ["all", "matters", "clicks", "never"]) {
+test("in Auto a number clicks at once, unless a mistake would last", async (t) => {
+  const plain = setup(t, undefined, "auto");
+  await plain.numbers.run("show");
+  await plain.numbers.run(2);
+  assert(!plain.events.some((e) => e[0] === "review"));
+  assert(plain.events.some((e) => e[0] === "cua"));
+
+  const costly = setup(t, [{ ...save, name: "Delete" }], "auto");
+  costly.state.allow = false;
+  await costly.numbers.run("show");
+  await assert.rejects(costly.numbers.run(1), /cancelled/);
+  assert(!costly.events.some((e) => e[0] === "cua"));
+});
+
+test("outside Auto numbered selections always show review, and declining prevents activation", async (t) => {
+  for (const mode of ["all", "matters", "clicks"]) {
     const declined = setup(t, undefined, mode);
     await declined.numbers.run("show");
     declined.state.allow = false;

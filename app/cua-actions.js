@@ -1,6 +1,6 @@
 const { normalize, resolveApp, suggestApp } = require("./cua");
 const { beforeInput } = require("./tasks");
-const { reads, cuaKind, describeCua } = require("./approvals");
+const { reads, cuaKind, cuaLasting, describeCua } = require("./approvals");
 const studioOnly = new Set([
   "run_script",
   "install_extension",
@@ -608,6 +608,7 @@ async function modelTool(cua, step, signal, review, onBatch) {
     args,
     read: reads(q.tool),
     kind: reads(q.tool) ? null : cuaKind(q.tool, args, label),
+    lasting: (app) => cuaLasting(q.tool, args, label, app),
     describe: (tr) => describeCua(q.tool, args, label, tr),
   });
   signal.throwIfAborted();

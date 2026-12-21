@@ -101,12 +101,13 @@ class Guard {
     return this.awaitingScreen || this.unverifiedClick || this.unverified;
   }
   // The approval level decides (approvals.js). A numbered selection is
-  // chosen locally from a badge, so it always gets the preview and one-time
-  // approval promised in SECURITY.md.
+  // chosen locally from a badge, so it gets the preview and one-time approval
+  // described in SECURITY.md. In Auto only where a mistake would last.
   asks(step, item, kind, floors = {}) {
     return asks(this.reviewMode(), {
       kind,
       numbered: item?.number != null,
+      pressed: !step.action.includes("click"),
       ...floors,
     });
   }
@@ -146,6 +147,16 @@ class Guard {
       return String(hit(await map, step.x, step.y)?.name || "");
     } catch {
       return "";
+    }
+  }
+  // The field in focus in the current observation, or undefined. For the
+  // task scope only, like nameAt.
+  async fieldNow() {
+    try {
+      await this.observation?.map;
+      return this.observation?.keyboard;
+    } catch {
+      return undefined;
     }
   }
   // Bind the review to the exact control shown, even when several have
@@ -356,6 +367,7 @@ class Guard {
     check,
     {
       requireReview = false,
+      replay = false,
       recovery = false,
       preflight = false,
       checkAtDispatch = false,
@@ -421,7 +433,8 @@ class Guard {
     let area,
       reviewed = false;
     const kind =
-      review && (requireReview || level !== "auto")
+      review &&
+      (requireReview || replay || item?.number != null || level !== "auto")
         ? cost(step, {
             item,
             app: ["press", "type"].includes(step.action) ? frontApp() : null,
@@ -434,7 +447,7 @@ class Guard {
         : null;
     if (
       review &&
-      (requireReview || this.asks(step, item, kind, { recovery }))
+      (requireReview || this.asks(step, item, kind, { recovery, replay }))
     ) {
       if (keyboard) {
         // A previous click or shortcut can leave an older screen in the
@@ -456,6 +469,7 @@ class Guard {
           kind,
           allowSpoken:
             !requireReview &&
+            !replay &&
             !kind &&
             item?.number == null &&
             ((step.action === "click" && !!item?.name) ||

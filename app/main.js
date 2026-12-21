@@ -101,15 +101,20 @@ const {
   availableLevel,
   approvalLevel,
   asks: approvalAsks,
+  lasting,
   stepLabel,
   reads: readTool,
 } = require("./approvals");
+const { cost } = require("./controls/cost");
 const { Numbers, numberCommand } = require("./controls/numbers");
 const { platformAccess } = require("./controls/platform");
 const { pointTarget } = require("./controls/map");
 const {
   TaskApps,
   systemShortcut,
+  gentleShortcut,
+  autoAsks,
+  costApp,
   launchShortcut,
   taskbarApp,
   closeShortcut,
@@ -365,6 +370,11 @@ let homeResult = "";
 let benchRun = null;
 journal.onEnd = (task) => {
   desktop.send("tasks");
+  const scope = taskApps.get(task);
+  if (scope) {
+    scope.end(front.topWindows());
+    lastScope = { goal: resumedGoal || goal, scope };
+  }
   try {
     taskLog ??= new TaskLog(path.join(app.getPath("userData"), "task-logs"));
     taskLog.write(task, {
@@ -442,6 +452,8 @@ function approvalNeeded(kind, { read = false, replay = false } = {}) {
 }
 // The apps each task may act in without asking (controls/scope.js).
 const taskApps = new WeakMap();
+// The last task's scope and request, for a task that continues it.
+let lastScope = null;
 const ownApp = path.basename(process.execPath).toLowerCase();
 const ownMark = (app) =>
   app && (app.pid === process.pid || app.id?.toLowerCase() === ownApp)
@@ -454,6 +466,8 @@ function taskScope() {
   if (!scope) {
     // The windows open now belong to the person (scope.js).
     scope = new TaskApps(goal, front.topWindows());
+    if (resumedGoal && lastScope?.goal === resumedGoal)
+      scope.resume(lastScope.scope);
     scope.start(ownMark(front.frontApp()));
     taskApps.set(task, scope);
   }
@@ -577,8 +591,9 @@ function frontNote() {
     "."
   );
 }
-// Input to an app outside the task, or a system-wide shortcut, asks at every
-// level. "Ask for everything" already shows a card for each such step.
+// Input to an app outside the task, or a system-wide shortcut, asks with "Ask
+// for risky actions". "Ask for everything" already shows a card for each such
+// step. Auto asks only where a mistake would last (autoAsks in scope.js).
 // Windows that were open before the task are out of scope unless the
 // request names them, and closing one (Alt+F4, Ctrl+W, its Close button)
 // asks: it may hold unsaved work. A "no" covers every other route to the
@@ -597,7 +612,17 @@ function launchKey(chord) {
 async function stayInTask(
   step,
   win,
-  { signal, check, system = false, close = false, launch = false, keys, label },
+  {
+    signal,
+    check,
+    system = false,
+    close = false,
+    launch = false,
+    gentle,
+    keys,
+    label,
+    costs,
+  },
 ) {
   if (process.platform !== "win32") return;
   if (availableLevel(config.reviewMode) === "everything") return;
@@ -610,6 +635,7 @@ async function stayInTask(
     close ||= closeShortcut(chord);
     launch ||= chord.length === 2 && launchKey(chord);
     system ||= systemShortcut(chord) && !closeShortcut(chord);
+    gentle ??= gentleShortcut(chord);
   }
   // It goes to the shell, not to the window in front.
   if (launch) return;
@@ -639,7 +665,10 @@ async function stayInTask(
   win = { ...win, app: ownMark(win?.app) };
   if (win.app?.self) return;
   // Alt+F4 on the desktop or the taskbar opens Shut Down.
-  if (close && isShell(win.app)) system = true;
+  if (close && isShell(win.app)) {
+    system = true;
+    gentle = false;
+  }
   const closing = close && !system && scope.existed(win.hwnd);
   const name = tapped?.name || appName(win.app);
   // An open-before window of an app the task may use: only that window asks.
@@ -665,8 +694,33 @@ async function stayInTask(
       : earlier
         ? "window"
         : "outside";
-  const reason = words(kind);
   const click = step.action.includes("click");
+  if (availableLevel(config.reviewMode) === "auto") {
+    const target = click ? await guard.nameAt(step) : "";
+    const app = costApp(win.app);
+    const lasts = costs
+      ? !!costs(app)
+      : lasting(
+          cost(step, {
+            item: target ? { name: target } : null,
+            app,
+            field: step.action === "type" ? await guard.fieldNow() : undefined,
+          }),
+          { pressed: !click },
+        );
+    signal.throwIfAborted();
+    if (
+      !autoAsks(kind, {
+        lasting: lasts,
+        gentle,
+        mentioned: scope.names(win.app, win.title) || scope.pathWindow(win),
+        app: win.app,
+        name: target || label,
+      })
+    )
+      return;
+  }
+  const reason = words(kind);
   const frame = click ? await guard.read() : undefined;
   signal.throwIfAborted();
   const ask = {
@@ -737,6 +791,7 @@ function toolKeys(tool, args = {}) {
   let system = false,
     close = false,
     launch = false,
+    gentle = true,
     keys = "";
   for (const { tool: name, args: a } of steps) {
     if (["hotkey", "press_key"].includes(name)) {
@@ -746,14 +801,16 @@ function toolKeys(tool, args = {}) {
       // Alt+F4 closes the window in front (stayInTask), not the desktop.
       // A single Win+E that opens an app the task names is a launch.
       if (steps.length === 1) launch = launchKey(chord);
-      system ||= systemShortcut(chord) && !closeShortcut(chord) && !launch;
+      const global = systemShortcut(chord) && !closeShortcut(chord) && !launch;
+      if (global && !gentleShortcut(chord)) gentle = false;
+      system ||= global;
       close ||= closeShortcut(chord);
       keys ||= chord.join("+");
     }
     if (["click", "double_click"].includes(name) && closeWord(a.name))
       close = true;
   }
-  return { system, close, launch, keys };
+  return { system, close, launch, gentle, keys };
 }
 // A Cua tool names its window by id, process id or app name.
 function toolWindow(args = {}) {
@@ -2819,6 +2876,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
                   signal,
                   check: checkFocus,
                   ...keys,
+                  costs: info.lasting,
                   label: info.describe?.(tr),
                 });
               }
@@ -2910,7 +2968,8 @@ async function execute(steps, localOnly, resolveStep, batch) {
     const before = localOnly
       ? {}
       : await guard.before(s, checkFocus, {
-          requireReview: !!resolveStep || journal.active?.provider === "mcp",
+          requireReview: journal.active?.provider === "mcp",
+          replay: !!resolveStep,
           recovery: recovery.attempts > 0,
           checkAtDispatch: true,
         });

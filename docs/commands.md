@@ -35,19 +35,28 @@ With [local Whisper](local.md#add-voice-with-whisper), Scend can test the transc
 
 Try `point to the Search button` in an app with a visible Search control. Scend can mark a locally verified match. A model can help locate a control when local matching fails and a connection is active.
 
-Try `show numbers`, then `click 2`. Check the name and preview on the approval card. **Allow once** applies to that action. Numbered selections work from a verified map, expire quickly, and always ask before input. The list clears on Stop or a change of target.
+Try `show numbers`, then `click 2`. Check the name and preview on the approval card. **Allow once** applies to that action. Numbered selections work from a verified map, expire quickly, and ask before input. In Auto mode they ask only for buttons such as **Delete**, **Send** or **Pay**. The list clears on Stop or a change of target.
 
 ## How Scend checks a target
 
 Windows uses UI Automation. Linux uses AT-SPI on supported X11 sessions at normal scaling. Read [Linux status](linux.md) before testing. A window switch or a change near the intended target can pause the task. When Scend cannot confirm that input succeeded, check in the target app before repeating it.
 
-**Settings → Access → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, and **Don't ask (Auto mode)**. Some actions, including numbered clicks and sensitive workflow steps, still require approval in Auto. See [Security](../SECURITY.md).
+**Settings → Access → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, and **Don't ask (Auto mode)**. See [Security](../SECURITY.md).
+
+Auto mode doesn't ask about the apps and windows your request leads to. Elsewhere it goes on by itself too, but still asks before:
+
+- paying, deleting, sending, submitting a form, or installing or allowing something
+- running a command in a terminal, or typing a password, code or key
+- closing a window you had open and didn't mention
+- **Win+R**, **Win+X**, **Win+L** and other shortcuts that do more than switch or show windows, and the power buttons in Start
+
+Requests from [another app](mcp.md) always ask.
 
 ## Save and replay a workflow
 
 Use the bar to save a workflow of repeatable steps, list workflows, or delete one. Use letters, numbers, and hyphens in a name, starting with a letter. Names can be up to 48 characters. Replace a saved workflow by deleting it first and saving it again.
 
-Run a workflow by name and supply any requested values at replay. Use placeholders for private text. Scend saves names and step templates locally in `workflows.json`. Recognized typed or local Whisper workflow commands stay on your computer. Clicks, typing, most shortcuts, recording, and copying screen regions require review. If a check fails, remaining steps are skipped. Completed steps remain in effect.
+Run a workflow by name and supply any requested values at replay. Use placeholders for private text. Scend saves names and step templates locally in `workflows.json`. Recognized typed or local Whisper workflow commands stay on your computer. Clicks, typing, most shortcuts, recording, and copying screen regions require review. In Auto mode only steps such as paying, deleting or sending do. If a check fails, remaining steps are skipped. Completed steps remain in effect.
 
 ## Screen and pointer
 

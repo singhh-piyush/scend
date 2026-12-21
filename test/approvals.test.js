@@ -7,6 +7,7 @@ const {
   asks,
   reads,
   cuaKind,
+  cuaLasting,
   describeStep,
   describeCua,
   stepLabel,
@@ -44,10 +45,57 @@ test("Auto mode never asks for the user’s own requests", () => {
   assert.equal(asks("never", { kind: "pay" }), false);
 });
 
-test("numbered selections, saved replays and other apps always ask", () => {
+test("another app asks at every level; numbers and replays ask less in Auto", () => {
   for (const level of levels)
-    for (const floor of ["numbered", "replay", "external"])
-      assert.equal(asks(level, { kind: null, [floor]: true }), true, floor);
+    assert.equal(asks(level, { kind: null, external: true }), true, level);
+  for (const floor of ["numbered", "replay"]) {
+    for (const level of ["everything", "risky"])
+      assert.equal(asks(level, { kind: null, [floor]: true }), true, level);
+    for (const kind of [null, "unknown", "move", "record"])
+      assert.equal(asks("auto", { kind, [floor]: true }), false, String(kind));
+    for (const kind of ["pay", "delete", "run", "send", "submit", "agree"])
+      assert.equal(asks("auto", { kind, [floor]: true }), true, kind);
+    // Enter in a browser starts a search as often as it submits a form.
+    assert.equal(
+      asks("auto", { kind: "submit", pressed: true, [floor]: true }),
+      false,
+    );
+  }
+});
+
+test("a native call lasts by what it does and the app it goes to", () => {
+  const terminal = { id: "WindowsTerminal.exe" };
+  const slack = { id: "slack.exe" };
+  const chrome = { id: "chrome.exe" };
+  const enter = { key: "enter" };
+  assert.equal(cuaLasting("press_key", enter, null, terminal), "run");
+  assert.equal(cuaLasting("press_key", enter, null, slack), "send");
+  assert.equal(cuaLasting("press_key", enter, null, chrome), null);
+  assert.equal(
+    cuaLasting("type_text", { text: "dir\n" }, null, terminal),
+    "run",
+  );
+  assert.equal(cuaLasting("type_text", { text: "hello" }, null, slack), null);
+  assert.equal(cuaLasting("click", { name: "Next" }, null, chrome), null);
+  assert.equal(cuaLasting("click", { name: "Submit" }, null, chrome), "submit");
+  const label = () => "Delete";
+  assert.equal(cuaLasting("click", { element_token: "a" }, label), "delete");
+  // A costly step counts wherever it is in a batch.
+  assert.equal(
+    cuaLasting(
+      "run_steps",
+      {
+        steps: [
+          { tool: "press_key", args: enter },
+          { tool: "click", args: { name: "Pay now" } },
+        ],
+      },
+      null,
+      chrome,
+    ),
+    "pay",
+  );
+  assert.equal(cuaLasting("run_steps", {}), null);
 });
 
 test("reading a window or the screen never asks", () => {

@@ -1,8 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const {
   TaskApps,
   systemShortcut,
+  gentleShortcut,
+  autoAsks,
+  costApp,
   noWindow,
   appName,
   shortcutName,
@@ -460,4 +466,122 @@ test("a window counts by its title only for an exact path or file name, in File 
     spaced.allowsWindow(win(40, "explorer.exe", "My - File Explorer")),
     false,
   );
+});
+
+test("Auto asks outside the task only where a mistake would last", () => {
+  const chrome = app("chrome.exe");
+  for (const kind of ["outside", "window"]) {
+    assert.equal(autoAsks(kind, { app: chrome, lasting: false }), false);
+    assert.equal(autoAsks(kind, { app: chrome, lasting: true }), true);
+  }
+  // An app Scend can't name is no reason to stop either.
+  assert.equal(autoAsks("outside", { app: null, lasting: false }), false);
+  // Start's power menu ends the session; its other buttons don't.
+  const start = app("StartMenuExperienceHost.exe");
+  for (const name of ["Shut down", "Restart", "Sign out", "Update and restart"])
+    assert.equal(autoAsks("outside", { app: start, name }), true, name);
+  assert.equal(autoAsks("outside", { app: start, name: "Paint" }), false);
+  assert.equal(autoAsks("outside", { app: chrome, name: "Restart" }), false);
+  // Closing a window the person had open: only when they mentioned it.
+  assert.equal(autoAsks("close", { mentioned: true }), false);
+  assert.equal(autoAsks("close", { mentioned: false }), true);
+  // A batch that also deletes or pays asks, whatever else it does.
+  assert.equal(autoAsks("system", { gentle: true, lasting: true }), true);
+  assert.equal(autoAsks("close", { mentioned: true, lasting: true }), true);
+});
+
+test("Auto lets shortcuts through that only switch or show windows", () => {
+  for (const keys of [
+    "win+d",
+    "alt+tab",
+    "alt+shift+tab",
+    "win",
+    "win+e",
+    "meta+shift+s",
+    "win+left",
+    "ctrl+esc",
+  ]) {
+    assert.equal(gentleShortcut(keys), true, keys);
+    assert.equal(autoAsks("system", { gentle: gentleShortcut(keys) }), false);
+  }
+  for (const keys of [
+    "win+r",
+    "win+x",
+    "win+l",
+    "ctrl+alt+delete",
+    "alt+f4",
+    "win+ctrl+d",
+    "",
+  ])
+    assert.equal(gentleShortcut(keys), false, keys);
+  // Not known to be gentle: ask.
+  assert.equal(autoAsks("system", {}), true);
+});
+
+test("deleting on the desktop or in either File Explorer has a cost", () => {
+  const { cost } = require("../app/controls/cost");
+  const del = { action: "press", text: "delete" };
+  for (const id of ["explorer.exe", "FileExplorer.exe", "desktop"])
+    assert.equal(cost(del, { app: costApp(app(id)) }), "delete", id);
+  assert.equal(cost(del, { app: costApp(app("Notepad.exe")) }), null);
+  assert.equal(costApp(null), null);
+});
+
+test("folders inside the named folder belong to the task", (t) => {
+  const named = fs.mkdtempSync(path.join(os.tmpdir(), "scend-scope-"));
+  t.after(() => fs.rmSync(named, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(named, "Archive", "2025"), { recursive: true });
+  fs.mkdirSync(path.join(named, "v1.app"));
+  fs.writeFileSync(path.join(named, "report"), "");
+  const scope = new TaskApps("Move report into Archive", [10]);
+  // Windows drive paths don't exist on every test machine.
+  scope.folders = [named];
+  const shows = (hwnd, name, id = "explorer.exe") =>
+    scope.allowsWindow(win(hwnd, id, name + " - File Explorer"));
+
+  // The person's own window: another folder of the same name doesn't count
+  // until the window has shown the named folder.
+  assert.equal(shows(10, "Archive"), false);
+  assert.equal(shows(10, path.basename(named)), true);
+  assert.equal(shows(10, "Archive"), true);
+  assert.equal(shows(10, "2025"), true);
+  // Back up again, and a folder whose name looks like an app's.
+  assert.equal(shows(10, "Archive"), true);
+  assert.equal(shows(10, "v1.app"), true);
+
+  // A window the task opened starts inside right away, one level at a time.
+  assert.equal(shows(11, "2025"), false);
+  assert.equal(shows(11, "Archive"), true);
+  assert.equal(shows(11, "2025"), true);
+
+  // Not files, other folders, tricks with dots or slashes, or other apps.
+  for (const name of ["report", "Downloads", "..", ".", "Archive/2025"])
+    assert.equal(shows(12, name), false, name);
+  assert.equal(shows(13, "Archive", "chrome.exe"), false);
+});
+
+test("a task that continues another keeps the windows that one opened", () => {
+  const paint = win(40, "mspaint.exe", "Untitled - Paint");
+  const goal = "Open Paint and draw a sun";
+  const first = new TaskApps(goal, [10]);
+  first.launched("Paint", app("mspaint.exe"), paint);
+  first.allow(app("chrome.exe"));
+  first.end([40, 10]);
+  // Before: the window counted as the person's.
+  assert.equal(new TaskApps(goal, [10, 40]).allowsWindow(paint), false);
+
+  const next = new TaskApps(goal, [10, 40, 50]);
+  next.resume(first);
+  assert.equal(next.allowsWindow(paint), true);
+  assert.equal(next.existed(40), false);
+  // The person's windows stay theirs, and approvals don't carry over.
+  assert.equal(next.existed(10), true);
+  assert.equal(next.allowsWindow(win(50, "mspaint.exe", "Cat - Paint")), false);
+  assert.equal(next.allows(app("chrome.exe")), false);
+
+  // A second stop keeps it too, and an app the request didn't name.
+  next.end([40, 10, 50]);
+  const third = new TaskApps("make it brighter", [10, 40, 50]);
+  third.resume(next);
+  assert.equal(third.allowsWindow(paint), true);
 });
