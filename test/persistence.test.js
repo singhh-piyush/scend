@@ -1,0 +1,286 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const p = require("../app/persistence");
+const { CustomGateway } = require("../app/vercel");
+const { memoryCommand } = require("../app/session-memory");
+
+const tmp = (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scend-state-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+
+test("the contract is written once and capped, and the todo can be rewritten", () => {
+  const state = new p.TaskState("Draw a sun in Paint");
+  assert.match(state.setPlan({ conditions: [] }), /at least one/);
+  state.setPlan({
+    conditions: [
+      "A yellow circle",
+      { text: "Rays around it" },
+      ...Array.from({ length: 9 }, (_, i) => "extra " + i),
+    ],
+    todo: ["Open Paint", "Draw circle"],
+  });
+  assert.equal(state.contract.length, 6);
+  state.setPlan({ conditions: ["a different goal"], todo: ["Draw rays"] });
+  assert.equal(state.contract[0].text, "A yellow circle");
+  assert.deepEqual(state.todo, ["Draw rays"]);
+  assert.match(state.block(), /\[ \] A yellow circle[\s\S]*- Draw rays/);
+});
+
+test("three identical actions force a replan, and a second replan stops", () => {
+  const state = new p.TaskState("x");
+  assert.equal(state.repeat("a"), null);
+  assert.equal(state.repeat("a"), null);
+  assert.equal(state.repeat("a"), "replan");
+  assert.equal(state.repeat("a"), null);
+  assert.equal(state.repeat("b"), null);
+  assert.equal(state.repeat("b"), null);
+  assert.equal(state.repeat("b"), "stop");
+});
+
+test("a file check beats the judge, and a missing contract still gets checked", async (t) => {
+  const dir = tmp(t);
+  const file = path.join(dir, "report.csv");
+  const state = new p.TaskState("Save report.csv");
+  state.setPlan({ conditions: [{ text: "report.csv exists", file }] });
+  let judged = 0;
+  const judge = async () => (judged++, []);
+  let result = await p.gate(state, { judge });
+  assert.equal(result.ok, false);
+  assert.equal(judged, 0);
+  fs.writeFileSync(file, "a,b");
+  result = await p.gate(state, { judge });
+  assert.equal(result.ok, true);
+  assert.equal(judged, 0, "no judge call when every check is deterministic");
+
+  const bare = new p.TaskState("Open Notepad");
+  result = await p.gate(bare, {
+    judge: async (c) => c.map(() => ({ met: false, evidence: "not open" })),
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.critique, /not open/);
+});
+
+test("verdicts need evidence, and unreadable replies count as unconfirmed", () => {
+  assert.deepEqual(
+    p
+      .parseVerdicts(
+        'sure {"verdicts":[{"met":true,"evidence":"rays visible"},{"met":true,"evidence":""}]}',
+        3,
+      )
+      .map((v) => v.met),
+    [true, false, false],
+  );
+  assert.equal(p.parseVerdicts("nonsense", 1)[0].met, false);
+});
+
+test("the store logs ahead, finds unknown outcomes and resumes only unfinished tasks", (t) => {
+  const store = new p.TaskStore(tmp(t), { keep: 2 });
+  const state = new p.TaskState("Send the report");
+  state.setPlan({ conditions: ["Report sent"], todo: ["Open mail"] });
+  store.begin(state);
+  store.event(state.id, "action_intent", { tool: "click", key: "k1" });
+  store.event(state.id, "action_done", { key: "k1" });
+  store.event(state.id, "action_intent", { tool: "press_key", key: "k2" });
+  state.status = "paused";
+  store.save(state);
+  assert.deepEqual(
+    store.unknown(state.id).map((e) => e.tool),
+    ["press_key"],
+  );
+  const found = store.resumable();
+  assert.equal(found.goal, "Send the report");
+  const request = p.resumeRequest(found, store.unknown(state.id));
+  assert.match(request, /\[ \] Report sent/);
+  assert.match(request, /result is unknown: press_key/);
+  assert.match(request, /Re-check every condition/);
+  assert.equal(store.resumable(Date.now() + 25 * 3600 * 1000), null);
+  state.status = "done";
+  store.save(state);
+  assert.equal(store.resumable(), null);
+  // Pruning keeps the newest two tasks.
+  for (let i = 0; i < 3; i++) store.begin(new p.TaskState("t" + i));
+  assert.ok(store.names().length <= 2);
+  store.clear();
+  assert.equal(store.names().length, 0);
+});
+
+test("the log holds no typed text or arguments", async (t) => {
+  const dir = tmp(t);
+  const store = new p.TaskStore(dir);
+  const f = fixture(t, store, [
+    call("plan", { conditions: ["Typed"] }),
+    call("desktop", { steps: [{ action: "type", text: "hunter2-secret" }] }),
+    text("Typed it."),
+  ]);
+  f.judge.push({ met: true, evidence: "text visible" });
+  await f.client.ask("Type my note");
+  for (const name of fs.readdirSync(dir))
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(dir, name), "utf8"),
+      /hunter2/,
+    );
+});
+
+// A scripted gateway: main requests (with tools) pop `script`, reviewer
+// requests (no tools) pop `judge`.
+function call(name, args) {
+  return {
+    role: "assistant",
+    tool_calls: [
+      {
+        id: "c" + Math.random(),
+        type: "function",
+        function: { name, arguments: JSON.stringify(args) },
+      },
+    ],
+  };
+}
+const text = (content) => ({ role: "assistant", content });
+function fixture(t, store, script) {
+  const judge = [],
+    seen = { main: 0, judge: 0 },
+    done = [],
+    errors = [],
+    acts = [];
+  const client = new CustomGateway(
+    "k",
+    {
+      baseUrl: "http://127.0.0.1:8081/v1",
+      model: "m",
+      preferences: "",
+      arm() {},
+      cancel() {},
+      status() {},
+      frame: async () => "data:image/jpeg;base64,AA==",
+      act: async (steps) => acts.push(steps),
+      done: (message, answer, outcome) => done.push({ message, outcome }),
+      error: (m) => errors.push(m),
+      persist: { store, takeResume: () => null },
+    },
+    async (url, options) => {
+      const body = JSON.parse(options.body);
+      if (!body.tools) {
+        seen.judge++;
+        const v = judge.shift() ?? { met: false, evidence: "nothing" };
+        return Response.json({
+          choices: [
+            { message: { content: JSON.stringify({ verdicts: [v] }) } },
+          ],
+        });
+      }
+      seen.main++;
+      const next = script.shift();
+      return Response.json({
+        choices: [
+          {
+            finish_reason: next.tool_calls ? "tool_calls" : "stop",
+            message: next,
+          },
+        ],
+      });
+    },
+  );
+  t.after(() => client.close());
+  return { client, judge, seen, done, errors, acts };
+}
+const click = { steps: [{ action: "click", x: 500, y: 500 }] };
+
+test("a claimed finish that the reviewer rejects goes back to work, then passes", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(t, store, [
+    call("plan", { conditions: ["A sun with rays"], todo: ["circle", "rays"] }),
+    call("desktop", click),
+    text("Drew a sun."),
+    call("desktop", { steps: [{ action: "click", x: 600, y: 500 }] }),
+    text("Added the rays."),
+  ]);
+  f.judge.push(
+    { met: false, evidence: "only a circle, no rays" },
+    { met: true, evidence: "rays visible around the circle" },
+  );
+  await f.client.ask("Draw a sun in Paint");
+  assert.deepEqual(f.errors, []);
+  assert.equal(f.acts.length, 2);
+  assert.equal(f.seen.judge, 2);
+  assert.equal(f.done.length, 1);
+  assert.equal(f.done[0].message, "Added the rays.");
+  assert.equal(store.resumable(), null, "a verified task is not resumable");
+});
+
+test("after the retry budget the task ends as not done and can be continued", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(t, store, [
+    call("plan", { conditions: ["A sun with rays"] }),
+    call("desktop", click),
+    text("Done."),
+    text("Done."),
+    text("Done."),
+  ]);
+  await f.client.ask("Draw a sun in Paint");
+  assert.equal(f.done.length, 1);
+  assert.equal(f.done[0].outcome, "Not done");
+  assert.match(f.done[0].message, /^Not done: A sun with rays/);
+  assert.equal(f.seen.judge, 3);
+  const found = store.resumable();
+  assert.equal(found.status, "failed");
+  assert.equal(found.goal, "Draw a sun in Paint");
+});
+
+test("acting before a contract is sent back once, and a question skips the gate", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(t, store, [
+    call("desktop", click),
+    call("plan", { conditions: ["Dialog answered"] }),
+    call("desktop", click),
+    text("Which account should I use?"),
+  ]);
+  await f.client.ask("Sign me in");
+  assert.equal(f.acts.length, 1);
+  assert.equal(f.seen.judge, 0);
+  assert.equal(f.done.length, 1);
+  assert.equal(store.resumable().status, "awaiting_user");
+});
+
+test("the same action repeated stops with no progress and keeps a snapshot", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const script = [call("plan", { conditions: ["Button works"] })];
+  for (let i = 0; i < 12; i++) script.push(call("desktop", click));
+  const f = fixture(t, store, script);
+  await f.client.ask("Press the button");
+  assert.equal(
+    f.acts.length,
+    2 + 2,
+    "two runs of two allowed, third forces replan",
+  );
+  assert.match(f.errors[0], /^Stopped · No progress/);
+  assert.equal(store.resumable().status, "failed");
+});
+
+test("continue is recognised and a resume seeds the contract", async (t) => {
+  assert.equal(memoryCommand("continue"), "continue");
+  const store = new p.TaskStore(tmp(t));
+  const state = new p.TaskState("Draw a sun");
+  state.setPlan({ conditions: ["A sun with rays"], todo: ["Draw rays"] });
+  state.status = "paused";
+  store.begin(state);
+  const snapshot = store.resumable();
+  const f = fixture(t, store, [text("Looks done.")]);
+  f.client.persist.takeResume = () => snapshot;
+  f.judge.push({ met: true, evidence: "rays" });
+  // Nothing acted yet in this run, so a text answer is not gated; the seeded
+  // contract is still in the state block the model sees.
+  let body;
+  const request = f.client.request;
+  f.client.request = async (url, options) => {
+    body = JSON.parse(options.body);
+    return request(url, options);
+  };
+  await f.client.ask("Continue the unfinished task.");
+  assert.match(JSON.stringify(body.messages), /\[ \] A sun with rays/);
+  assert.match(JSON.stringify(body.messages), /Resumed: look at the screen/);
+});

@@ -2,7 +2,8 @@ const { createAgent } = require("./agent");
 const timing = require("./step-timing");
 const { modelFetch } = require("./model-fetch");
 const { TaskLog } = require("./task-log");
-const { SessionMemory } = require("./session-memory");
+const { SessionMemory, memoryCommand } = require("./session-memory");
+const { TaskStore, resumeRequest } = require("./persistence");
 const { performance } = require("node:perf_hooks");
 const {
   app,
@@ -338,6 +339,26 @@ let taskLog;
 // This session's last model tasks, for "continue", "do that again" and
 // "undo that" (session-memory.js). In memory only: gone when Scend quits.
 const memory = new SessionMemory();
+// Write-ahead log and snapshot of the running task (persistence.js). On disk,
+// so "continue" still works after a restart.
+let taskStateStore, pendingResume;
+function taskStore() {
+  return (taskStateStore ??= new TaskStore(
+    path.join(app.getPath("userData"), "task-state"),
+  ));
+}
+// "continue" resumes the newest unfinished task from its snapshot, in
+// preference to session memory. The agent takes the snapshot once.
+function resumeSnapshot(text) {
+  if (memoryCommand(text) !== "continue") return null;
+  const snapshot = taskStore().resumable();
+  if (!snapshot) return null;
+  pendingResume = { snapshot, at: Date.now() };
+  return {
+    original: snapshot.goal,
+    request: resumeRequest(snapshot, taskStore().unknown(snapshot.id)),
+  };
+}
 let lastAnswer = "";
 // Only Home can request the latest output. It never enters the journal.
 let homeResult = "";
@@ -896,7 +917,10 @@ ipcMain.handle("windows", async (event, id) => {
 });
 setupHandler("taskLogs", async (event, op) => {
   taskLog ??= new TaskLog(path.join(app.getPath("userData"), "task-logs"));
-  if (op === "clear") taskLog.clear();
+  if (op === "clear") {
+    taskLog.clear();
+    taskStore().clear();
+  }
   if (op === "open") {
     require("node:fs").mkdirSync(taskLog.dir, { recursive: true });
     const failure = await shell.openPath(taskLog.dir);
@@ -3091,6 +3115,20 @@ function connect() {
       voice && !busy && !reviewing() && !journal.active && !guard.resultPending,
     connectionStatus: (text) => status(tr(text)),
     usage: (data) => journal.usage(data),
+    persist: {
+      get store() {
+        return taskStore();
+      },
+      takeResume: () => {
+        const found = pendingResume;
+        pendingResume = null;
+        return found && Date.now() - found.at < 120000 ? found.snapshot : null;
+      },
+    },
+    platform: {
+      os: process.platform,
+      displays: screen.getAllDisplays?.().length,
+    },
     needsScreen: () => guard.resultPending,
     model: modelSettings(config, providerEnv)[mode],
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
@@ -3192,7 +3230,7 @@ function connect() {
       if (revision || journal.active) return revision;
       // Spoken "continue", "do that again" or "undo that" (session-memory.js).
       return (text) => {
-        const recalled = memory.rewrite(text);
+        const recalled = resumeSnapshot(text) || memory.rewrite(text);
         if (!recalled || recalled.none) return withScreenText(text);
         resumedGoal = recalled.original;
         return recalled.request;
@@ -3711,7 +3749,7 @@ async function submit(event, input) {
   // last task. The model gets the person's earlier words, never past
   // results as instructions.
   if (!resumed && !journal.active && !editing) {
-    const recalled = memory.rewrite(input);
+    const recalled = resumeSnapshot(input) || memory.rewrite(input);
     if (recalled?.none) return status(tr("No earlier task in this session."));
     if (recalled) {
       resumed = recalled.original;
