@@ -9,8 +9,6 @@ const pkg = require("../package.json");
 
 // Stable IPC, clipboard and portal identifiers, plus a local server field.
 const internal = [
-  "opendive:review",
-  "opendive:painted",
   "application/x-opendive-paste",
   '"opendive%d_%d"',
   '"opendive%d"',

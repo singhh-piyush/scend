@@ -33,7 +33,7 @@ for (const [bridge, files] of [
       );
       for (const name of used)
         assert.ok(source.includes('"' + name + '"'), name);
-      assert.doesNotMatch(source, /opendive:review|review:opened/);
+      assert.doesNotMatch(source, /scend:review|review:opened/);
       if (bridge === "preload.js")
         assert.doesNotMatch(source, /"save"|"whisperInstall"|"setupProgress"/);
       else {
