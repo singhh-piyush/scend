@@ -89,6 +89,9 @@ jobs:
       - name: Verify drawing, dragging and recordings on hosted Windows
         if: runner.os == 'Windows'
         run: node scripts/start.js scripts/check-drawing-desktop.js drawing-check
+      - name: Verify clicks that do nothing are noticed on hosted Windows
+        if: runner.os == 'Windows'
+        run: node scripts/start.js scripts/check-capture.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && runner.os == 'Windows'
         with:
