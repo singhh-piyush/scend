@@ -158,7 +158,7 @@ class ChatCompletions {
       if (!dialogue) timing.newTask();
       let steps = 0;
       // The done-contract, todo list and resume snapshot of this task.
-      const resume = dialogue ? null : this.persist?.takeResume?.();
+      const resume = dialogue ? null : this.persist?.takeResume?.(text);
       const state =
         dialogue || !this.persist
           ? null
@@ -506,6 +506,8 @@ class ChatCompletions {
     const endpoint = this.constructor.endpoint ?? this.endpoint;
     this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
     const ask = async ({ system, prompt }) => {
+      // In background-window mode the image is only a placeholder.
+      if (this.bound) return null;
       const url = await this.frame();
       if (signal.aborted || !url) return null;
       const res = await requestModel(this.request, endpoint, {

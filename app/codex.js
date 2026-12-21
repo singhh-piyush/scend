@@ -423,15 +423,18 @@ class Subscription {
     });
     if (this.closed || g !== this.generation) throw Error("Stopped");
     let timer;
+    const review = { threadId: thread.id, text: "" };
     const answer = new Promise((resolve, reject) => {
-      this.reviewing = { threadId: thread.id, text: "", resolve, reject };
+      Object.assign(review, { resolve, reject });
       timer = setTimeout(
         () => reject(Error("Review timed out")),
         reviewTimeout,
       );
     });
+    this.reviewing = review;
     // Stop can reject it before anything waits for it.
     answer.catch(() => {});
+    let finished = false;
     try {
       const { turn } = await this.server.request("turn/start", {
         threadId: thread.id,
@@ -443,11 +446,16 @@ class Subscription {
         outputSchema: strict(verdictTool.parameters),
         ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
       });
-      if (this.reviewing) this.reviewing.turnId = turn?.id;
-      return await answer;
+      review.turnId = turn?.id;
+      const text = await answer;
+      finished = true;
+      return text;
     } finally {
       clearTimeout(timer);
-      if (this.reviewing?.threadId === thread.id) this.reviewing = null;
+      // Stopped or timed out: don't leave the reviewer working.
+      if (!finished && review.turnId && !this.closed)
+        this.abort(review.turnId, review.threadId);
+      if (this.reviewing === review) this.reviewing = null;
     }
   }
   receiveReview({ id, method, params: p }) {
@@ -508,11 +516,7 @@ class Subscription {
   endRun() {
     const review = this.reviewing;
     this.reviewing = null;
-    if (review) {
-      review.reject(Error("Stopped"));
-      if (review.turnId && !this.closed)
-        this.abort(review.turnId, review.threadId);
-    }
+    review?.reject(Error("Stopped"));
     this.run?.close();
     this.run = null;
   }

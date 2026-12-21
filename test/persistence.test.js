@@ -65,17 +65,16 @@ test("a file check beats the judge, and a missing contract still gets checked", 
   assert.match(result.critique, /not open/);
 });
 
-test("verdicts need evidence, and unreadable replies count as unconfirmed", () => {
-  assert.deepEqual(
-    p
-      .parseVerdicts(
-        'sure {"verdicts":[{"met":true,"evidence":"rays visible"},{"met":true,"evidence":""}]}',
-        3,
-      )
-      .map((v) => v.met),
-    [true, false, false],
-  );
-  assert.equal(p.parseVerdicts("nonsense", 1)[0].met, false);
+test("a review counts only when every condition has a verdict with evidence", () => {
+  const read = (verdicts, n) =>
+    p.readVerdicts("sure " + JSON.stringify({ verdicts }), n);
+  const yes = { met: true, evidence: "rays visible" };
+  const no = { met: false, evidence: "no rays" };
+  assert.deepEqual(read([yes, no], 2), [yes, no]);
+  assert.equal(read([yes], 2), null, "one verdict is missing");
+  assert.equal(read([yes, { met: true, evidence: "" }], 2), null);
+  assert.equal(read([{ met: "true", evidence: "x" }], 1), null);
+  assert.equal(p.readVerdicts("nonsense", 1), null);
 });
 
 test("the store logs ahead, finds unknown outcomes and resumes only unfinished tasks", (t) => {

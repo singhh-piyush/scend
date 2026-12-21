@@ -311,7 +311,8 @@ function judgePrompt(state, claim, conditions = state.contract) {
 }
 const judgeSystem = `You review whether a desktop task is really finished. Be sceptical: agents often claim success they did not check. Mark a condition met only when the screenshot shows direct evidence for it right now. A claim in the agent's own words is not evidence. A requested object must have its named parts (a sun needs rays, not just a circle). If the last steps include a key that can remove work (escape, delete, undo), look for a missing part before you mark anything met. Reply with JSON only: {"verdicts":[{"met":true|false,"evidence":"what you see, or what is missing"}]} with one entry per condition, in order.`;
 
-// null when the reply holds no verdicts at all.
+// null unless every condition has a clear verdict with evidence. A gap in the
+// review says nothing about the work, so it must not count as unmet.
 function readVerdicts(text, count) {
   let list;
   try {
@@ -320,23 +321,17 @@ function readVerdicts(text, count) {
     const data = JSON.parse(String(text).slice(start, end + 1));
     if (Array.isArray(data.verdicts)) list = data.verdicts;
   } catch {
-    // Handled below.
+    // The length check below rejects it.
   }
-  if (!list?.length) return null;
-  return Array.from({ length: count }, (_, i) => ({
-    met: list[i]?.met === true && clip(list[i]?.evidence, 200).length > 0,
-    evidence:
-      clip(list[i]?.evidence, 200) || "The reviewer did not confirm this.",
+  if (list?.length !== count) return null;
+  const verdicts = list.map((v) => ({
+    met: v?.met,
+    evidence: clip(v?.evidence, 200),
   }));
+  return verdicts.every((v) => typeof v.met === "boolean" && v.evidence)
+    ? verdicts
+    : null;
 }
-
-// An unreadable verdict counts as not confirmed.
-const parseVerdicts = (text, count) =>
-  readVerdicts(text, count) ??
-  Array.from({ length: count }, () => ({
-    met: false,
-    evidence: "The reviewer did not confirm this.",
-  }));
 
 // finish is a request. Deterministic checks win, the judge covers the rest.
 async function gate(state, { exists = fileExists, judge }) {
@@ -543,7 +538,7 @@ module.exports = {
   TaskState,
   judgePrompt,
   judgeSystem,
-  parseVerdicts,
+  readVerdicts,
   gate,
   review,
   logIntent,

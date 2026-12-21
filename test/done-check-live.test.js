@@ -406,6 +406,59 @@ for (const [name, connect] of Object.entries({ gemini, realtime, chatgpt })) {
     assert.equal(c.log.done[0].message, "It is all there.");
   });
 }
+test("a background window is never judged from its placeholder image", async (t) => {
+  for (const connect of [gemini, realtime, chatgpt]) {
+    const c = await connect(t, { bound: true });
+    await c.ask("Fill in the form");
+    await settle();
+    await c.call("plan", plan);
+    await c.call("desktop", steps(100));
+    await c.say("Filled in.");
+    assert.equal(c.reviews(), 0);
+    assert.equal(c.log.done[0].outcome, "Check result");
+  }
+});
+test("Gemini survives speech during the check's capture and answers late calls", async (t) => {
+  let release;
+  const c = await gemini(t);
+  await c.ask("Draw a sun");
+  await c.call("plan", plan);
+  await c.call("desktop", steps(100));
+  c.bot.screen.frame = () => new Promise((resolve) => (release = resolve));
+  await c.say("Drew a sun.");
+  c.bot.barge();
+  release("");
+  await settle();
+  assert.deepEqual(c.log.errors, []);
+  assert.equal(c.bot.closed, undefined);
+
+  c.bot.screen.frame = async () => frame;
+  await c.ask("Draw a sun");
+  await c.call("plan", plan);
+  await c.call("desktop", steps(100));
+  await c.say("Drew a sun.");
+  await c.call("desktop", steps(300));
+  await c.verdict(met);
+  assert.equal(c.log.acts.length, 2, "a call during the check never runs");
+  assert.match(c.lastText(), /Not executed/);
+  assert.equal(c.log.done.at(-1).message, "Drew a sun.");
+});
+test("Gemini calls sent together cannot pass the step limit", async (t) => {
+  const { bot, log, ws } = await gemini(t, { stepLimit: 2 });
+  await bot.ask("Draw a sun");
+  const call = (id, x) => ({ id, name: "desktop", args: steps(x) });
+  ws.message({
+    toolCall: { functionCalls: [{ id: "p", name: "plan", args: plan }] },
+  });
+  await settle();
+  ws.message({ toolCall: { functionCalls: [call("a", 100)] } });
+  await settle();
+  ws.message({ toolCall: { functionCalls: [call("b", 200), call("c", 300)] } });
+  await settle();
+  assert.equal(log.acts.length, 1);
+  assert.match(JSON.stringify(ws.sent.at(-1)), /Actions left in this task: 1/);
+  assert.deepEqual(log.errors, []);
+});
 test("a chosen context window reaches each connection", async (t) => {
   const window = { contextWindow: 64000 };
   const g = await gemini(t, window);

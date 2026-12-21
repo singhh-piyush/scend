@@ -17,7 +17,7 @@ const { SpeechOnset } = require("./speech");
 const { google, router } = require("./gemini-wire");
 const { liveModels } = require("./providers");
 const { planTool, budget } = require("./persistence");
-const { TaskRun, guide, unchecked } = require("./task-run");
+const { TaskRun, guide, readOnly, unchecked } = require("./task-run");
 const { geminiReview } = require("./gemini-review");
 
 const jpeg = "data:image/jpeg;base64,";
@@ -548,7 +548,14 @@ class Gemini {
     clearTimeout(this.timer);
     this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
     this.arm();
-    const data = await this.screen.update(this.direct);
+    let data;
+    try {
+      data = await this.screen.update(this.direct);
+    } catch (e) {
+      // New speech empties a capture in flight. That is not its problem.
+      if (this.turn !== turn) return;
+      throw e;
+    }
     if (this.turn !== turn) return;
     const frame = this.screen.previous;
     const result = await run.review(
@@ -566,6 +573,11 @@ class Gemini {
       controller.signal,
     );
     if (this.turn !== turn) return;
+    if (turn.deferred) {
+      for (const message of this.wire.results(turn.deferred, data, true))
+        this.send(message);
+      turn.deferred = null;
+    }
     if (!result.again)
       return this.finish(turn, () => {
         const message = result.message || "Voice reply";
@@ -584,11 +596,6 @@ class Gemini {
     turn.previous = null;
     turn.skipped = false;
     this.deadline(turn);
-    if (turn.deferred) {
-      for (const message of this.wire.results(turn.deferred, data, true))
-        this.send(message);
-      turn.deferred = null;
-    }
     for (const message of this.wire.text(result.again, data))
       this.send(message);
   }
@@ -599,7 +606,13 @@ class Gemini {
     turn.toolTurn = this.direct;
     turn.followup = false;
     turn.pending = new Set(results.map((r) => r.id));
-    const data = await this.screen.update(this.direct);
+    let data;
+    try {
+      data = await this.screen.update(this.direct);
+    } catch (e) {
+      if (this.turn !== turn) return;
+      throw e;
+    }
     if (this.turn !== turn) return;
     if (turn.deferred) results.push(...turn.deferred);
     turn.deferred = null;
@@ -755,7 +768,10 @@ class Gemini {
     // Nothing in the group runs when one part of it must not.
     let held;
     if (run && !single && !repeat)
-      for (const steps of batches) if ((held ??= run.hold(steps))) break;
+      for (const [i, steps] of batches.entries()) {
+        const ahead = batches.slice(0, i).filter((b) => !readOnly(b)).length;
+        if ((held = run.hold(steps, ahead))) break;
+      }
     if (held) {
       for (const id of ids) this.seen.add(id);
       turn.rounds += calls.length;

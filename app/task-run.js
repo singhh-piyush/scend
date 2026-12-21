@@ -27,14 +27,15 @@ class TaskRun {
   }
   steps = 0;
   state = null;
-  constructor({ persist, platform, stepLimit = DEFAULT_STEPS }, goal) {
+  constructor({ persist, platform, bound, stepLimit = DEFAULT_STEPS }, goal) {
+    this.bound = bound;
     this.store = persist.store;
     this.platform = platform;
     this.limit = stepLimit;
     // Every tool call of the request, including reads and plans.
     this.calls = stepLimit * 2;
     this.goal = goal || SPOKEN;
-    const snapshot = goal ? persist.takeResume?.() : null;
+    const snapshot = goal ? persist.takeResume?.(goal) : null;
     if (snapshot) {
       this.state = persistence.TaskState.from(snapshot, platform);
       this.store?.begin(this.state);
@@ -65,12 +66,19 @@ class TaskRun {
     return reply;
   }
   // Text for the model when these steps must not run. Throws to end the task.
-  hold(steps) {
+  // ahead: acting calls of the same message that were already let through.
+  hold(steps, ahead = 0) {
     const state = this.ensure();
     if (!readOnly(steps)) {
       if (this.steps >= this.limit) throw Error(persistence.budget(state));
+      if (this.steps + ahead >= this.limit)
+        return (
+          "Nothing ran. Actions left in this task: " +
+          (this.limit - this.steps) +
+          ". Send fewer calls."
+        );
       // One action needs no plan. The second one does.
-      if (this.steps && !state.contract.length && !state.nudged) {
+      if (this.steps + ahead && !state.contract.length && !state.nudged) {
         state.nudged = true;
         return persistence.planFirst;
       }
@@ -124,7 +132,14 @@ class TaskRun {
   // { message, outcome }.
   async review(answer, ask, signal) {
     const { state } = this;
-    const verdict = await persistence.review(state, answer, ask, signal);
+    // In background-window mode the image is only a placeholder. Nobody can
+    // judge the work from it.
+    const verdict = await persistence.review(
+      state,
+      answer,
+      this.bound ? async () => null : ask,
+      signal,
+    );
     if (signal?.aborted) return {};
     this.store?.event(state.id, "verify", {
       ok: verdict.ok,
