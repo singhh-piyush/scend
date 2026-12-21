@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Scend now finishes what it starts. For hosted chat models it writes a short done-contract before acting, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
+- Repeating the same action three times forces a new plan. Running out of steps ends as "Budget used up" (now 30 actions).
+- "Continue" resumes the last unfinished task, even after restarting Scend. The task state stays on your computer and holds no typed text.
+
 ## 0.1.0
 
 - Control Windows apps by voice or text. Built-in commands work without a model. Connect a hosted or local model for requests that need reasoning or vision.
