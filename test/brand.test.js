@@ -8,12 +8,7 @@ const root = path.join(__dirname, "..");
 const pkg = require("../package.json");
 
 // Stable IPC, clipboard and portal identifiers, plus a local server field.
-const internal = [
-  "application/x-opendive-paste",
-  '"opendive%d_%d"',
-  '"opendive%d"',
-  "opensky_local",
-];
+const internal = ['"opendive%d_%d"', '"opendive%d"', "opensky_local"];
 const oldName = /open[\s_-]*dive|opensky/i;
 
 function files(dir, pattern = /\.(c?js|html|css|py|json|lua)$/) {
