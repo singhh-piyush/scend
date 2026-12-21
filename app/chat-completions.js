@@ -5,10 +5,17 @@ const { conversation } = require("./conversation");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
-const { tool, narrateTool, validate, LocalCommands } = require("./commands");
+const { localTools, validate, LocalCommands } = require("./commands");
 const timing = require("./step-timing");
 const persistence = require("./persistence");
-const { readOnly, stepName, asks, unchecked } = require("./task-run");
+const {
+  readOnly,
+  pointing,
+  reviewView,
+  stepName,
+  asks,
+  unchecked,
+} = require("./task-run");
 const { DEFAULT_STEPS, estimate, trim } = require("./limits");
 
 // The step limit (limits.js) counts steps that act, with twice as many model
@@ -156,7 +163,8 @@ class ChatCompletions {
       const seen = new Set();
       let rejected = 0;
       if (!dialogue) timing.newTask();
-      let steps = 0;
+      let steps = 0,
+        pointed = 0;
       // The done-contract, todo list and resume snapshot of this task.
       const resume = dialogue ? null : this.persist?.takeResume?.(text);
       const state =
@@ -206,8 +214,8 @@ class ChatCompletions {
           const sent = estimate(messages);
           const driverTools = dialogue
             ? []
-            : (await (this.nativeCatalog?.current?.() ??
-                this.nativeCatalog)) || [tool, narrateTool];
+            : (await (this.nativeCatalog?.current?.() ?? this.nativeCatalog)) ||
+              localTools;
           const tools = dialogue
             ? driverTools
             : [...driverTools, ...(state ? [persistence.planTool] : [])];
@@ -284,7 +292,11 @@ class ChatCompletions {
             // After acting, a plain-text answer is a request to finish. A
             // question for the person passes through; anything else must pass
             // the done-checks first.
-            if (state && (steps || state.steps) && !asks(message.content)) {
+            if (
+              state &&
+              (state.steps > pointed || (steps && state.contract.length)) &&
+              !asks(message.content)
+            ) {
               state.note("answer", "");
               const verdict = await this.verifyDone(
                 state,
@@ -427,7 +439,8 @@ class ChatCompletions {
             state &&
             !state.contract.length &&
             !state.nudged &&
-            !readOnly(batches[0])
+            !readOnly(batches[0]) &&
+            !pointing(batches[0])
           ) {
             state.nudged = true;
             messages.at(-1).content.splice(1);
@@ -450,6 +463,7 @@ class ChatCompletions {
           timing.note({ tool: calls[0].function?.name, calls: calls.length });
           if (!readOnly(batches[0])) {
             steps++;
+            if (pointing(batches[0])) pointed++;
             if (state) state.steps++;
           }
           state?.note(
@@ -505,11 +519,16 @@ class ChatCompletions {
   verifyDone(state, claim, signal) {
     const endpoint = this.constructor.endpoint ?? this.endpoint;
     this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
-    const ask = async ({ system, prompt }) => {
+    const ask = async (request) => {
       // In background-window mode the image is only a placeholder.
       if (this.bound) return null;
       const url = await this.frame();
       if (signal.aborted || !url) return null;
+      const { system, prompt, frame } = await reviewView(
+        this.persist,
+        request,
+        url,
+      );
       const res = await requestModel(this.request, endpoint, {
         method: "POST",
         redirect: "error",
@@ -527,7 +546,7 @@ class ChatCompletions {
               role: "user",
               content: [
                 { type: "text", text: prompt },
-                { type: "image_url", image_url: { url } },
+                { type: "image_url", image_url: { url: frame } },
               ],
             },
           ],
