@@ -21,7 +21,7 @@ const KINDS = [
 ];
 // Marks that say "look here". They are old news once Scend acts.
 const POINTING = new Set(["point", "arrow", "circle", "highlight"]);
-const UNTIL = ["auto", "next_action", "step_end", "task_end", "manual"];
+const UNTIL = ["auto", "next_action", "task_end", "manual"];
 const SHAPES = ["polyline", "polygon", "ellipse", "arc", "text"];
 const MAX = {
   call: 8, // marks in one call
@@ -33,8 +33,9 @@ const MAX = {
   text: 240,
 };
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/;
-// How long "look here" marks stay after the task ends.
-const LINGER = 8000;
+// How long marks stay after the task ends: "look here" marks, then drawings.
+const LINGER = 15000;
+const KEEP = 120000;
 // A mark left with "manual" goes when the second request after it starts.
 const AGE = 2;
 
@@ -375,20 +376,18 @@ class Annotations {
     return this.drop(
       (m) =>
         m.until === "next_action" ||
-        m.until === "step_end" ||
         (m.until === "auto" && POINTING.has(m.kind)),
     );
-  }
-  // The next step of the plan starts, input or not.
-  stepped() {
-    return this.drop((m) => m.until === "step_end");
   }
   finished() {
     return this.drop((m) => m.until === "task_end");
   }
-  // "Look here" marks left over from a finished task (after LINGER).
-  linger() {
-    return this.drop((m) => m.until === "auto" && POINTING.has(m.kind));
+  // Marks left over from a finished task: the ones that point (after
+  // LINGER), or with `all` the drawings and text too (after KEEP).
+  linger(all = false) {
+    return this.drop(
+      (m) => m.until === "auto" && (all || POINTING.has(m.kind)),
+    );
   }
   clear() {
     return this.drop(() => true);
@@ -579,6 +578,7 @@ module.exports = {
   textTone,
   COLORS,
   KINDS,
+  KEEP,
   LINGER,
   MAX,
   POINTING,

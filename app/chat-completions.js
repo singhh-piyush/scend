@@ -18,6 +18,12 @@ const readOnly = (batch) =>
   batch.length === 1 &&
   batch[0]?.action === "cua" &&
   readTools.has(toolName(batch[0]));
+// Pointing at things or writing next to them changes nothing, so it needs no
+// done-contract. A picture does.
+const pointing = (batch) =>
+  batch.length === 1 &&
+  batch[0]?.action === "annotate" &&
+  !batch[0].marks.some((m) => ["sketch", "path"].includes(m.kind));
 // At most 30 steps that act, and 60 model requests in all. Running out ends
 // the task as "budget used up", and "continue" resumes it.
 const STEPS = 30,
@@ -426,7 +432,8 @@ class ChatCompletions {
             state &&
             !state.contract.length &&
             !state.nudged &&
-            !readOnly(batches[0])
+            !readOnly(batches[0]) &&
+            !pointing(batches[0])
           ) {
             state.nudged = true;
             messages.at(-1).content.splice(1);
@@ -533,6 +540,8 @@ class ChatCompletions {
       const url = await this.frame();
       if (signal.aborted) return unknown("Stopped.");
       if (!url) return unknown("No fresh screenshot to check.");
+      // Scend's own drawings are never in a screenshot. The review sees them.
+      const drawn = await this.persist?.onScreen?.(url);
       try {
         const res = await requestModel(this.request, endpoint, {
           method: "POST",
@@ -552,9 +561,11 @@ class ChatCompletions {
                 content: [
                   {
                     type: "text",
-                    text: persistence.judgePrompt(state, claim, conditions),
+                    text:
+                      persistence.judgePrompt(state, claim, conditions) +
+                      (drawn ? "\n" + drawn.note : ""),
                   },
-                  { type: "image_url", image_url: { url } },
+                  { type: "image_url", image_url: { url: drawn?.url || url } },
                 ],
               },
             ],
