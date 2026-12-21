@@ -186,12 +186,11 @@ class ChatCompletions {
         let allowed = stepLimit;
         // Automatic step limit: go on for another round while a reviewer sees
         // progress, within the totals of limits.js.
+        const spent = () =>
+          state && this.maxTokens && state.tokens >= this.maxTokens;
+        const within = (i) => i < requests && steps < allowed && !spent();
         const more = async (i) => {
-          const spent =
-            state && this.maxTokens && state.tokens >= this.maxTokens;
-          if (spent) return false;
-          if (i < requests && steps < allowed) return true;
-          if (!state || !(steps < this.maxSteps)) return false;
+          if (!state || spent() || !(steps < this.maxSteps)) return false;
           this.arm();
           this.status(this.tr?.("Checking progress…") ?? "Checking progress…");
           const check = await persistence.checkpoint(
@@ -218,7 +217,7 @@ class ChatCompletions {
           allowed = Math.min(steps + stepLimit, this.maxSteps);
           return true;
         };
-        for (let i = 0; await more(i); i++) {
+        for (let i = 0; within(i) || (await more(i)); i++) {
           this.arm();
           if (!dialogue) {
             timing.begin();
