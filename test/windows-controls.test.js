@@ -194,6 +194,21 @@ test("Windows reuses one helper and matches answers to their reads", async () =>
   assert.equal(await fifth, true);
 });
 
+test("Windows reports an empty field as yes or no, and nothing else", async () => {
+  for (const [reply, expected] of [
+    [{ window, controls: [], blank: true }, true],
+    [{ window, controls: [], blank: false }, false],
+    [{ window, controls: [], blank: "true" }, false],
+    [{ controls: [], blank: true }, false],
+  ]) {
+    const child = bridge();
+    const result = child.adapter.blank();
+    assert.equal(JSON.parse(child.lines[0]).blank, true);
+    child.send(reply);
+    assert.equal(await result, expected);
+  }
+});
+
 test("Windows replaces a helper that exits or stops answering", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { adapter, started } = helpers();

@@ -119,6 +119,7 @@ const {
   shortcutName,
 } = require("./controls/scope");
 const front = require("./controls/front");
+const { mayContinue } = require("./controls/new-window");
 const { closeLabelWorker } = require("./pointing");
 const { watchDisplays } = require("./display-events");
 const { isWorkflow, workflow } = require("./workflows");
@@ -532,6 +533,25 @@ function launchedNow(name, changed) {
     changed() ? front.frontApp() : null,
     changed() ? front.frontWindow() : null,
   );
+}
+// Whether the steps after a launch may run without showing the model the new
+// window first (new-window.js). Resolves a note for the model, or "".
+async function goOn(step, rest, signal) {
+  const active = () => Number(driver.active());
+  const ok = await mayContinue(rest, {
+    opened: () => launchedWindow(step.text)?.hwnd,
+    active,
+    app: () => front.frontApp(),
+    blank: () => guard.access.run("blank"),
+    signal,
+  });
+  if (!ok) return "";
+  const window = active();
+  const frame = await media("frame");
+  signal.throwIfAborted();
+  if (!frame || active() !== window) return "";
+  guard.adopt(frame);
+  return step.text + " opened and was ready for typing.";
 }
 // The answer to a step the person already declined, by any route. Goes
 // back to the model like a "no" on a card (recovery budget "denied").
@@ -2898,6 +2918,13 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (!localOnly && !opened?.active)
         await surface(opened, topBefore, changed, signal);
       launchedNow(s.text, changed);
+      if (!localOnly && !resolveStep && changed()) {
+        const note = await goOn(s, steps.slice(index + 1), signal);
+        if (note) {
+          result = [result, note].filter(Boolean).join(" ");
+          continue;
+        }
+      }
       if (!localOnly && changed()) return guard.focusChanged(s);
       if (!localOnly && noWindow(opened))
         return (
@@ -2975,6 +3002,13 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (!localOnly) await guard.settle(220);
       if (!localOnly) await surface(null, topBefore, changed, signal);
       launchedNow(s.text, changed);
+      if (!localOnly && !resolveStep && changed()) {
+        const note = await goOn(s, steps.slice(index + 1), signal);
+        if (note) {
+          result = [result, note].filter(Boolean).join(" ");
+          continue;
+        }
+      }
       await verify();
       signal.throwIfAborted();
       if (!localOnly && changed()) return guard.focusChanged(s);

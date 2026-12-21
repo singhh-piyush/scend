@@ -240,6 +240,14 @@ class Guard {
     this.observation = this.cached = this.preparing = null;
     this.awaitingScreen = true;
   }
+  // The rest of a batch may go on in the window it just opened
+  // (new-window.js). Later checks compare with this window and image.
+  adopt(frame) {
+    this.invalidate();
+    this.awaitingScreen = false;
+    this.observedFocus = this.active();
+    this.observation = { frame, map: null };
+  }
   invalidate() {
     this.requireObservation();
     this.focusClick = this.retry = null;
