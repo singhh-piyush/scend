@@ -386,8 +386,8 @@ test("a late catalog applies at the next inference, not to the tool call already
   await client.ask("Check the screen");
   assert.deepEqual(errors, []);
   assert.deepEqual(seen, [
-    ["desktop", "narrate"],
-    ["desktop", "narrate", "list_windows"],
+    ["desktop", "narrate", "annotate"],
+    ["desktop", "narrate", "annotate", "list_windows"],
   ]);
 });
 

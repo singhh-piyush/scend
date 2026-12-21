@@ -14,6 +14,21 @@ const readOnly = (batch) =>
   batch.length === 1 &&
   batch[0]?.action === "cua" &&
   readTools.has(toolName(batch[0]));
+// Drawing on the screen changes nothing in any app, and the user sees it at
+// once. It needs no plan and no done-check, so it stays quick.
+const pointing = (batch) =>
+  Array.isArray(batch) && batch.length === 1 && batch[0]?.action === "annotate";
+// What the reviewer sees. Scend's own drawings are never in a screenshot, so
+// persist.onScreen lays them over it and says what they are.
+async function reviewView(persist, request, frame) {
+  const drawn = frame && (await persist?.onScreen?.(frame));
+  if (!drawn) return { ...request, frame };
+  return {
+    ...request,
+    prompt: request.prompt + "\n" + drawn.note,
+    frame: drawn.url || frame,
+  };
+}
 const stepName = (step) =>
   step?.action === "cua" ? toolName(step) : step?.action || "";
 const asks = (text) => /[?？]\s*$/.test(String(text).trim());
@@ -26,9 +41,11 @@ class TaskRun {
     return client.persist ? new TaskRun(client, goal) : null;
   }
   steps = 0;
+  pointed = 0; // of those, the ones that only pointed at something
   state = null;
   constructor({ persist, platform, bound, stepLimit = DEFAULT_STEPS }, goal) {
     this.bound = bound;
+    this.persist = persist;
     this.store = persist.store;
     this.platform = platform;
     this.limit = stepLimit;
@@ -78,7 +95,12 @@ class TaskRun {
           ". Send fewer calls."
         );
       // One action needs no plan. The second one does.
-      if (this.steps + ahead && !state.contract.length && !state.nudged) {
+      if (
+        this.steps - this.pointed + ahead > 0 &&
+        !pointing(steps) &&
+        !state.contract.length &&
+        !state.nudged
+      ) {
         state.nudged = true;
         return persistence.planFirst;
       }
@@ -94,6 +116,7 @@ class TaskRun {
     const read = readOnly(steps);
     if (!read) {
       this.steps++;
+      if (pointing(steps)) this.pointed++;
       state.steps++;
     }
     state.note(persistence.describe(steps, stepName), note);
@@ -121,11 +144,14 @@ class TaskRun {
     }
     if (
       (this.steps || state.resumed) &&
-      (state.contract.length || this.steps > 1)
+      (state.contract.length || this.steps - this.pointed > 1)
     )
       return true;
     state.status = "done";
     return false;
+  }
+  view(request, frame) {
+    return reviewView(this.persist, request, frame);
   }
   // ask(request) sends { system, prompt } to a separate reviewer and returns
   // its text. The result is { again } to keep working, or a final
@@ -173,4 +199,13 @@ function unchecked(answer, tr) {
   const note = "Scend couldn’t check the result.";
   return [answer, tr?.(note) ?? note].filter(Boolean).join("\n\n");
 }
-module.exports = { TaskRun, guide, readOnly, stepName, asks, unchecked };
+module.exports = {
+  TaskRun,
+  guide,
+  readOnly,
+  pointing,
+  reviewView,
+  stepName,
+  asks,
+  unchecked,
+};

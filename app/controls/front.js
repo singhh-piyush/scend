@@ -146,6 +146,8 @@ function windows() {
       height: rect.bottom - rect.top,
     };
   };
+  const minimized = user.func("int IsIconic(uintptr_t)");
+  read.shown = (id) => !!id && !!visible(id) && !minimized(id);
   // The caption's Close button: the top-right corner of the window frame.
   read.closeBox = (id, x, y) => {
     const rect = {};
@@ -286,6 +288,17 @@ function frontRect() {
     return null;
   }
 }
+// A window's frame in physical screen pixels, or null once it is closed,
+// hidden or minimized. Only reads.
+function windowRect(id) {
+  const r = reader();
+  if (!r?.shown || !Number.isSafeInteger(id)) return null;
+  try {
+    return r.shown(id) ? r.rect(id) : null;
+  } catch {
+    return null;
+  }
+}
 function closeBox(id, x, y) {
   const r = reader();
   if (!r?.closeBox || !Number.isSafeInteger(id)) return false;
@@ -345,4 +358,5 @@ module.exports = {
   windowsOf,
   closeBox,
   frontRect,
+  windowRect,
 };
