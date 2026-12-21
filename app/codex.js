@@ -17,7 +17,11 @@ const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
 const { takeProviderEnvironment } = require("./providers");
+const { planTool, budget } = require("./persistence");
+const { TaskRun, guide, unchecked } = require("./task-run");
+const { verdictTool } = require("./gemini-review");
 const turnTimeout = 90000;
+const reviewTimeout = 60000;
 
 function command() {
   const win = process.platform === "win32";
@@ -178,6 +182,20 @@ function frameHash(url) {
   return createHash("sha256").update(url).digest("hex");
 }
 
+// Structured output needs every object closed.
+function strict(schema) {
+  if (schema?.type === "array")
+    return { ...schema, items: strict(schema.items) };
+  if (schema?.type !== "object") return schema;
+  return {
+    ...schema,
+    additionalProperties: false,
+    properties: Object.fromEntries(
+      Object.entries(schema.properties).map(([k, v]) => [k, strict(v)]),
+    ),
+  };
+}
+
 class Subscription {
   constructor(_, callbacks, Transport = Server) {
     Object.assign(this, callbacks);
@@ -229,6 +247,7 @@ class Subscription {
     this.tier = model.tiers.find((t) => t.id === this.speed)?.id;
     if (this.tier) this.speech.pauseBlocks = 13;
     this.selected?.(model.id);
+    this.modelId = model.id;
     // Dynamic tools are fixed at thread creation.
     this.tools = (await (this.nativeCatalog?.ready ?? this.nativeCatalog)) || [
       tool,
@@ -245,13 +264,21 @@ class Subscription {
       baseInstructions:
         instructions +
         " Only use the provided desktop and native Cua functions. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests.",
-      developerInstructions: this.preferences || null,
-      dynamicTools: this.tools.map((tool) => ({
-        type: "function",
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.parameters,
-      })),
+      developerInstructions:
+        [this.preferences, this.persist && guide].filter(Boolean).join("\n") ||
+        null,
+      // Codex caps this at the model's own window and compacts before it.
+      ...(this.contextWindow
+        ? { config: { model_context_window: this.contextWindow } }
+        : {}),
+      dynamicTools: [...this.tools, ...(this.persist ? [planTool] : [])].map(
+        (tool) => ({
+          type: "function",
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.parameters,
+        }),
+      ),
     });
     this.threadId = thread.id;
   }
@@ -318,6 +345,9 @@ class Subscription {
       audio = null;
     }
     if (this.localVoice && text) this.goalKnown?.(text);
+    this.endRun();
+    const run = TaskRun.start(this, text);
+    this.run = run;
     this.status("Looking…");
     const url = await this.frame();
     if (this.closed || g !== this.generation) return;
@@ -326,11 +356,16 @@ class Subscription {
     if (this.closed || g !== this.generation) return;
     const input = [
       { type: "image", url },
-      ...(hint ? [{ type: "text", text: hint, text_elements: [] }] : []),
+      ...[hint, run?.note()]
+        .filter(Boolean)
+        .map((text) => ({ type: "text", text, text_elements: [] })),
       audio
         ? { type: "audio", url: audio }
         : { type: "text", text, text_elements: [] },
     ];
+    await this.startTurn(g, input, url);
+  }
+  async startTurn(g, input, url) {
     // The app server can emit turn notifications before its RPC response.
     // Keep them until we know which turn they belong to.
     const starting = (this.starting = { events: [] });
@@ -372,8 +407,124 @@ class Subscription {
     }, turnTimeout);
     this.timer.unref?.();
   }
+  // The done-check: one turn in a thread of its own, on the same connection.
+  // It has no tools and sees only the conditions and a fresh screenshot.
+  async askReviewer({ system, prompt }, url, g) {
+    const { thread } = await this.server.request("thread/start", {
+      model: this.modelId,
+      modelProvider: "openai",
+      ephemeral: true,
+      cwd: tmpdir(),
+      sandbox: "read-only",
+      approvalPolicy: "never",
+      environments: [],
+      baseInstructions: system,
+      dynamicTools: [],
+    });
+    if (this.closed || g !== this.generation) throw Error("Stopped");
+    let timer;
+    const review = { threadId: thread.id, text: "" };
+    const answer = new Promise((resolve, reject) => {
+      Object.assign(review, { resolve, reject });
+      timer = setTimeout(
+        () => reject(Error("Review timed out")),
+        reviewTimeout,
+      );
+    });
+    this.reviewing = review;
+    // Stop can reject it before anything waits for it.
+    answer.catch(() => {});
+    let finished = false;
+    try {
+      const { turn } = await this.server.request("turn/start", {
+        threadId: thread.id,
+        input: [
+          { type: "image", url },
+          { type: "text", text: prompt, text_elements: [] },
+        ],
+        effort: "low",
+        outputSchema: strict(verdictTool.parameters),
+        ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
+      });
+      review.turnId = turn?.id;
+      const text = await answer;
+      finished = true;
+      return text;
+    } finally {
+      clearTimeout(timer);
+      // Stopped or timed out: don't leave the reviewer working.
+      if (!finished && review.turnId && !this.closed)
+        this.abort(review.turnId, review.threadId);
+      if (this.reviewing === review) this.reviewing = null;
+    }
+  }
+  receiveReview({ id, method, params: p }) {
+    const review = this.reviewing;
+    if (id != null)
+      this.server.send({ id, result: { success: false, contentItems: [] } });
+    else if (method === "thread/tokenUsage/updated") {
+      const { last, total } = p.tokenUsage ?? {};
+      if (last && (!total || total.totalTokens !== review.tokens)) {
+        review.tokens = total?.totalTokens;
+        this.usage?.(last);
+      }
+    } else if (
+      method === "item/completed" &&
+      p.item?.type === "agentMessage" &&
+      typeof p.item.text === "string"
+    )
+      review.text = p.item.text;
+    else if (method === "error" && !p.willRetry)
+      review.reject(Error("Review failed"));
+    else if (method === "turn/completed") {
+      if (p.turn?.status === "completed") review.resolve(review.text);
+      else review.reject(Error("Review failed"));
+    }
+  }
+  // The model says it is done. Check that on a fresh screen before showing it.
+  async review(answer, g) {
+    const { run } = this;
+    const stopped = () => this.closed || g !== this.generation;
+    this.status(this.tr?.("Checking the result…") ?? "Checking the result…");
+    this.arm();
+    const url = await this.frame();
+    if (stopped()) return;
+    const result = await run.review(answer, async (request) => {
+      const view = await run.view(request, url);
+      if (!url || stopped()) throw Error("Stopped");
+      return this.askReviewer(view, view.frame, g);
+    });
+    if (stopped()) return;
+    if (result.again) {
+      this.status("Thinking…");
+      return this.startTurn(
+        g,
+        [
+          { type: "image", url },
+          { type: "text", text: result.again, text_elements: [] },
+        ],
+        url,
+      );
+    }
+    this.endRun();
+    this.done(
+      result.unchecked ? unchecked(result.message, this.tr) : result.message,
+      true,
+      result.outcome,
+    );
+  }
+  // An unfinished task stays resumable.
+  endRun() {
+    const review = this.reviewing;
+    this.reviewing = null;
+    review?.reject(Error("Stopped"));
+    this.run?.close();
+    this.run = null;
+  }
   async receive(event) {
     const { id, method, params: p } = event;
+    if (this.reviewing && p?.threadId === this.reviewing.threadId)
+      return this.receiveReview(event);
     if (
       this.starting &&
       p?.threadId === this.threadId &&
@@ -414,8 +565,19 @@ class Subscription {
       if (id == null || active.seen?.has(id))
         throw Error("Paused · Duplicate or missing tool request.");
       (active.seen ??= new Set()).add(id);
-      if (!native.supports(this.tools, p.tool) || ++active.rounds > 20)
+      const { run } = this;
+      const plan = run && p.tool === planTool.name;
+      if (!plan && !native.supports(this.tools, p.tool))
         throw Error("Paused. Ask to continue.");
+      if (++active.rounds > (run?.calls ?? 20))
+        throw Error(run ? budget(run.ensure()) : "Paused. Ask to continue.");
+      const reply = (text, success = true) =>
+        this.server.send({
+          id,
+          result: { success, contentItems: [{ type: "inputText", text }] },
+        });
+      // plan only writes the contract and todo list. It never acts.
+      if (plan) return reply(run.plan(p.arguments));
       if (active.pending) {
         this.server.send({
           id,
@@ -426,6 +588,7 @@ class Subscription {
         });
         return;
       }
+      active.said = active.reply;
       active.reply = "";
       const steps = native.requested(this.tools, p.tool, p.arguments);
       // Codex can exceed the schema limit by appending a wait. Let it
@@ -450,17 +613,22 @@ class Subscription {
         });
         return;
       }
+      const planned = modelSteps(steps);
+      const held = run?.hold(planned);
+      if (held) return reply(held, false);
+      const key = run?.intent(planned, active.said);
       active.pending = true;
       // A person may take as long as needed to review a proposed action.
       this.deadline(active);
       let result;
       try {
-        result = await this.act(modelSteps(steps));
+        result = await this.act(planned);
       } catch (e) {
         if (this.current !== active) return;
         throw e;
       }
       if (this.current !== active) return;
+      if (key) run.acted(key);
       this.arm();
       const imageUrl = await this.frame();
       if (this.current !== active) return;
@@ -486,6 +654,7 @@ class Subscription {
               !repeatForWait &&
               "Fresh screenshot is unchanged. Refer to the last image in this turn.",
             hint,
+            run?.note(),
           ]
             .filter(Boolean)
             .join("\n"),
@@ -524,14 +693,15 @@ class Subscription {
       this.deadline(null);
       if (p.turn?.status !== "completed")
         throw Error(p.turn?.error?.message || "ChatGPT request interrupted.");
+      if (active.reply.trim() && this.run?.needsReview(active.reply))
+        return this.review(active.reply, this.generation);
+      this.endRun();
       if (active.reply.trim()) this.done(active.reply, true);
       else unconfirmed(this, active.rounds);
     }
   }
-  abort(turnId) {
-    this.server
-      .request("turn/interrupt", { threadId: this.threadId, turnId })
-      .catch(() => {});
+  abort(turnId, threadId = this.threadId) {
+    this.server.request("turn/interrupt", { threadId, turnId }).catch(() => {});
   }
   interrupt() {
     this.generation++;
@@ -542,6 +712,7 @@ class Subscription {
     this.speech.reset();
     if (this.current) this.abort(this.current.id);
     this.current = null;
+    this.endRun();
     this.cancel();
   }
   close() {
@@ -553,6 +724,7 @@ class Subscription {
     this.voiceTurn = null;
     this.speech.reset();
     this.current = null;
+    this.endRun();
     this.server.close();
   }
   fail(message) {

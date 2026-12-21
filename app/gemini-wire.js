@@ -11,13 +11,15 @@ function prompt(preferences) {
   );
 }
 
-function google(key, model, preferences, voiceName) {
+// window: tokens to keep before the oldest turns are dropped. 0 leaves it to
+// Google (80% of the model's window). Google accepts 5,000 to 128,000.
+function google(key, model, preferences, voiceName, window = 0) {
   return {
     url:
       "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" +
       encodeURIComponent(key),
     rate: 16000,
-    setup: (handle, tools = [tool]) => ({
+    setup: (handle, tools = [tool], system = prompt(preferences)) => ({
       setup: {
         model: "models/" + model,
         generationConfig: {
@@ -28,13 +30,16 @@ function google(key, model, preferences, voiceName) {
             },
           }),
         },
-        systemInstruction: { parts: [{ text: prompt(preferences) }] },
+        systemInstruction: { parts: [{ text: system }] },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         realtimeInputConfig: {
           automaticActivityDetection: { silenceDurationMs: 260 },
         },
-        contextWindowCompression: { slidingWindow: {} },
+        contextWindowCompression: {
+          ...(window ? { triggerTokens: Math.min(window, 128000) } : {}),
+          slidingWindow: {},
+        },
         sessionResumption: handle ? { handle } : {},
         tools: [
           {
@@ -133,12 +138,12 @@ function router(key, model, preferences) {
       encodeURIComponent(model),
     headers: { Authorization: "Bearer " + key, "X-Title": "Scend" },
     rate: 24000,
-    setup: (_handle, tools = [tool]) => ({
+    setup: (_handle, tools = [tool], system = prompt(preferences)) => ({
       type: "session.update",
       session: {
         type: "realtime",
         output_modalities: ["audio"],
-        instructions: prompt(preferences),
+        instructions: system,
         tools,
         audio: {
           input: {

@@ -614,6 +614,40 @@
                 <option value="controller">Controller · 16 px</option>
               </select>
             </label>
+            <div id="agentLimits">
+              <label class="row" for="stepLimit"
+                ><span class="text"
+                  ><b>Step limit</b
+                  ><small id="stepLimitHint"
+                    >Scend stops after this many actions. Say continue to go
+                    on.</small
+                  ></span
+                ><select id="stepLimit" aria-describedby="stepLimitHint">
+                  <option value="0">Default · 30</option>
+                  <option value="15">15</option>
+                  <option value="60">60</option>
+                  <option value="100">100</option>
+                </select></label
+              >
+              <label class="row" for="contextWindow"
+                ><span class="text"
+                  ><b>Context window</b
+                  ><small id="contextWindowHint"
+                    >How much of a task the model rereads each step. More can
+                    cost more.</small
+                  ></span
+                ><select
+                  id="contextWindow"
+                  aria-describedby="contextWindowHint"
+                >
+                  <option value="0">Automatic</option>
+                  <option value="32000">32K</option>
+                  <option value="64000">64K</option>
+                  <option value="128000">128K</option>
+                  <option value="256000">256K</option>
+                </select></label
+              >
+            </div>
             <div class="sessionCard">
               <div id="windowOptions" hidden>
                 <label class="row" for="workWindow"
