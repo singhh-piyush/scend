@@ -17,12 +17,11 @@
 ## Causes
 
 - **Refused repeats (confirmed):** after an interruption, Scend refuses any drag that starts near an earlier one, even when it ends somewhere else. Rays that start close together look like repeats. It also refuses the same click or key for the rest of the task.
-- **New plans (not looked into):** more steps ended this way than were refused, so refused repeats may not explain the whole failure.
+- **New plans (reason logged, cause not confirmed):** just before each input, Scend compares the screen with the picture the model saw, and holds the input if the target area changed. That stopped 4 drags, 3 key presses and 1 click here, and 5 drags in the two sun runs. A likely cause is that the shape just drawn, or its selection handles, sits where the next drag starts or ends. The check has not been changed.
 - **Step limit:** the task stops at 30 steps even when it is getting closer.
 
 ## Changes
 
 - The task log now says which rule refused an action.
 - The automatic step limit goes on while a reviewer sees progress.
-
-The repeat rules have not changed. They keep Scend from sending something twice, so changing them is a separate decision.
+- After this run, the repeat rules changed too: a drag is refused only when both ends match an earlier one, and clicks and keys can repeat once a later action has clearly worked. Not tried on screen yet.
