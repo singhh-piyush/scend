@@ -50,7 +50,7 @@
     }).observe(el);
   };
 
-  /* ── Tide loops (bar mark and the big orb) ── */
+  /* ── Tide loops (bar mark) ── */
   const tides = [];
   let lastFrame = 0;
   function frame(now) {
@@ -434,55 +434,6 @@
       hero.addEventListener("pointerleave", () => {
         scene.style.setProperty("--ty", "0deg");
         scene.style.setProperty("--tx", "6deg");
-      });
-    }
-  }
-
-  /* ── Moods: the big Tide ── */
-  const orb = $("[data-orb]");
-  const moodButtons = $$("[data-mood]");
-  if (orb) {
-    const big = window.ScendTide.mountTide($("svg", orb), 0.6);
-    const moods = moodButtons.map((b) => b.dataset.mood);
-    let mood = 0,
-      held = 0,
-      since = performance.now();
-    const show = (i) => {
-      mood = i;
-      since = performance.now();
-      big.set(moods[i]);
-      moodButtons.forEach((b, j) =>
-        b.setAttribute("aria-pressed", String(j === i)),
-      );
-    };
-    show(1);
-    tides.push({
-      host: orb,
-      tick(ms, now) {
-        if (moods[mood] === "listening")
-          big.volume(0.35 + 0.35 * Math.sin(now / 260) * Math.sin(now / 710));
-        if (now > held && now - since > 3400) show((mood + 1) % moods.length);
-        big.step(ms, now);
-      },
-    });
-    watch(orb);
-    moodButtons.forEach((b, i) =>
-      b.addEventListener("click", () => {
-        held = performance.now() + 9000;
-        show(i);
-        if (reduce) big.settle();
-      }),
-    );
-    if (reduce) big.settle();
-
-    if (finePointer && !reduce) {
-      const sec = orb.closest("section");
-      sec.addEventListener("pointermove", (e) => {
-        const r = orb.getBoundingClientRect();
-        const dx = (e.clientX - (r.left + r.width / 2)) / innerWidth;
-        const dy = (e.clientY - (r.top + r.height / 2)) / innerHeight;
-        orb.style.setProperty("--ry", (dx * 24).toFixed(2) + "deg");
-        orb.style.setProperty("--rx", (-dy * 24).toFixed(2) + "deg");
       });
     }
   }
