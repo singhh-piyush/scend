@@ -4,6 +4,7 @@ const { modelFetch } = require("./model-fetch");
 const { TaskLog } = require("./task-log");
 const { SessionMemory, memoryCommand } = require("./session-memory");
 const { TaskStore, resumeRequest } = require("./persistence");
+const { limits } = require("./limits");
 const { performance } = require("node:perf_hooks");
 const {
   app,
@@ -353,11 +354,9 @@ function resumeSnapshot(text) {
   if (memoryCommand(text) !== "continue") return null;
   const snapshot = taskStore().resumable();
   if (!snapshot) return null;
-  pendingResume = { snapshot, at: Date.now() };
-  return {
-    original: snapshot.goal,
-    request: resumeRequest(snapshot, taskStore().unknown(snapshot.id)),
-  };
+  const request = resumeRequest(snapshot, taskStore().unknown(snapshot.id));
+  pendingResume = { snapshot, request };
+  return { original: snapshot.goal, request };
 }
 let lastAnswer = "";
 // Only Home can request the latest output. It never enters the journal.
@@ -1282,6 +1281,8 @@ function settings() {
     preferences: config.preferences || "",
     memories: config.memories || {},
     slow: !!config.slow,
+    stepLimit: config.stepLimit || 0,
+    contextWindow: config.contextWindow || 0,
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
     showCursor: config.showCursor !== false,
@@ -3119,10 +3120,14 @@ function connect() {
       get store() {
         return taskStore();
       },
-      takeResume: () => {
+      // Only for the request it was made for. If that one was stopped before
+      // the agent began, the next request must not inherit its task.
+      takeResume: (text) => {
         const found = pendingResume;
         pendingResume = null;
-        return found && Date.now() - found.at < 120000 ? found.snapshot : null;
+        return found && String(text).includes(found.request)
+          ? found.snapshot
+          : null;
       },
     },
     platform: {
@@ -3131,6 +3136,7 @@ function connect() {
     },
     needsScreen: () => guard.resultPending,
     model: modelSettings(config, providerEnv)[mode],
+    ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     speed: config.speed,
     selected: (model) => ui("model", model),

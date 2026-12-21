@@ -1,0 +1,88 @@
+// How long the agent may work and how much of a task it keeps in view.
+// 0 means automatic. A saved value outside the lists counts as automatic.
+const stepChoices = [15, 60, 100];
+const contextChoices = [32000, 64000, 128000, 256000];
+const DEFAULT_STEPS = 30;
+const pick = (choices, value) => (choices.includes(value) ? value : 0);
+
+// Automatic context for hosted chat models, in tokens. This is a budget, not
+// the model's maximum: every step sends the whole context again. Small open
+// models often have 32K or lose track well before their limit. The live
+// connections and ChatGPT manage their own window unless a size is chosen.
+const managed = new Set(["api", "gemini", "routerlive", "chatgpt"]);
+function defaultContext(provider, model) {
+  if (managed.has(provider)) return 0;
+  const id = String(model || "").toLowerCase();
+  if (/deepseek|gemini/.test(id)) return 128000;
+  if (/qwen|llama|mistral|gemma|phi|minicpm/.test(id)) return 32000;
+  return 64000;
+}
+function limits(config, provider, model) {
+  return {
+    stepLimit: pick(stepChoices, config.stepLimit) || DEFAULT_STEPS,
+    contextWindow:
+      pick(contextChoices, config.contextWindow) ||
+      defaultContext(provider, model),
+  };
+}
+// Settings leave out a field they did not show.
+function saveLimits(next, prefs) {
+  for (const [key, choices] of [
+    ["stepLimit", stepChoices],
+    ["contextWindow", contextChoices],
+  ]) {
+    if (prefs[key] === undefined) continue;
+    const value = pick(choices, Number(prefs[key]));
+    if (value) next[key] = value;
+    else delete next[key];
+  }
+  return next;
+}
+
+const IMAGE = 1500;
+function size(message) {
+  let chars = 0,
+    images = 0;
+  if (!Array.isArray(message.content))
+    chars += String(message.content ?? "").length;
+  else
+    for (const part of message.content)
+      if (part.type === "image_url") images++;
+      else chars += (part.text ?? part.input_audio?.data ?? "").length;
+  if (message.tool_calls) chars += JSON.stringify(message.tool_calls).length;
+  return Math.ceil(chars / 4) + images * IMAGE;
+}
+const estimate = (messages) => messages.reduce((n, m) => n + size(m), 0);
+
+const dropped =
+  "Earlier steps of this task were left out to save space. Rely on the task state and the current screen.";
+// Drops the oldest rounds (a reply with its tool results and screen note) once
+// the context passes the window. The instructions, the request at `start` and
+// the last four rounds always stay. Cutting to 60% keeps this rare, because
+// each cut also loses the provider's prompt cache.
+function trim(messages, start, window, overhead = 0) {
+  if (!window || estimate(messages) + overhead <= window) return 0;
+  let count = 0;
+  for (;;) {
+    const rounds = [];
+    for (let i = start + 1; i < messages.length; i++)
+      if (messages[i].role === "assistant") rounds.push(i);
+    if (rounds.length <= 4 || estimate(messages) + overhead <= window * 0.6)
+      break;
+    messages.splice(rounds[0], rounds[1] - rounds[0]);
+    count++;
+  }
+  const request = messages[start];
+  if (count && !request.content.some((part) => part.text === dropped))
+    request.content.push({ type: "text", text: dropped });
+  return count;
+}
+module.exports = {
+  stepChoices,
+  contextChoices,
+  DEFAULT_STEPS,
+  limits,
+  saveLimits,
+  estimate,
+  trim,
+};

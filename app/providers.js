@@ -1,6 +1,7 @@
 const { languageCode } = require("./languages");
 const { localModel, studioId } = require("./local-services");
 const { normalizeBaseUrl } = require("./gateway-url");
+const { saveLimits } = require("./limits");
 const { levels: reviewModes, availableLevel } = require("./approvals");
 const names = {
   api: "OpenAI",
@@ -186,6 +187,7 @@ function saveOptions(config, prefs, id, platform = process.platform) {
       platform,
     ),
   };
+  saveLimits(next, prefs);
   if (!id) {
     if (next.reviewMode === "auto") next.reviewMode = "risky";
     return next;
