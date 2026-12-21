@@ -43,6 +43,7 @@ if (waylandOnly && !wayland) {
 const fs = require("node:fs");
 const path = require("node:path");
 const { Cua, cursorTheme } = require("./cua");
+const { cursorAccent } = require("./cursor-theme");
 const {
   Whisper,
   supported: whisperSupported,
@@ -1228,6 +1229,9 @@ setupHandler("driverSetting", async (event, key, value) => {
     (key === "geminiVoice" && replyVoices.gemini.includes(value)) ||
     (key === "apiVoice" && replyVoices.api.includes(value)) ||
     (key === "cuaTheme" && ["scend", "default"].includes(value)) ||
+    (key === "cursorAccent" &&
+      typeof value === "string" &&
+      cursorAccent(value) === value) ||
     (key === "theme" && themes.includes(value))
   ))
     throw Error("Invalid preference");
@@ -1242,7 +1246,7 @@ setupHandler("driverSetting", async (event, key, value) => {
   if (key === "theme") {
     applyTheme(nativeTheme, value);
     desktop.updateTheme();
-  } else if (key !== "cuaTheme") stop();
+  } else if (!["cuaTheme", "cursorAccent"].includes(key)) stop();
   else if (cua.ready) await cua.cursor();
 });
 setupHandler("pointerMode", (_, mode) => {
@@ -1298,6 +1302,7 @@ function settings() {
     captureBar: config.captureBar === true,
     showCursor: config.showCursor !== false,
     cuaTheme: cursorTheme(config.cuaTheme),
+    cursorAccent: cursorAccent(config.cursorAccent),
     speakReplies: config.speakReplies !== false,
     readers: config.readers || {},
     systemVoice: config.systemVoice || "",
@@ -2086,7 +2091,7 @@ async function mediaNow(kind, arg) {
   }
 }
 // "Show Scend in recordings" (Windows, the captureBar option): the bar,
-// narration and cursor labels show in other screen recorders and are kept
+// narration and screen marks show in other screen recorders and are kept
 // out of capture only while Scend takes its own screenshot. The approval
 // card is never part of this: it stays protected. Returns whether it
 // protected anything. A voice session streams the screen, so its windows
@@ -2185,42 +2190,6 @@ async function readMedia(kind, arg) {
         setImmediate(() => narrateSeen(nativeImage.createFromDataURL(value)));
     });
     ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
-  });
-}
-// A short label next to the agent cursor ("Click Save", "Typing"). Only
-// where the overlay is kept out of screen captures (Windows 10 2004+), so
-// the label never reaches the model or the before/after pixel checks.
-let overlayPrivate = false;
-function cursorLabel(step, item, point) {
-  const verb = {
-    click: "Click",
-    double_click: "Double-click",
-    right_click: "Right-click",
-    drag: "Drag",
-    type: "Typing",
-  }[step.action];
-  if (
-    !verb ||
-    !point ||
-    !overlayPrivate ||
-    config.showCursor === false ||
-    numbers.active ||
-    !overlay ||
-    overlay.isDestroyed()
-  )
-    return;
-  const area = shared().bounds;
-  // Typed text is never shown: it can be a password.
-  const name =
-    step.action !== "type" && item?.name
-      ? [...String(item.name).replace(/\s+/g, " ").trim()].slice(0, 40).join("")
-      : "";
-  mark({
-    action: "cursor",
-    x: Math.round(((point.x - area.x) / area.width) * 1000),
-    y: Math.round(((point.y - area.y) / area.height) * 1000),
-    text: name ? tr(verb) + " " + name : tr(verb),
-    typing: step.action === "type",
   });
 }
 // Narration blocks (app/narrate.js). Their own click-through window, shown
@@ -2561,23 +2530,15 @@ function withScreenText(input) {
     .filter(Boolean)
     .join("\n\n");
 }
-// Marks stay 7 s. A cursor label leaves after 1.8 s, so the overlay goes
-// with it unless other marks are still showing.
-let marksUntil = 0;
+// Marks stay 7 s after the last one.
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
-  const shown = overlay.isVisible();
-  if (!shown) overlay.setBounds(shared().bounds);
+  if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
   overlay.showInactive();
   overlay.webContents.send("mark", s);
   clearTimeout(clearMarks);
   if (s.action === "numbers") return;
-  const now = Date.now();
-  marksUntil = Math.max(
-    now + (s.action === "cursor" ? 2000 : 7000),
-    shown ? marksUntil : 0,
-  );
-  clearMarks = setTimeout(clearOverlay, marksUntil - now);
+  clearMarks = setTimeout(clearOverlay, 7000);
 }
 const browserContext = (check) =>
   process.platform === "win32"
@@ -3309,16 +3270,6 @@ async function execute(steps, localOnly, resolveStep, batch) {
     signal.throwIfAborted();
     if (pointerInput || a === "move") last = await cursor();
     signal.throwIfAborted();
-    cursorLabel(
-      s,
-      before.item,
-      s.x == null
-        ? last
-        : {
-            x: bounds.x + (bounds.width * (a === "drag" ? s.toX : s.x)) / 1000,
-            y: bounds.y + (bounds.height * (a === "drag" ? s.toY : s.y)) / 1000,
-          },
-    );
     if (
       localOnly &&
       a.includes("click") &&
@@ -4422,8 +4373,11 @@ else
       () => barHit?.screenRects() ?? [bar.getBounds()],
       process.platform === "win32" ? excludeFromCapture : undefined,
     );
-    overlayPrivate = excludeFromCapture(overlay);
-    if (overlayPrivate && process.platform === "win32" && config.captureBar)
+    if (
+      excludeFromCapture(overlay) &&
+      process.platform === "win32" &&
+      config.captureBar
+    )
       overlay.setContentProtection(false);
     if (waylandOnly)
       bar.on("blur", () => {

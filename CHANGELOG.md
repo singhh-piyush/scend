@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Appearance.
+- The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
 - Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.
 - Scend now finishes what it starts. It writes a short done-contract before acting, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
 - Repeating the same action three times forces a new plan. Running out of steps ends as "Budget used up" (30 actions by default).

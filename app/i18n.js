@@ -104,8 +104,6 @@ const korean = {
   "Model changed. “Ask before acting” is back to Sensitive actions.":
     "모델이 바뀌어 ‘실행 전 확인’이 민감한 작업으로 돌아갔습니다.",
   Click: "클릭",
-  "Double-click": "더블 클릭",
-  "Right-click": "오른쪽 클릭",
   "Press keys": "키 누르기",
   "Replace the clipboard with a screenshot":
     "클립보드를 화면 캡처로 대체합니다",
@@ -466,13 +464,25 @@ const korean = {
   "Shows where Scend clicks and types.":
     "Scend가 클릭하고 입력하는 위치를 보여 줍니다.",
   "Cursor style": "커서 스타일",
+  "Cursor glow": "커서 빛",
+  "Cursor glow colour": "커서 빛 색상",
+  Pink: "분홍",
+  Red: "빨강",
+  Orange: "주황",
+  Yellow: "노랑",
+  Green: "초록",
+  Cyan: "청록",
+  Blue: "파랑",
+  Violet: "보라",
+  "Your colour": "직접 선택",
+  "No glow": "빛 없음",
   "Slow cursor": "느린 커서",
   "Easier to follow. Doesn’t slow the task.":
     "따라 보기 쉽습니다. 작업은 느려지지 않습니다.",
   "Show in taskbar and Alt+Tab": "작업 표시줄과 Alt+Tab에 표시",
   "Show Scend in recordings": "녹화에 Scend 표시",
-  "Screen recorders then show the bar, on-screen text and cursor labels. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
-    "화면 녹화에 바, 화면 텍스트, 커서 라벨이 보입니다. Scend의 자체 스크린샷에는 계속 나오지 않습니다. 승인 창은 계속 숨겨집니다.",
+  "Screen recorders then show the bar and on-screen text. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
+    "화면 녹화에 바와 화면 텍스트가 보입니다. Scend의 자체 스크린샷에는 계속 나오지 않습니다. 승인 창은 계속 숨겨집니다.",
   "Open at login": "로그인할 때 열기",
   "Waits in the tray. Mic and screen stay off.":
     "트레이에서 대기합니다. 마이크와 화면은 꺼져 있습니다.",
@@ -816,8 +826,6 @@ const simplifiedChinese = {
   "Model changed. “Ask before acting” is back to Sensitive actions.":
     "模型已更改，“操作前询问”已恢复为“敏感操作”。",
   Click: "单击",
-  "Double-click": "双击",
-  "Right-click": "右键单击",
   "Press keys": "按键",
   "Replace the clipboard with a screenshot": "用截图替换剪贴板内容",
   "‹ Back": "‹ 返回",
@@ -1238,12 +1246,24 @@ const simplifiedChinese = {
   "Show agent cursor": "显示代理光标",
   "Shows where Scend clicks and types.": "显示 Scend 点击和输入的位置。",
   "Cursor style": "光标样式",
+  "Cursor glow": "光标光晕",
+  "Cursor glow colour": "光标光晕颜色",
+  Pink: "粉色",
+  Red: "红色",
+  Orange: "橙色",
+  Yellow: "黄色",
+  Green: "绿色",
+  Cyan: "青色",
+  Blue: "蓝色",
+  Violet: "紫色",
+  "Your colour": "自选颜色",
+  "No glow": "无光晕",
   "Slow cursor": "慢速光标",
   "Easier to follow. Doesn’t slow the task.": "更容易跟随。不会拖慢任务。",
   "Show in taskbar and Alt+Tab": "在任务栏和 Alt+Tab 中显示",
   "Show Scend in recordings": "在录屏中显示 Scend",
-  "Screen recorders then show the bar, on-screen text and cursor labels. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
-    "录屏会显示栏、屏幕文字和光标标签。Scend 自己的截图中仍不会出现它们。确认窗口仍会隐藏。",
+  "Screen recorders then show the bar and on-screen text. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
+    "录屏会显示栏和屏幕文字。Scend 自己的截图中仍不会出现它们。确认窗口仍会隐藏。",
   "Open at login": "登录时打开",
   "Waits in the tray. Mic and screen stay off.":
     "在托盘中待命。麦克风和屏幕保持关闭。",
@@ -1553,8 +1573,6 @@ const traditionalChinese = {
   "Model changed. “Ask before acting” is back to Sensitive actions.":
     "模型已變更，「操作前詢問」已恢復為「敏感操作」。",
   Click: "按一下",
-  "Double-click": "按兩下",
-  "Right-click": "按一下滑鼠右鍵",
   "Press keys": "按鍵",
   "Replace the clipboard with a screenshot": "以螢幕截圖取代剪貼簿內容",
   "‹ Back": "‹ 返回",
@@ -1977,12 +1995,24 @@ const traditionalChinese = {
   "Show agent cursor": "顯示代理游標",
   "Shows where Scend clicks and types.": "顯示 Scend 點擊和輸入的位置。",
   "Cursor style": "游標樣式",
+  "Cursor glow": "游標光暈",
+  "Cursor glow colour": "游標光暈顏色",
+  Pink: "粉紅色",
+  Red: "紅色",
+  Orange: "橙色",
+  Yellow: "黃色",
+  Green: "綠色",
+  Cyan: "青色",
+  Blue: "藍色",
+  Violet: "紫色",
+  "Your colour": "自選顏色",
+  "No glow": "無光暈",
   "Slow cursor": "慢速游標",
   "Easier to follow. Doesn’t slow the task.": "更容易跟隨。不會拖慢任務。",
   "Show in taskbar and Alt+Tab": "在工作列和 Alt+Tab 中顯示",
   "Show Scend in recordings": "在錄影中顯示 Scend",
-  "Screen recorders then show the bar, on-screen text and cursor labels. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
-    "錄影會顯示列、螢幕文字和游標標籤。Scend 自己的螢幕截圖中仍不會出現它們。確認視窗仍會隱藏。",
+  "Screen recorders then show the bar and on-screen text. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
+    "錄影會顯示列和螢幕文字。Scend 自己的螢幕截圖中仍不會出現它們。確認視窗仍會隱藏。",
   "Open at login": "登入時開啟",
   "Waits in the tray. Mic and screen stay off.":
     "在系統匣中待命。麥克風和螢幕保持關閉。",

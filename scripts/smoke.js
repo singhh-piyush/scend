@@ -632,7 +632,7 @@ app
           affinity(desktop.getNativeWindowHandle().readBigUInt64LE(), value),
         );
         assert.equal(value[0], 0x11);
-        // Recordings mode covers the cursor labels too.
+        // Recordings mode covers the screen marks too.
         const labels = BrowserWindow.getAllWindows().find((w) =>
           w.webContents.getURL().endsWith("overlay.html"),
         );
@@ -674,6 +674,13 @@ app
       assert.equal(
         await run('scend.invoke("settings").then(p=>p.cuaTheme)'),
         theme,
+      );
+    }
+    for (const accent of ["blue", "none", "pink"]) {
+      await run(`$("accent").value="${accent}"; $("accent").onchange()`);
+      assert.equal(
+        await run('scend.invoke("settings").then(p=>p.cursorAccent)'),
+        accent,
       );
     }
     for (const enabled of [false, true]) {
@@ -1733,11 +1740,7 @@ app
           driver.physicalCursor = () => screen.dipToScreenPoint(point);
         }
         let clicks = 0;
-        // Cua draws the cursor. Scend's overlay shows only the action label,
-        // and only where the overlay is kept out of screen captures.
-        const labelled =
-          process.platform === "win32" &&
-          Number(require("node:os").release().split(".")[2]) >= 19041;
+        // Cua draws the cursor. Scend's overlay stays out of it.
         const marks = [];
         const sendMark = overlay.webContents.send;
         overlay.webContents.send = function (channel, data, ...rest) {
@@ -1746,20 +1749,14 @@ app
         };
         driver.move = assert.fail;
         driver.click = () => {
-          assert(labelled || !overlay.isVisible());
+          assert(!overlay.isVisible());
           clicks++;
         };
         await run('message=""');
         await send("click");
         await check("!busy && message===wording.done");
         assert.equal(clicks, 1);
-        if (labelled) {
-          assert.equal(marks.length, 1);
-          assert.equal(marks[0].action, "cursor");
-          assert.match(marks[0].text, /^Click\b/);
-          // The overlay leaves with the label.
-          for (let i = 0; i < 160 && overlay.isVisible(); i++) await wait(25);
-        } else assert.deepEqual(marks, []);
+        assert.deepEqual(marks, []);
         assert(!overlay.isVisible());
         await onDesktop('scend.invoke("showCursor", false)');
         assert(!overlay.isVisible());
