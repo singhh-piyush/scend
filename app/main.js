@@ -454,6 +454,12 @@ function approvalNeeded(kind, { read = false, replay = false } = {}) {
 const taskApps = new WeakMap();
 // The last task's scope and request, for a task that continues it.
 let lastScope = null;
+// A saved request loses line breaks and is cut to 2000 characters (persistence.js).
+const sameGoal = (a, b) => {
+  const start = (text) =>
+    String(text).replace(/\s+/g, " ").trim().slice(0, 1900);
+  return start(a) === start(b);
+};
 const ownApp = path.basename(process.execPath).toLowerCase();
 const ownMark = (app) =>
   app && (app.pid === process.pid || app.id?.toLowerCase() === ownApp)
@@ -466,7 +472,7 @@ function taskScope() {
   if (!scope) {
     // The windows open now belong to the person (scope.js).
     scope = new TaskApps(goal, front.topWindows());
-    if (resumedGoal && lastScope?.goal === resumedGoal)
+    if (resumedGoal && lastScope && sameGoal(lastScope.goal, resumedGoal))
       scope.resume(lastScope.scope);
     scope.start(ownMark(front.frontApp()));
     taskApps.set(task, scope);
