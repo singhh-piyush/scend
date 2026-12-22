@@ -1,7 +1,38 @@
 const korean = {
+  App: "앱",
+  "Automatic · Match language": "자동 · 언어에 맞춤",
+  "Find a setting": "설정 찾기",
+  Control: "제어",
+  Look: "모양",
+  Instructions: "지침",
+  "Apps and tools": "앱 및 도구",
+  "No setting matches.": "일치하는 설정이 없습니다.",
+  "Not sure which to use?": "무엇을 쓸지 모르겠나요?",
+  More: "더 보기",
+  "Replies stay on screen when this is off.":
+    "끄면 답변이 화면에만 표시됩니다.",
+  "Computer access": "컴퓨터 접근 권한",
+  "Check the Cua Driver connection or test a tool.":
+    "Cua Driver 연결을 확인하거나 도구를 테스트합니다.",
+  "Use this connection": "이 연결 사용",
+  "Try mouse, voice or cost": "마우스, 음성, 비용 등으로 검색",
+  "A new URL removes the old key and turns off “Listen when Scend opens”.":
+    "새 URL을 사용하면 기존 키가 삭제되고 ‘Scend를 열 때 듣기’가 꺼집니다.",
+  "Removed when you use this connection": "이 연결을 사용하면 삭제됩니다",
+  "Use the new URL first.": "먼저 새 URL을 사용하세요.",
+  "No voices found on this computer. Install a system voice, or pick another reply voice.":
+    "이 컴퓨터에 음성이 없습니다. 시스템 음성을 설치하거나 다른 답변 음성을 선택하세요.",
+  "Sends final reply text to {provider} for AI speech. API charges may apply. No microphone or screenshot is sent to this reader.":
+    "최종 답변 텍스트를 {provider}에 보내 AI 음성으로 읽습니다. API 요금이 부과될 수 있습니다. 마이크 음성이나 스크린샷은 보내지 않습니다.",
+  "OpenRouter Live uses the provider’s default voice. Audio charges may apply.":
+    "OpenRouter Live는 제공업체의 기본 음성을 사용합니다. 오디오 요금이 부과될 수 있습니다.",
+  "Plays speech from your Live model. Audio charges may apply. Built-in commands stay silent.":
+    "선택한 Live 모델의 음성을 재생합니다. 오디오 요금이 부과될 수 있습니다. 기본 명령은 소리를 내지 않습니다.",
+  "Reads answers on this computer. For cloud voices, first save a Gemini or OpenAI API key in Model.":
+    "이 컴퓨터에서 답변을 읽습니다. 클라우드 음성을 쓰려면 먼저 ‘모델’에서 Gemini 또는 OpenAI API 키를 저장하세요.",
+  "Not checked yet": "아직 확인하지 않음",
   Home: "홈",
   "What should Scend do?": "Scend에게 무엇을 맡길까요?",
-  "This session": "이번 세션",
   Open: "열기",
   "Connect a model": "모델 연결",
   "Scend needs one to see the screen and plan.":
@@ -104,8 +135,6 @@ const korean = {
   "Model changed. “Ask before acting” is back to Sensitive actions.":
     "모델이 바뀌어 ‘실행 전 확인’이 민감한 작업으로 돌아갔습니다.",
   Click: "클릭",
-  "Double-click": "더블 클릭",
-  "Right-click": "오른쪽 클릭",
   "Press keys": "키 누르기",
   "Replace the clipboard with a screenshot":
     "클립보드를 화면 캡처로 대체합니다",
@@ -164,9 +193,6 @@ const korean = {
   "API key (optional)": "API 키(선택 사항)",
   "Use HTTPS or a local server. Scend adds {path}.":
     "HTTPS 또는 로컬 서버를 사용하세요. Scend가 {path}를 덧붙입니다.",
-  "Saving a new URL removes the old key and turns off “Listen when Scend opens”.":
-    "새 URL을 저장하면 이전 키가 삭제되고 ‘Scend를 열 때 듣기’가 꺼집니다.",
-  "Save the new URL first.": "먼저 새 URL을 저장하세요.",
   "Leave blank if no key is required": "키가 필요 없으면 비워 두세요",
   "The model sent steps as text, so nothing ran. Choose a model with tool calls.":
     "모델이 단계를 텍스트로 보내서 아무것도 실행되지 않았습니다. 도구 호출을 지원하는 모델을 선택하세요.",
@@ -204,6 +230,7 @@ const korean = {
   Settings: "설정",
   Stop: "중지",
   "Start voice": "음성 시작",
+  Close: "닫기",
   Dismiss: "닫기",
   "Welcome to Scend": "Scend에 오신 것을 환영합니다",
   "Close settings": "설정 닫기",
@@ -322,7 +349,6 @@ const korean = {
   "No available models": "사용 가능한 모델 없음",
   "Couldn’t load OpenRouter models. Showing the default.":
     "OpenRouter 모델을 불러오지 못했습니다. 기본 모델을 표시합니다.",
-  "Removed when you save": "저장하면 삭제됩니다",
   "See what’s on your screen.": "화면 내용을 봅니다.",
   "Set up ↗": "설정 ↗",
   "Allow ↗": "허용 ↗",
@@ -420,13 +446,10 @@ const korean = {
   Voice: "음성",
   Text: "텍스트",
   "Speak replies": "답변 읽어 주기",
-  Shortcut: "단축키",
   "You’re set": "준비됐습니다",
   "Get started": "시작하기",
   "Start using Scend": "Scend 사용 시작",
   Access: "권한",
-  Appearance: "모양",
-  Advanced: "고급",
   "Live voice": "실시간 음성",
   "Live voice and screen": "실시간 음성과 화면",
   "Sign in (ChatGPT)": "로그인 (ChatGPT)",
@@ -466,13 +489,25 @@ const korean = {
   "Shows where Scend clicks and types.":
     "Scend가 클릭하고 입력하는 위치를 보여 줍니다.",
   "Cursor style": "커서 스타일",
+  "Cursor glow": "커서 빛",
+  "Cursor glow colour": "커서 빛 색상",
+  Pink: "분홍",
+  Red: "빨강",
+  Orange: "주황",
+  Yellow: "노랑",
+  Green: "초록",
+  Cyan: "청록",
+  Blue: "파랑",
+  Violet: "보라",
+  "Your colour": "직접 선택",
+  "No glow": "빛 없음",
   "Slow cursor": "느린 커서",
   "Easier to follow. Doesn’t slow the task.":
     "따라 보기 쉽습니다. 작업은 느려지지 않습니다.",
   "Show in taskbar and Alt+Tab": "작업 표시줄과 Alt+Tab에 표시",
   "Show Scend in recordings": "녹화에 Scend 표시",
-  "Screen recorders then show the bar, on-screen text and cursor labels. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
-    "화면 녹화에 바, 화면 텍스트, 커서 라벨이 보입니다. Scend의 자체 스크린샷에는 계속 나오지 않습니다. 승인 창은 계속 숨겨집니다.",
+  "Screen recorders then show the bar and on-screen text. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
+    "화면 녹화에 바와 화면 텍스트가 보입니다. Scend의 자체 스크린샷에는 계속 나오지 않습니다. 승인 창은 계속 숨겨집니다.",
   "Open at login": "로그인할 때 열기",
   "Waits in the tray. Mic and screen stay off.":
     "트레이에서 대기합니다. 마이크와 화면은 꺼져 있습니다.",
@@ -520,9 +555,6 @@ const korean = {
   "Open folder": "폴더 열기",
   "Clear {count}": "{count}개 지우기",
   "Couldn’t open the folder.": "폴더를 열 수 없습니다.",
-  "Check the connection or test a tool.":
-    "연결을 확인하거나 도구를 테스트합니다.",
-  "Apps and tools ↗": "앱과 도구 ↗",
   "Remember a note for this provider": "이 서비스용 메모 기억",
   "Saved on this computer and sent to this provider. Leave out secrets.":
     "이 컴퓨터에 저장되고 이 서비스로 전송됩니다. 비밀 정보는 넣지 마세요.",
@@ -531,7 +563,6 @@ const korean = {
     "“open calculator”, “scroll down”, “type Hello”, “label Look here”, “screenshot”을 사용해 보세요. 작업 중 Esc를 누르면 일시 정지합니다. 바로 한 번 더 누르면 중지합니다.",
   "Check for updates daily": "매일 업데이트 확인",
   Quit: "종료",
-  Save: "저장",
   "Mute microphone": "마이크 끄기",
   "Silence this reply": "이 답변 소리 끄기",
   Back: "뒤로",
@@ -708,8 +739,6 @@ const korean = {
   Responding: "답변 중",
   "Model changed. Approvals are back to risky actions.":
     "모델이 바뀌어 승인이 ‘위험한 작업만 확인’으로 돌아갔습니다.",
-  "Auto mode · Scend acts without asking":
-    "자동 모드 · Scend가 묻지 않고 실행합니다",
   "Allow once": "이번만 허용",
   "Scend is paused": "Scend가 일시정지됨",
   "Nothing runs until you choose.": "선택할 때까지 아무것도 실행되지 않습니다.",
@@ -717,9 +746,39 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  App: "应用",
+  "Automatic · Match language": "自动 · 匹配语言",
+  "Find a setting": "查找设置",
+  Control: "控制",
+  Look: "外观",
+  Instructions: "指示",
+  "Apps and tools": "应用和工具",
+  "No setting matches.": "没有匹配的设置。",
+  "Not sure which to use?": "不确定用哪个？",
+  More: "更多",
+  "Replies stay on screen when this is off.": "关闭后，回复只显示在屏幕上。",
+  "Computer access": "电脑访问权限",
+  "Check the Cua Driver connection or test a tool.":
+    "检查 Cua Driver 连接或测试工具。",
+  "Use this connection": "使用此连接",
+  "Try mouse, voice or cost": "试试鼠标、语音或费用",
+  "A new URL removes the old key and turns off “Listen when Scend opens”.":
+    "使用新 URL 会移除旧密钥，并关闭“Scend 打开时开始监听”。",
+  "Removed when you use this connection": "使用此连接后移除",
+  "Use the new URL first.": "请先使用新 URL。",
+  "No voices found on this computer. Install a system voice, or pick another reply voice.":
+    "这台电脑上没有语音。请安装系统语音，或选择其他回复语音。",
+  "Sends final reply text to {provider} for AI speech. API charges may apply. No microphone or screenshot is sent to this reader.":
+    "最终回复文本会发送给 {provider} 生成 AI 语音。可能产生 API 费用。不会发送麦克风音频或截图。",
+  "OpenRouter Live uses the provider’s default voice. Audio charges may apply.":
+    "OpenRouter Live 使用提供商的默认语音。可能产生音频费用。",
+  "Plays speech from your Live model. Audio charges may apply. Built-in commands stay silent.":
+    "播放所选 Live 模型的语音。可能产生音频费用。内置命令不发声。",
+  "Reads answers on this computer. For cloud voices, first save a Gemini or OpenAI API key in Model.":
+    "在这台电脑上朗读回复。要使用云端语音，请先在“模型”中保存 Gemini 或 OpenAI API 密钥。",
+  "Not checked yet": "尚未检查",
   Home: "主页",
   "What should Scend do?": "想让 Scend 做什么？",
-  "This session": "本次会话",
   Open: "打开",
   "Connect a model": "连接模型",
   "Scend needs one to see the screen and plan.":
@@ -816,8 +875,6 @@ const simplifiedChinese = {
   "Model changed. “Ask before acting” is back to Sensitive actions.":
     "模型已更改，“操作前询问”已恢复为“敏感操作”。",
   Click: "单击",
-  "Double-click": "双击",
-  "Right-click": "右键单击",
   "Press keys": "按键",
   "Replace the clipboard with a screenshot": "用截图替换剪贴板内容",
   "‹ Back": "‹ 返回",
@@ -874,9 +931,6 @@ const simplifiedChinese = {
   "API key (optional)": "API 密钥（可选）",
   "Use HTTPS or a local server. Scend adds {path}.":
     "请使用 HTTPS 或本地服务器。Scend 会自动添加 {path}。",
-  "Saving a new URL removes the old key and turns off “Listen when Scend opens”.":
-    "保存新 URL 会移除旧密钥，并关闭“Scend 打开时开始监听”。",
-  "Save the new URL first.": "请先保存新 URL。",
   "Leave blank if no key is required": "无需密钥时留空",
   "The model sent steps as text, so nothing ran. Choose a model with tool calls.":
     "模型以文字形式返回了步骤，因此没有执行任何操作。请选择支持工具调用的模型。",
@@ -905,6 +959,7 @@ const simplifiedChinese = {
   Settings: "设置",
   Stop: "停止",
   "Start voice": "启动语音",
+  Close: "关闭",
   Dismiss: "关闭",
   "Welcome to Scend": "欢迎使用 Scend",
   "Close settings": "关闭设置",
@@ -1019,7 +1074,6 @@ const simplifiedChinese = {
   "No available models": "没有可用模型",
   "Couldn’t load OpenRouter models. Showing the default.":
     "无法加载 OpenRouter 模型。显示默认模型。",
-  "Removed when you save": "保存后移除",
   "See what’s on your screen.": "查看屏幕上的内容。",
   "Set up ↗": "设置 ↗",
   "Allow ↗": "允许 ↗",
@@ -1193,13 +1247,10 @@ const simplifiedChinese = {
   Voice: "语音",
   Text: "文字",
   "Speak replies": "朗读回复",
-  Shortcut: "快捷键",
   "You’re set": "设置完成",
   "Get started": "开始",
   "Start using Scend": "开始使用 Scend",
   Access: "权限",
-  Appearance: "外观",
-  Advanced: "高级",
   "Live voice": "实时语音",
   "Live voice and screen": "实时语音和屏幕",
   "Sign in (ChatGPT)": "登录 (ChatGPT)",
@@ -1238,12 +1289,24 @@ const simplifiedChinese = {
   "Show agent cursor": "显示代理光标",
   "Shows where Scend clicks and types.": "显示 Scend 点击和输入的位置。",
   "Cursor style": "光标样式",
+  "Cursor glow": "光标光晕",
+  "Cursor glow colour": "光标光晕颜色",
+  Pink: "粉色",
+  Red: "红色",
+  Orange: "橙色",
+  Yellow: "黄色",
+  Green: "绿色",
+  Cyan: "青色",
+  Blue: "蓝色",
+  Violet: "紫色",
+  "Your colour": "自选颜色",
+  "No glow": "无光晕",
   "Slow cursor": "慢速光标",
   "Easier to follow. Doesn’t slow the task.": "更容易跟随。不会拖慢任务。",
   "Show in taskbar and Alt+Tab": "在任务栏和 Alt+Tab 中显示",
   "Show Scend in recordings": "在录屏中显示 Scend",
-  "Screen recorders then show the bar, on-screen text and cursor labels. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
-    "录屏会显示栏、屏幕文字和光标标签。Scend 自己的截图中仍不会出现它们。确认窗口仍会隐藏。",
+  "Screen recorders then show the bar and on-screen text. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
+    "录屏会显示栏和屏幕文字。Scend 自己的截图中仍不会出现它们。确认窗口仍会隐藏。",
   "Open at login": "登录时打开",
   "Waits in the tray. Mic and screen stay off.":
     "在托盘中待命。麦克风和屏幕保持关闭。",
@@ -1290,8 +1353,6 @@ const simplifiedChinese = {
   "Open folder": "打开文件夹",
   "Clear {count}": "清除 {count} 个",
   "Couldn’t open the folder.": "无法打开文件夹。",
-  "Check the connection or test a tool.": "检查连接或测试工具。",
-  "Apps and tools ↗": "应用和工具 ↗",
   "Remember a note for this provider": "为此服务商记住一条备注",
   "Saved on this computer and sent to this provider. Leave out secrets.":
     "保存在本机并发送给此服务商。请勿填写机密信息。",
@@ -1300,7 +1361,6 @@ const simplifiedChinese = {
     "试试“open calculator”“scroll down”“type Hello”“label Look here”或“screenshot”。执行任务时，按 Esc 可暂停，随即再按一次可停止。",
   "Check for updates daily": "每天检查更新",
   Quit: "退出",
-  Save: "保存",
   "Mute microphone": "关闭麦克风",
   "Silence this reply": "停止朗读此回复",
   Back: "返回",
@@ -1446,7 +1506,6 @@ const simplifiedChinese = {
   Responding: "正在回复",
   "Model changed. Approvals are back to risky actions.":
     "模型已更改，确认已恢复为“仅询问有风险的操作”。",
-  "Auto mode · Scend acts without asking": "自动模式 · Scend 不询问直接操作",
   "Allow once": "允许一次",
   "Scend is paused": "Scend 已暂停",
   "Nothing runs until you choose.": "在你选择之前，不会执行任何操作。",
@@ -1454,9 +1513,39 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  App: "應用程式",
+  "Automatic · Match language": "自動 · 配合語言",
+  "Find a setting": "尋找設定",
+  Control: "控制",
+  Look: "外觀",
+  Instructions: "指示",
+  "Apps and tools": "應用程式與工具",
+  "No setting matches.": "沒有符合的設定。",
+  "Not sure which to use?": "不確定用哪個？",
+  More: "更多",
+  "Replies stay on screen when this is off.": "關閉後，回覆只顯示在螢幕上。",
+  "Computer access": "電腦存取權限",
+  "Check the Cua Driver connection or test a tool.":
+    "檢查 Cua Driver 連線或測試工具。",
+  "Use this connection": "使用此連線",
+  "Try mouse, voice or cost": "試試滑鼠、語音或費用",
+  "A new URL removes the old key and turns off “Listen when Scend opens”.":
+    "使用新 URL 會移除舊金鑰，並關閉「Scend 開啟時開始聆聽」。",
+  "Removed when you use this connection": "使用此連線後移除",
+  "Use the new URL first.": "請先使用新 URL。",
+  "No voices found on this computer. Install a system voice, or pick another reply voice.":
+    "這台電腦上沒有語音。請安裝系統語音，或選擇其他回覆語音。",
+  "Sends final reply text to {provider} for AI speech. API charges may apply. No microphone or screenshot is sent to this reader.":
+    "最終回覆文字會傳送給 {provider} 產生 AI 語音。可能產生 API 費用。不會傳送麥克風音訊或截圖。",
+  "OpenRouter Live uses the provider’s default voice. Audio charges may apply.":
+    "OpenRouter Live 使用供應商的預設語音。可能產生音訊費用。",
+  "Plays speech from your Live model. Audio charges may apply. Built-in commands stay silent.":
+    "播放所選 Live 模型的語音。可能產生音訊費用。內建指令不發聲。",
+  "Reads answers on this computer. For cloud voices, first save a Gemini or OpenAI API key in Model.":
+    "在這台電腦上朗讀回覆。要使用雲端語音，請先在「模型」中儲存 Gemini 或 OpenAI API 金鑰。",
+  "Not checked yet": "尚未檢查",
   Home: "首頁",
   "What should Scend do?": "想讓 Scend 做什麼？",
-  "This session": "本次工作階段",
   Open: "開啟",
   "Connect a model": "連接模型",
   "Scend needs one to see the screen and plan.":
@@ -1553,8 +1642,6 @@ const traditionalChinese = {
   "Model changed. “Ask before acting” is back to Sensitive actions.":
     "模型已變更，「操作前詢問」已恢復為「敏感操作」。",
   Click: "按一下",
-  "Double-click": "按兩下",
-  "Right-click": "按一下滑鼠右鍵",
   "Press keys": "按鍵",
   "Replace the clipboard with a screenshot": "以螢幕截圖取代剪貼簿內容",
   "‹ Back": "‹ 返回",
@@ -1611,9 +1698,6 @@ const traditionalChinese = {
   "API key (optional)": "API 金鑰（選填）",
   "Use HTTPS or a local server. Scend adds {path}.":
     "請使用 HTTPS 或本機伺服器。Scend 會自動加上 {path}。",
-  "Saving a new URL removes the old key and turns off “Listen when Scend opens”.":
-    "儲存新 URL 會移除舊金鑰，並關閉「Scend 開啟時開始聆聽」。",
-  "Save the new URL first.": "請先儲存新 URL。",
   "Leave blank if no key is required": "不需要金鑰時請留空",
   "The model sent steps as text, so nothing ran. Choose a model with tool calls.":
     "模型以文字形式傳回了步驟，因此沒有執行任何操作。請選擇支援工具呼叫的模型。",
@@ -1643,6 +1727,7 @@ const traditionalChinese = {
   Settings: "設定",
   Stop: "停止",
   "Start voice": "啟動語音",
+  Close: "關閉",
   Dismiss: "關閉",
   "Welcome to Scend": "歡迎使用 Scend",
   "Close settings": "關閉設定",
@@ -1757,7 +1842,6 @@ const traditionalChinese = {
   "No available models": "沒有可用模型",
   "Couldn’t load OpenRouter models. Showing the default.":
     "無法載入 OpenRouter 模型。顯示預設模型。",
-  "Removed when you save": "儲存後移除",
   "See what’s on your screen.": "查看螢幕上的內容。",
   "Set up ↗": "設定 ↗",
   "Allow ↗": "允許 ↗",
@@ -1932,13 +2016,10 @@ const traditionalChinese = {
   Voice: "語音",
   Text: "文字",
   "Speak replies": "朗讀回覆",
-  Shortcut: "快速鍵",
   "You’re set": "設定完成",
   "Get started": "開始",
   "Start using Scend": "開始使用 Scend",
   Access: "權限",
-  Appearance: "外觀",
-  Advanced: "進階",
   "Live voice": "即時語音",
   "Live voice and screen": "即時語音和螢幕",
   "Sign in (ChatGPT)": "登入 (ChatGPT)",
@@ -1977,12 +2058,24 @@ const traditionalChinese = {
   "Show agent cursor": "顯示代理游標",
   "Shows where Scend clicks and types.": "顯示 Scend 點擊和輸入的位置。",
   "Cursor style": "游標樣式",
+  "Cursor glow": "游標光暈",
+  "Cursor glow colour": "游標光暈顏色",
+  Pink: "粉紅色",
+  Red: "紅色",
+  Orange: "橙色",
+  Yellow: "黃色",
+  Green: "綠色",
+  Cyan: "青色",
+  Blue: "藍色",
+  Violet: "紫色",
+  "Your colour": "自選顏色",
+  "No glow": "無光暈",
   "Slow cursor": "慢速游標",
   "Easier to follow. Doesn’t slow the task.": "更容易跟隨。不會拖慢任務。",
   "Show in taskbar and Alt+Tab": "在工作列和 Alt+Tab 中顯示",
   "Show Scend in recordings": "在錄影中顯示 Scend",
-  "Screen recorders then show the bar, on-screen text and cursor labels. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
-    "錄影會顯示列、螢幕文字和游標標籤。Scend 自己的螢幕截圖中仍不會出現它們。確認視窗仍會隱藏。",
+  "Screen recorders then show the bar and on-screen text. Scend still keeps them out of its own screenshots. Approvals stay hidden.":
+    "錄影會顯示列和螢幕文字。Scend 自己的螢幕截圖中仍不會出現它們。確認視窗仍會隱藏。",
   "Open at login": "登入時開啟",
   "Waits in the tray. Mic and screen stay off.":
     "在系統匣中待命。麥克風和螢幕保持關閉。",
@@ -2029,8 +2122,6 @@ const traditionalChinese = {
   "Open folder": "開啟資料夾",
   "Clear {count}": "清除 {count} 個",
   "Couldn’t open the folder.": "無法開啟資料夾。",
-  "Check the connection or test a tool.": "檢查連線或測試工具。",
-  "Apps and tools ↗": "應用程式和工具 ↗",
   "Remember a note for this provider": "為此服務供應商記住一則備註",
   "Saved on this computer and sent to this provider. Leave out secrets.":
     "儲存在本機並傳送給此服務供應商。請勿填寫機密資訊。",
@@ -2039,7 +2130,6 @@ const traditionalChinese = {
     "試試「open calculator」「scroll down」「type Hello」「label Look here」或「screenshot」。執行工作時，按 Esc 可暫停，隨即再按一次可停止。",
   "Check for updates daily": "每天檢查更新",
   Quit: "結束",
-  Save: "儲存",
   "Mute microphone": "關閉麥克風",
   "Silence this reply": "停止朗讀此回覆",
   Back: "返回",
@@ -2186,7 +2276,6 @@ const traditionalChinese = {
   Responding: "正在回覆",
   "Model changed. Approvals are back to risky actions.":
     "模型已變更，確認已恢復為「僅詢問有風險的操作」。",
-  "Auto mode · Scend acts without asking": "自動模式 · Scend 不詢問直接操作",
   "Allow once": "允許一次",
   "Scend is paused": "Scend 已暫停",
   "Nothing runs until you choose.": "在你選擇之前，不會執行任何操作。",
