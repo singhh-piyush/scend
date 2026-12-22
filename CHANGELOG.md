@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- After drawing a stroke, Scend waits up to half a second for the screen to stop changing before the model gets its picture. An outdated picture could make it hold the next action.
 - When a request can mean two things and a wrong guess would matter, Scend asks. The question opens from the bar with two answers, or you type or say your own. The task waits without sending anything, and after a minute the question folds back into the bar until you're ready. Choose how often it asks under Settings > Control > **Follow-up questions**.
 - The app window has a new look. A sidebar holds Home, a search for any setting, and six short sections: Model, Voice, Control, Look, Instructions and App. Rarely used settings wait behind More, and most hints open when you click a name.
 - Settings apply as you change them. Only a new connection waits for a button, **Use this connection**, because it decides who gets your screenshots.
