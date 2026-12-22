@@ -221,6 +221,47 @@ async function run() {
     await wait(200);
     await picture("gone");
     report("the text leaves nothing behind", (await measure()) === "[]");
+
+    // An answer hangs under the bar, also when what is typed adds lines.
+    const answered = new Promise((resolve) =>
+      bench.events.once("answer", resolve),
+    );
+    submit(null, "what is left?");
+    await Promise.race([answered, wait(30000)]);
+    await wait(2500);
+    const spots = async () => {
+      const pill = JSON.parse(
+        await inBar(
+          'JSON.stringify(document.getElementById("bar").getBoundingClientRect())',
+        ),
+      );
+      const text = JSON.parse(
+        await inLayer(
+          'JSON.stringify([...document.querySelectorAll(".block")].map((el) => el.getBoundingClientRect()))',
+        ),
+      );
+      const { y } = bar.getBounds();
+      return {
+        height: Math.round(pill.height),
+        bottom: Math.round(y + pill.bottom - layer.getBounds().y),
+        tops: text.map((r) => Math.round(r.top)),
+      };
+    };
+    const before = await spots();
+    await inBar(
+      'focusInput();input.value="a long request ".repeat(14);input.oninput()',
+    );
+    await wait(1200);
+    const after = await spots();
+    await picture("answer-below-tall-bar");
+    report(
+      "the answer moves down when the bar grows",
+      before.tops.length === 1 &&
+        after.tops.length === 1 &&
+        after.height > before.height + 20 &&
+        [before, after].every((s) => Math.abs(s.tops[0] - s.bottom - 10) <= 2),
+      JSON.stringify({ before, after }),
+    );
   }
   server.close();
   app.exit(failed ? 1 : 0);
@@ -231,5 +272,5 @@ const stop = (error) => {
   app.exit(1);
 };
 process.on("uncaughtException", stop);
-setTimeout(() => stop("Timed out"), 120000).unref();
+setTimeout(() => stop("Timed out"), 150000).unref();
 run().catch(stop);

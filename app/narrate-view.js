@@ -100,14 +100,21 @@ function start() {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas").getContext("2d");
 
-  let pointerOver = false;
   scend.on("narrate", (m) => {
     if (m.zone !== undefined) {
       const moved = JSON.stringify(m.zone) !== JSON.stringify(zone);
       zone = m.zone;
-      if (moved) for (const b of blocks.values()) position(b, false);
+      if (moved) for (const b of blocks.values()) position(b, "far");
     }
-    if (m.op === "input") document.body.classList.toggle("input", m.allowed);
+    if (m.op === "anchor") {
+      // The bar grew or moved: the answer keeps hanging from its edge.
+      for (const b of blocks.values())
+        if (b.at) {
+          b.at = m.at;
+          position(b, "far");
+        }
+    } else if (m.op === "input")
+      document.body.classList.toggle("input", m.allowed);
     else if (m.op === "clear") {
       for (const b of blocks.values()) leave(b);
       blocks.clear();
@@ -116,9 +123,10 @@ function start() {
       if (b) b.el.dataset.tone = m.tone === "light" ? "light" : "dark";
     } else if (m.op === "pointer") {
       // Where the mouse is, from main (forwarded moves are unreliable on
-      // Windows): over a block, it shows its close and takes the mouse.
-      let hot = null;
-      for (const [id, b] of blocks) {
+      // Windows): over a block, it shows its close and takes the mouse. Main
+      // may have let go of the mouse meanwhile, so every look is answered.
+      let hot = false;
+      for (const b of blocks.values()) {
         const r = b.el.getBoundingClientRect();
         const over =
           !b.el.classList.contains("leaving") &&
@@ -127,12 +135,9 @@ function start() {
           m.y >= r.top - 10 &&
           m.y <= r.bottom + 10;
         b.el.classList.toggle("hot", over);
-        if (over) hot = id;
+        hot ||= over;
       }
-      if ((hot !== null) !== pointerOver) {
-        pointerOver = hot !== null;
-        scend.send("narrate:hover", pointerOver);
-      }
+      scend.send("narrate:hover", hot);
     } else if (m.op === "remove") {
       const b = blocks.get(m.id);
       blocks.delete(m.id);
@@ -176,8 +181,6 @@ function start() {
       close.onclick = (event) => {
         if (event.isTrusted) scend.send("narrate:close", id);
       };
-      el.onmouseenter = () => scend.send("narrate:hover", true);
-      el.onmouseleave = () => scend.send("narrate:hover", false);
       document.body.append(el);
       b = { el, close, lines: [], text: "", anims: [] };
       blocks.set(m.id, b);
@@ -227,7 +230,8 @@ function start() {
       b.anims = drop(b.el, parts, { rtl, was, from });
   }
 
-  // Place the block, gliding there if it was already showing.
+  // Place the block, gliding there if it was already showing. "far" glides
+  // only a longer way: text that follows the bar frame by frame just moves.
   function position(b, glide) {
     const before = b.el.getBoundingClientRect();
     const size = { width: b.el.offsetWidth, height: b.el.offsetHeight };
@@ -248,12 +252,17 @@ function start() {
         ...(globalThis.layerMarks?.() ?? []),
       ],
     );
+    if (b.spot?.x === p.x && b.spot.y === p.y) return;
+    b.spot = p;
     b.el.style.left = p.x + "px";
     b.el.style.top = p.y + "px";
     const dx = before.left - p.x,
       dy = before.top - p.y;
+    const gliding = b.glide?.playState === "running";
+    b.glide?.cancel();
+    if (glide === "far") glide = gliding || Math.hypot(dx, dy) > 24;
     if (glide && !reduced.matches && (dx || dy))
-      b.el.animate(
+      b.glide = b.el.animate(
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
         { duration: 360, easing: MOVE },
       );

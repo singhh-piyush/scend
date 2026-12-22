@@ -10,6 +10,10 @@
 - Text on screen arrives as a small ball that stretches into its background while the words rise out of it, and leaves the same way. The background is only as wide as the longest line.
 - The bar is as wide as what you type, then adds lines. It changes size smoothly, also while you type fast.
 - Hover the bar for an X that closes it. The X stays away while a task runs or is paused, so Stop is always in reach.
+- Scend's answer under the bar moves with it when the bar grows or is dragged, and other text keeps clear.
+- The X on a piece of text always closes it. The click could reach the app underneath instead.
+- Text Scend puts on screen stays until you close it or ask for it to go. Only its answer under the bar goes by itself.
+- The bar says "Drawing" or "Working" only while the model writes that step or Scend does it, and "Thinking" the rest of the time. Your own gateway now streams its replies where it can, so this works there too.
 - The bar no longer shows an "Auto" tag. Auto mode is marked in the app window instead.
 - The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
 - Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.

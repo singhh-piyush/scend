@@ -644,3 +644,44 @@ test("reads don't count toward the step limit; actions still stop at 20", async 
   assert.equal(stuck.acted.length, 40);
   assert.match(stuck.errors[0], /Step limit/);
 });
+
+test("a custom gateway streams, says what is written, and falls back once", async () => {
+  const chunk = (delta, finish_reason = null) =>
+    "data: " +
+    JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] }) +
+    "\n\n";
+  const sse = (text) =>
+    new Response(text, { headers: { "content-type": "text/event-stream" } });
+  const whole = () =>
+    Response.json({ choices: [{ message: { content: "Whole reply" } }] });
+  const run = async (first) => {
+    const asked = [],
+      said = [],
+      errors = [];
+    const client = makeClient(async (url, { body }) => {
+      asked.push(JSON.parse(body).stream === true);
+      return asked.length === 1 ? first() : whole();
+    }, errors);
+    client.writing = (tool) => said.push(tool);
+    client.act = async () => "Drawn.";
+    client.done = (answer) => said.push(answer);
+    await client.ask("Look at this and answer");
+    await client.ask("And again");
+    return { asked, said, errors };
+  };
+  // Refused, or streamed in a way Scend can't read: a whole reply instead,
+  // and no more tries after that worked.
+  for (const first of [
+    () => new Response("no", { status: 400 }),
+    () => sse(chunk({ content: "Hi" }, "tool_calls")),
+  ])
+    assert.deepEqual(await run(first), {
+      asked: [true, false, false],
+      said: ["Whole reply", "Whole reply"],
+      errors: [],
+    });
+  // A wrong key is not a reason to ask again.
+  const refused = await run(() => new Response("no", { status: 401 }));
+  assert.deepEqual(refused.asked, [true]);
+  assert.equal(refused.errors.length, 1);
+});

@@ -225,65 +225,100 @@ class ChatCompletions {
             turn.signal,
             AbortSignal.timeout(90000),
           ]);
-          const res = await timing
-            .time("request", () =>
-              requestModel(this.request, endpoint, {
-                method: "POST",
-                redirect: "error",
-                signal: requestSignal,
-                headers: {
-                  ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
-                  "Content-Type": "application/json",
-                  ...this.constructor.headers,
-                },
-                body: JSON.stringify({
-                  model: this.model,
-                  ...(this.constructor.stream ? { stream: true } : {}),
-                  messages,
-                  tools: dialogue
-                    ? undefined
-                    : tools.map(({ type, ...fn }) => ({ type, function: fn })),
-                  ...this.options?.(),
-                }),
-              }),
-            )
-            .catch((e) => {
-              throw Error(this.failure(e));
-            });
-          if (!res.ok)
-            throw Error(
-              {
-                401: "Check your " + label + " API key.",
-                402: label + " needs more credits.",
-                429: label + " rate limit reached. Try again shortly.",
-              }[res.status] ||
-                label +
-                  " returned " +
-                  res.status +
-                  ". Check model availability.",
-            );
-          const message = await timing.time("response", () =>
-            readMessage(
-              res,
-              requestSignal,
-              (partial) => {
-                if (!turn.signal.aborted) this.status(partial, true);
-              },
-              label,
-              (usage) => {
-                timing.note({
-                  tokens: {
-                    in: usage?.prompt_tokens,
-                    cached: usage?.prompt_tokens_details?.cached_tokens,
-                    out: usage?.completion_tokens,
+          const { stream } = this.constructor;
+          let message,
+            whole = this.whole;
+          while (true) {
+            const streamed = stream && !whole;
+            const res = await timing
+              .time("request", () =>
+                requestModel(this.request, endpoint, {
+                  method: "POST",
+                  redirect: "error",
+                  signal: requestSignal,
+                  headers: {
+                    ...(this.key
+                      ? { Authorization: "Bearer " + this.key }
+                      : {}),
+                    "Content-Type": "application/json",
+                    ...this.constructor.headers,
                   },
-                });
-                if (usage?.prompt_tokens)
-                  overhead = Math.max(0, usage.prompt_tokens - sent);
-                this.usage?.(usage);
-              },
-            ),
-          );
+                  body: JSON.stringify({
+                    model: this.model,
+                    ...(streamed ? { stream: true } : {}),
+                    messages,
+                    tools: dialogue
+                      ? undefined
+                      : tools.map(({ type, ...fn }) => ({
+                          type,
+                          function: fn,
+                        })),
+                    ...this.options?.(),
+                  }),
+                }),
+              )
+              .catch((e) => {
+                throw Error(this.failure(e));
+              });
+            // A gateway of the person's own may not stream, or stream in its own
+            // way. Nothing has run yet, so ask once more for a whole reply.
+            const again = streamed && stream === "try";
+            if (again && [400, 415, 422, 501].includes(res.status)) {
+              whole = true;
+              continue;
+            }
+            if (!res.ok)
+              throw Error(
+                {
+                  401: "Check your " + label + " API key.",
+                  402: label + " needs more credits.",
+                  429: label + " rate limit reached. Try again shortly.",
+                }[res.status] ||
+                  label +
+                    " returned " +
+                    res.status +
+                    ". Check model availability.",
+              );
+            try {
+              message = await timing.time("response", () =>
+                readMessage(
+                  res,
+                  requestSignal,
+                  (partial) => {
+                    if (!turn.signal.aborted) this.status(partial, true);
+                  },
+                  label,
+                  (usage) => {
+                    timing.note({
+                      tokens: {
+                        in: usage?.prompt_tokens,
+                        cached: usage?.prompt_tokens_details?.cached_tokens,
+                        out: usage?.completion_tokens,
+                      },
+                    });
+                    if (usage?.prompt_tokens)
+                      overhead = Math.max(0, usage.prompt_tokens - sent);
+                    this.usage?.(usage);
+                  },
+                  (tool) => {
+                    if (!turn.signal.aborted) this.writing?.(tool);
+                  },
+                ),
+              );
+              // Remembered only once it helped.
+              this.whole = whole;
+              break;
+            } catch (error) {
+              if (
+                !again ||
+                requestSignal.aborted ||
+                error instanceof IncompleteResponseError ||
+                !/event-stream/i.test(res.headers?.get?.("content-type") ?? "")
+              )
+                throw error;
+              whole = true;
+            }
+          }
           if (turn.signal.aborted) return;
           if (!message) throw Error("No response from " + label + ".");
           if (!message.tool_calls?.length) {

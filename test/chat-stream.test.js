@@ -436,3 +436,22 @@ test("a streamed plan runs with its first action, and a second action waits for 
   assert.deepEqual(answers, ["Scrolled."]);
   assert.equal(requests.length, 3);
 });
+
+test("the tool is named as soon as the model starts to write its call", async () => {
+  const named = [];
+  await readMessage(
+    new Response(
+      delta({ reasoning_content: "Hmm" }) +
+        delta(calls({ ...tool('{"a":'), index: 0 })) +
+        delta(calls({ index: 0, function: { arguments: "1}" } })) +
+        finish,
+      { headers: { "content-type": "text/event-stream" } },
+    ),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    (name) => named.push(name),
+  );
+  assert.deepEqual(named, ["desktop"]);
+});

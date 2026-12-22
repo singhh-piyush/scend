@@ -1,6 +1,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { barState, outcomeLabel, isProgress } = require("../app/bar-state");
+const {
+  barState,
+  outcomeLabel,
+  isProgress,
+  isWaiting,
+  writingStep,
+} = require("../app/bar-state");
 const { Spring, TideMotion } = require("../app/bar-motion");
 const { translate } = require("../app/i18n");
 const { wave, smallTide, smoothWave, barTide } = require("../app/tide");
@@ -163,4 +169,16 @@ test("the bar's Tide waves are smooth, wide and loop without a seam", () => {
   // It reaches one repeat past the right edge (224 + 160).
   const end = d.match(/ ([\d.]+) [\d.]+ V200 H-64 Z$/);
   assert(Number(end[1]) >= 384);
+});
+
+test("Drawing shows while the drawing is written or drawn, not while it thinks", () => {
+  const during = (tool) =>
+    barState({ busy: true, progress: writingStep(tool) });
+  assert.equal(during("annotate"), "drawing");
+  assert.equal(during("desktop"), "working");
+  for (const tool of ["plan", "", undefined])
+    assert.equal(during(tool), "thinking");
+  assert(isWaiting("Thinking…"));
+  assert(isWaiting("Looking…"));
+  assert(!isWaiting("Waiting for Cua Driver…"));
 });

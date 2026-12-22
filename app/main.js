@@ -2278,8 +2278,23 @@ const layerWindows = () =>
   [...layers.values()].map((l) => l.win).filter((w) => !w.isDestroyed());
 let narrateWindow, narrateHide;
 const narrateOpen = () => narrateWindow && !narrateWindow.isDestroyed();
+// Text and drawings share a display's window. It takes the mouse while the
+// pointer is over either ("text" or "marks"), and lets it through otherwise.
+const mouseOver = new WeakMap(); // window -> who the pointer is over
+function takeMouse(who, on, win = narrateWindow) {
+  if (!win || win.isDestroyed()) return;
+  const over = mouseOver.get(win) ?? new Set();
+  mouseOver.set(win, over);
+  const had = over.size > 0;
+  if (on) over.add(who);
+  else over.delete(who);
+  if (over.size > 0 === had) return;
+  if (over.size) win.setIgnoreMouseEvents(false);
+  else win.setIgnoreMouseEvents(true, { forward: true });
+}
 function narrateInput(allowed) {
   if (!narrateOpen()) return;
+  mouseOver.delete(narrateWindow);
   if (allowed) narrateWindow.setIgnoreMouseEvents(true, { forward: true });
   else narrateWindow.setIgnoreMouseEvents(true);
   narrateWindow.webContents.send("narrate", { op: "input", allowed });
@@ -2330,7 +2345,7 @@ setInterval(() => {
     x: p.x - b.x,
     y: p.y - b.y,
   });
-}, 80).unref?.();
+}, 40).unref?.();
 let narrateLooking = false;
 setInterval(async () => {
   // In recordings mode the blocks would be in this look themselves.
@@ -2352,17 +2367,18 @@ setInterval(async () => {
   }
 }, 2500).unref?.();
 const fromNarration = (event) =>
-  narrateOpen() && event.sender === narrateWindow.webContents;
+  layerWindows().find((win) => win.webContents === event.sender);
 ipcMain.on("narrate:hover", (event, on) => {
-  if (!fromNarration(event) || busy) return;
-  if (on === true && !reviewing()) narrateWindow.setIgnoreMouseEvents(false);
-  else narrateWindow.setIgnoreMouseEvents(true, { forward: true });
+  const win = fromNarration(event);
+  if (win && !busy) takeMouse("text", on === true && !reviewing(), win);
 });
 ipcMain.on("narrate:close", (event, id) => {
-  if (!fromNarration(event) || busy || typeof id !== "string") return;
-  narrateWindow.setIgnoreMouseEvents(true, { forward: true });
-  if (!narrator.remove(id)) return;
-  narrateWindow.webContents.send("narrate", { op: "remove", id });
+  const win = fromNarration(event);
+  if (!win || busy || typeof id !== "string") return;
+  takeMouse("text", false, win);
+  // Whatever main still knows of it, the block the person closed goes.
+  narrator.remove(id);
+  win.webContents.send("narrate", { op: "remove", id });
   narrateShown();
 });
 // The cards hang from the pill, up to their widest and tallest: blocks keep
@@ -2584,6 +2600,12 @@ async function showReply(message) {
   if (!text || narrated || pillAnchor.isDestroyed() || !bar.isVisible()) return;
   const win = await narrationWindow();
   if (!win || busy) return;
+  const { at, probe } = replySpot();
+  win.webContents.send("narrate", narrator.reply(text, at, probe));
+  narrateShown();
+}
+// Where the answer hangs, and the part of the screen it covers.
+function replySpot() {
   const area = shared().bounds;
   const pill = pillAnchor.getBounds();
   const up = pillAnchor.isUp();
@@ -2598,9 +2620,27 @@ async function showReply(message) {
     w: (420 / area.width) * 1000,
     h: (80 / area.height) * 1000,
   };
-  win.webContents.send("narrate", narrator.reply(text, at, probe));
-  narrateShown();
+  return { at, probe };
 }
+// The bar grew, shrank or was dragged: the answer keeps to its edge, and
+// other text keeps clear of it.
+let followed;
+function textFollows() {
+  if (followed || !narrator.size || !narrateOpen() || pillAnchor.isDestroyed())
+    return;
+  followed = setTimeout(() => {
+    followed = null;
+    if (!narrateOpen() || pillAnchor.isDestroyed()) return;
+    const { at, probe } = replySpot();
+    narrator.hang(at, probe);
+    narrateWindow.webContents.send("narrate", {
+      op: "anchor",
+      at,
+      zone: cardsArea(shared().bounds),
+    });
+  }, 16);
+}
+pillAnchor.on("resize", textFollows);
 // The model can't see narration in its screenshots, so each request says
 // what is showing.
 function withScreenText(input) {
@@ -3559,6 +3599,7 @@ function connect() {
           replies.preview(text);
       } else status(text);
     },
+    writing: (tool) => ui("writing", tool),
     frame: async (background = false) => {
       if (bound) return scopedImage();
       const token = epoch;
@@ -4486,6 +4527,7 @@ else
       }, 180);
     };
     bar.on(process.platform === "linux" ? "move" : "moved", fitAfterDrag);
+    bar.on("move", textFollows);
     bar.once("closed", () => clearTimeout(moved));
     if (process.platform === "win32") {
       const self = bar.getNativeWindowHandle().readBigUInt64LE();

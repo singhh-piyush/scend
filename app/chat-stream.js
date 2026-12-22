@@ -133,6 +133,7 @@ async function readMessage(
   onText,
   label = "the model",
   onUsage,
+  onTool,
 ) {
   const type = response.headers?.get?.("content-type") ?? "";
   if (!/^\s*text\/event-stream\s*(?:;|$)/i.test(type)) {
@@ -217,7 +218,10 @@ async function readMessage(
     if (delta.tool_calls != null) {
       if (!Array.isArray(delta.tool_calls))
         throw Error("Unsupported tool request.");
+      const before = calls.length;
       for (const part of delta.tool_calls) appendTool(calls, part);
+      // Its name comes first, whole, before its arguments.
+      if (calls.length > before) onTool?.(calls.at(-1).function.name);
     }
     if (delta.content) onText?.(message.content);
     signal?.throwIfAborted();

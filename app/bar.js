@@ -690,7 +690,13 @@ scend.on("ui", async (name, data, token) => {
       if (data === true) playback.stop();
       refresh();
       break;
+    case "writing":
+      if (!busy) break;
+      progress = writingStep(data);
+      refresh();
+      break;
     case "status":
+      if (busy && isWaiting(data, tr)) progress = null;
       status(data);
       break;
     case "whisperUnavailable":
