@@ -164,7 +164,8 @@ class ChatCompletions {
       let rejected = 0;
       if (!dialogue) timing.newTask();
       let steps = 0,
-        pointed = 0;
+        // Single inputs, not calls: one call can hold many.
+        inputs = 0;
       // The done-contract, todo list and resume snapshot of this task.
       const resume = dialogue ? null : this.persist?.takeResume?.(text);
       const state =
@@ -291,11 +292,14 @@ class ChatCompletions {
               return unconfirmed(this, seen.size);
             // After acting, a plain-text answer is a request to finish. A
             // question for the person passes through; anything else must pass
-            // the done-checks first.
+            // the done-checks first. One input without a contract doesn't: the
+            // model has just seen its result, and a second look costs a request.
             if (
               state &&
-              (state.steps > pointed || (steps && state.contract.length)) &&
-              !asks(message.content)
+              !asks(message.content) &&
+              (state.contract.length || state.resumed
+                ? state.steps
+                : inputs > 1)
             ) {
               state.note("answer", "");
               const verdict = await this.verifyDone(
@@ -446,8 +450,12 @@ class ChatCompletions {
             ran++;
             if (!read) {
               steps++;
-              if (pointing(batch)) pointed++;
-              if (state) state.steps++;
+              const marks = pointing(batch);
+              if (!marks) inputs += batch.length;
+              if (state) {
+                state.steps++;
+                if (marks) state.pointed = (state.pointed || 0) + 1;
+              }
             }
             state?.note(persistence.describe(batch, stepName), message.content);
             // Write ahead: an intent with no matching done is an unknown
@@ -505,9 +513,15 @@ class ChatCompletions {
   // Text for the model when this call must not run. Throws to end the task.
   hold(state, steps, read) {
     if (!state) return null;
-    // Without a contract the first acting call is sent back once. Pointing at
-    // something needs none.
-    if (!state.contract.length && !state.nudged && !read && !pointing(steps)) {
+    // One action needs no plan. The second one is sent back once for it.
+    // Pointing at something needs none.
+    if (
+      state.steps > (state.pointed || 0) &&
+      !state.contract.length &&
+      !state.nudged &&
+      !read &&
+      !pointing(steps)
+    ) {
       state.nudged = true;
       return persistence.planFirst;
     }

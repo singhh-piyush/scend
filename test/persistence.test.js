@@ -298,19 +298,43 @@ test("after the retry budget the task ends as not done and can be continued", as
   assert.equal(found.goal, "Draw a sun in Paint");
 });
 
-test("acting before a contract is sent back once, and a question skips the gate", async (t) => {
+test("a second action without a contract is sent back once, and a question skips the gate", async (t) => {
   const store = new p.TaskStore(tmp(t));
   const f = fixture(t, store, [
     call("desktop", click),
-    call("plan", { conditions: ["Dialog answered"] }),
-    call("desktop", click),
+    call("desktop", clickAt(600)),
+    together(
+      call("plan", { conditions: ["Dialog answered"] }),
+      call("desktop", clickAt(600)),
+    ),
     text("Which account should I use?"),
   ]);
   await f.client.ask("Sign me in");
-  assert.equal(f.acts.length, 1);
+  assert.equal(f.acts.length, 2);
   assert.equal(f.seen.judge, 0);
   assert.equal(f.done.length, 1);
   assert.equal(store.resumable().status, "awaiting_user");
+});
+
+test("one action needs no plan or review, several inputs in one call still do", async (t) => {
+  const one = fixture(t, new p.TaskStore(tmp(t)), [
+    call("desktop", click),
+    text("Clicked."),
+  ]);
+  await one.client.ask("Click the button");
+  assert.deepEqual(one.seen, { main: 2, judge: 0 });
+  assert.deepEqual(one.done, [{ message: "Clicked.", outcome: undefined }]);
+
+  const many = fixture(t, new p.TaskStore(tmp(t)), [
+    call("desktop", {
+      steps: [...clickAt(100).steps, { action: "type", text: "hello" }],
+    }),
+    text("Typed."),
+  ]);
+  many.judge.push({ met: true, evidence: "hello is visible" });
+  await many.client.ask("Type hello in the box");
+  assert.deepEqual(many.seen, { main: 2, judge: 1 });
+  assert.equal(many.done[0].message, "Typed.");
 });
 
 test("the same action repeated stops with no progress and keeps a snapshot", async (t) => {
