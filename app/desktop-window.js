@@ -129,14 +129,17 @@ function desktopWindow(theme) {
     send,
     updateTheme,
     reducedMotion,
-    // Where the page is on screen, and a picture of it (JPEG).
-    frame() {
-      const { x, y, width, height } = win.getContentBounds();
-      return { x, y, width, height, zoom: win.webContents.getZoomFactor() };
-    },
-    async picture() {
-      const image = await win.webContents.capturePage();
-      return "data:image/jpeg;base64," + image.toJPEG(88).toString("base64");
+    // Close the normal way, and say when the window is gone.
+    leave() {
+      if (!win?.isVisible() || win.isMinimized()) {
+        hide(true);
+        return Promise.resolve();
+      }
+      return new Promise((resolve) => {
+        win.once("hide", resolve);
+        setTimeout(resolve, 400);
+        hide();
+      });
     },
     loaded() {
       ready = true;

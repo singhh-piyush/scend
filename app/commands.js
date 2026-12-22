@@ -225,6 +225,8 @@ class LocalCommands {
   match(input, language = "auto") {
     const previous = this.previous;
     this.reset();
+    if (this.drawn?.() && clearsScreen(withoutCommandPrefix(input)))
+      return { action: "annotate", marks: [{ kind: "clear" }], asked: true };
     if (
       previous &&
       this.now() - previous.at < 15000 &&
@@ -266,8 +268,9 @@ const actions = [
   ...require("./narrate").ACTIONS,
 ];
 // Drawing has a tool of its own (app/annotate.js) and is not offered here.
-const { annotateTool } = require("./annotate");
-const known = [...actions, "annotate"];
+const { annotateTool, clearsScreen } = require("./annotate");
+// So have follow-up questions (app/question.js).
+const known = [...actions, "annotate", "ask"];
 const number = { type: "number", minimum: 0, maximum: 1000 };
 const maxSteps = 8;
 const tool = {
@@ -385,6 +388,7 @@ function validate(steps) {
     if (!s || !known.includes(s.action)) throw Error("Unsupported action");
     require("./narrate").check(s);
     require("./annotate").check(s);
+    require("./question").check(s, steps.length);
     const { action: a, x, y, w, h } = s;
     if (
       ["open", "type", "press", "label", "launch", "cua"].includes(a) &&
@@ -477,7 +481,13 @@ function modelSteps(steps) {
     }),
   );
 }
+// A spoken text that is a whole command by itself, so Scend needn't wait to
+// hear whether more follows. "Open Chrome" often goes on, so it isn't one.
+function instant(text, language) {
+  return ["scroll", "press"].includes(local(text, language)?.action);
+}
 module.exports = {
+  instant,
   modelSteps,
   chineseCommands,
   spoken,

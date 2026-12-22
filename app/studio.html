@@ -9,6 +9,7 @@
     <title>Scend · Apps & tools</title>
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="studio.css" />
+    <link rel="stylesheet" href="tips.css" />
   </head>
   <body>
     <header>
@@ -17,15 +18,54 @@
       <h1>Apps &amp; tools</h1>
     </header>
     <nav>
-      <button id="overview" aria-pressed="true">Overview</button>
-      <button id="apps" aria-pressed="false">Applications</button>
-      <button id="tools" aria-pressed="false">Advanced tools</button>
-      <button id="cancel" hidden>Stop</button>
-      <button id="refresh">Refresh</button>
+      <button
+        id="overview"
+        aria-pressed="true"
+        data-icon="window"
+        data-tip="The connection, and where to start."
+      >
+        Overview
+      </button>
+      <button
+        id="apps"
+        aria-pressed="false"
+        data-icon="grid"
+        data-tip="Every app Scend can open. Open one to test it."
+      >
+        Applications
+      </button>
+      <button
+        id="tools"
+        aria-pressed="false"
+        data-icon="terminal"
+        data-tip="Every action of Cua Driver, which clicks and types for Scend."
+      >
+        <span id="toolsName">Advanced tools</span>
+      </button>
+      <button
+        id="cancel"
+        hidden
+        data-icon="stop"
+        data-tip="Stops what is running here."
+      >
+        Stop
+      </button>
+      <button
+        id="refresh"
+        data-icon="refresh"
+        data-tip="Connects again and reloads this list."
+      >
+        Refresh
+      </button>
     </nav>
     <section id="summary">
       <div class="guide">
         <div class="intro">
+          <span class="tide" aria-hidden="true"
+            ><svg viewBox="0 0 120 56" preserveAspectRatio="none">
+              <path class="back" />
+              <path class="front" /></svg
+          ></span>
           <div class="eyebrow">
             <span id="connection">Connecting…</span
             ><span id="version">Cua Driver</span>
@@ -89,6 +129,9 @@
       <button data-help="platforms">Platform support ↗</button>
       <button data-help="reference">Cua docs ↗</button>
     </footer>
+    <script src="icons.js"></script>
+    <script src="tide.js"></script>
     <script src="studio.js"></script>
+    <script src="tips.js"></script>
   </body>
 </html>

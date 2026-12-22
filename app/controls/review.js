@@ -106,7 +106,7 @@ const timing = {
   prepare: 140,
   present: process.platform === "win32" ? 150 : 34,
   open: 720,
-  close: 500,
+  close: 540,
   handover: 50,
 };
 function reducedMotion() {
@@ -124,7 +124,7 @@ function settled() {
     return Promise.resolve();
   return c.done;
 }
-function approve(
+function show(
   {
     step,
     item,
@@ -149,12 +149,19 @@ function approve(
     onPrepare,
     onStop,
     onTimeout,
+    foldAfter,
+    onType,
+    onRelease,
+    onMic,
+    onReady,
   } = {},
 ) {
   if (signal.aborted || pending) return Promise.resolve(false);
   // A new question takes over from a card that is still closing.
   closing?.end();
   const pause = step.action === "pause";
+  // A follow-up question (question.js): answers instead of Deny and Allow.
+  const asking = step.action === "ask";
   const click = step.action.includes("click");
   const details =
     step.action === "drag"
@@ -178,9 +185,11 @@ function approve(
   // A pause card says who paused it (label) above "Scend is paused".
   const action = pause
     ? tr("Scend is paused")
-    : typeof label === "string" && label
-      ? label
-      : describeStep(step, { item, kind }, tr);
+    : asking
+      ? step.question
+      : typeof label === "string" && label
+        ? label
+        : describeStep(step, { item, kind }, tr);
   // Why this step asks: what the target looks like it does.
   const reason = pause
     ? tr("Nothing runs until you choose.")
@@ -316,6 +325,17 @@ function approve(
         onStop?.();
         return;
       }
+      if (asking) {
+        const given =
+          Number.isInteger(answer?.choice) && step.options[answer.choice]
+            ? { choice: answer.choice }
+            : typeof answer?.text === "string" && answer.text.trim()
+              ? { text: answer.text }
+              : null;
+        if (!given || !ready) return;
+        if (!exposed()) return raise();
+        return finish(given);
+      }
       if (answer === true) {
         // Allow counts only on a settled, fully visible card.
         if (!ready) return;
@@ -323,6 +343,32 @@ function approve(
         return finish(true);
       }
       finish(false);
+    };
+    // The person is typing an answer of their own. The card takes the keyboard
+    // only now, and gives it back when it closes. It never folds away under
+    // someone's words.
+    let typing = false,
+      fold;
+    const restFold = (draft) => {
+      clearTimeout(fold);
+      if (asking && foldAfter && !draft)
+        fold = setTimeout(() => finish({ folded: true }), foldAfter);
+    };
+    const wrote = (event, what, draft) => {
+      if (!trusted(event) || pending !== panel || !asking || !ready) return;
+      if (what === "mic") {
+        restFold(true);
+        return onMic?.();
+      }
+      if (what === "type" && !typing) {
+        typing = true;
+        onType?.();
+        panel.setFocusable(true);
+        panel.setSkipTaskbar(true);
+        panel.focus();
+        panel.webContents.focus();
+      }
+      restFold(draft === true);
     };
     // Details opened or closed: the card's new height.
     const resized = (event, measured) => {
@@ -396,7 +442,25 @@ function approve(
       }
       ready = true;
       panel.webContents.send("settled");
-      if (!pause && listen) {
+      restFold(false);
+      if (asking)
+        onReady?.({
+          said: (text) => {
+            if (pending !== panel) return;
+            restFold(true);
+            panel.webContents.send("said", String(text));
+            later(() => finish({ text }), 900);
+          },
+          mic: (state) => {
+            if (pending !== panel) return;
+            if (state === "on") restFold(true);
+            panel.webContents.send("mic", state);
+          },
+          level: (value) => {
+            if (pending === panel) panel.webContents.send("level", value);
+          },
+        });
+      if (!pause && !asking && listen) {
         listener = listen((allow) => {
           if (pending !== panel || signal.aborted || !ready) return;
           if (allow && !exposed()) return raise();
@@ -409,6 +473,7 @@ function approve(
       }
       registered =
         !pause &&
+        !asking &&
         globalKeys &&
         globalShortcut.register(shortcut, () => {
           if (pending !== panel || signal.aborted || !visible()) return;
@@ -424,7 +489,7 @@ function approve(
       ready = false;
     const finish = (answer = false) => {
       if (pending !== panel) return;
-      const approved = answer && ready && !signal.aborted && visible();
+      const accepted = ready && !signal.aborted && visible() ? answer : false;
       pending = null;
       ready = false;
       anchor?.off("move", reposition);
@@ -434,14 +499,17 @@ function approve(
       listener?.close();
       clearInterval(watch);
       clearTimeout(timer);
+      clearTimeout(fold);
       for (const t of timers) clearTimeout(t);
       signal.removeEventListener("abort", cancel);
       ipcMain.off("scend:review", respond);
       ipcMain.off("scend:painted", painted);
       ipcMain.off("review:opened", opened);
       ipcMain.off("review:height", resized);
+      ipcMain.off("review:answer", wrote);
       if (registered) globalShortcut.unregister(shortcut);
-      resolve(approved);
+      if (typing) onRelease?.(panel);
+      resolve(accepted);
       close();
     };
     // Morph back into the pill and hand over to the bar. The decision is
@@ -498,18 +566,21 @@ function approve(
     const cancel = () => finish(false);
     pending = panel;
     counter++;
-    // A pause lasts until an explicit decision or cancellation.
-    const timer = pause
-      ? null
-      : setTimeout(() => {
-          onTimeout?.();
-          cancel();
-        }, 24000);
+    // A pause lasts until an explicit decision or cancellation. A question
+    // folds away instead (foldAfter), and nothing is decided.
+    const timer =
+      pause || asking
+        ? null
+        : setTimeout(() => {
+            onTimeout?.();
+            cancel();
+          }, 24000);
     signal.addEventListener("abort", cancel, { once: true });
     ipcMain.on("scend:review", respond);
     ipcMain.on("scend:painted", painted);
     ipcMain.on("review:opened", opened);
     ipcMain.on("review:height", resized);
+    ipcMain.on("review:answer", wrote);
     panel.webContents.once("preload-error", cancel);
     anchor?.on("move", reposition);
     anchor?.on("resize", reposition);
@@ -543,14 +614,25 @@ function approve(
           marker,
           shortcut: "",
           pause,
+          answers: asking
+            ? {
+                options: step.options,
+                own: tr("Or type your own"),
+                send: tr("Send answer"),
+                speak: tr("Speak your answer"),
+                listening: tr("Listening…"),
+              }
+            : null,
           state: pause ? tr("Paused") : tr("Waiting for you"),
-          title: pause
-            ? typeof label === "string"
-              ? label
-              : ""
-            : changed
-              ? tr("The target changed")
-              : tr("Scend wants to"),
+          title: asking
+            ? ""
+            : pause
+              ? typeof label === "string"
+                ? label
+                : ""
+              : changed
+                ? tr("The target changed")
+                : tr("Scend wants to"),
           cancel: pause ? tr("Stop") : tr("Deny"),
           allow: pause ? tr("Resume") : tr("Allow once"),
           stop: tr("Stop"),
@@ -568,8 +650,21 @@ function approve(
       .catch(cancel);
   });
 }
+// The only answer that lets a step run is exactly true. A question's answer is
+// words, so it can never pass for one.
+const approve = (proposal, tr, options) =>
+  proposal.step.action === "ask"
+    ? Promise.resolve(false)
+    : show(proposal, tr, options).then((answer) => answer === true);
+// Resolves to { choice }, { text }, { folded: true } or, when the task ended,
+// null.
+const ask = ({ step, signal }, tr, options) =>
+  show({ step, signal }, tr, options).then((answer) =>
+    answer && typeof answer === "object" ? answer : null,
+  );
 module.exports = {
   approve,
+  ask,
   patchMatches,
   screenChanged,
   settled,

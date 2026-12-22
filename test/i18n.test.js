@@ -56,6 +56,20 @@ test("Home and setup labels have Korean and both Chinese translations", () => {
     ])
       assert.notEqual(translate(locale, label), label, locale + " " + label);
 });
+test("follow-up questions are translated", () => {
+  for (const locale of ["ko", "zh-Hans", "zh-Hant"])
+    for (const label of [
+      "Follow-up questions",
+      "When a request could mean two things, Scend can ask which one you mean before it goes on. This is separate from approvals.",
+      "Never ask",
+      "Ask when a wrong guess matters",
+      "Ask whenever it’s unclear",
+      "Or type your own",
+      "Send answer",
+      "Speak your answer",
+    ])
+      assert.notEqual(translate(locale, label), label, locale + " " + label);
+});
 test("the approval reset notice is translated", () => {
   const notice = "Model changed. Approvals are back to risky actions.";
   for (const locale of ["ko", "zh-Hans", "zh-Hant"])
@@ -200,7 +214,7 @@ test("launch-at-login preferences are localized without changing the English cop
     "utf8",
   );
   const labels = [
-    /for="startAtLogin"\s*>\s*<span class="text"\s*>\s*<b>([^<]+)</,
+    /for="startAtLogin"[^>]*>\s*<span class="text"\s*>\s*<b>([^<]+)</,
     /<small class="tip" id="loginHint"\s*>([^<]+)</,
     /<small id="loginUnavailable" hidden\s*>([^<]+)</,
   ].map((pattern) => html.match(pattern)[1].trim().replace(/\s+/g, " "));

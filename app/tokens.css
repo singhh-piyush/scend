@@ -156,9 +156,6 @@
   --scrollbar: var(--line);
 
   /* Brand */
-  --logo-start: var(--fg);
-  --logo-middle: var(--fg);
-  --logo-end: var(--fg);
   --primary-start: var(--fg);
   --primary-end: var(--fg);
   --on-primary: var(--bg);
@@ -243,7 +240,6 @@
   --shadow-knob: 0 1px 3px var(--shade-knob);
   --shadow-badge: 0 1px 3px var(--shade-badge);
   --shadow-label: 0 3px 16px var(--shade-label);
-  --shadow-hero-logo: none;
 }
 
 /* Reduced motion: loops stop and transitions become instant. */

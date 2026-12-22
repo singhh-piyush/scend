@@ -1,4 +1,89 @@
 const korean = {
+  "Give Scend a task and see recent ones.":
+    "Scend에게 작업을 맡기고 최근 작업을 봅니다.",
+  "Search every setting at once.": "모든 설정을 한 번에 검색합니다.",
+  "The model that sees your screen and plans.":
+    "화면을 보고 계획을 세우는 모델입니다.",
+  "Language, listening and spoken replies.": "언어, 듣기 및 음성 답변.",
+  "When Scend asks, and what it can use.":
+    "Scend가 언제 묻고 무엇을 쓸 수 있는지 정합니다.",
+  "Theme and the agent cursor.": "테마와 에이전트 커서.",
+  "How Scend should work with you.":
+    "Scend가 어떻게 일하면 좋을지 알려 줍니다.",
+  "Startup, updates and task logs.": "시작, 업데이트 및 작업 기록.",
+  "Opens in its own window.": "별도 창에서 열립니다.",
+  "Closes Scend and stops any task.":
+    "Scend를 닫고 진행 중인 작업을 중지합니다.",
+  "Talk instead of typing.": "입력 대신 말로 하세요.",
+  "Opens the provider’s page in your browser.":
+    "브라우저에서 제공업체 페이지를 엽니다.",
+  "Forgets the saved key once you use this connection.":
+    "이 연결을 사용하면 저장된 키를 삭제합니다.",
+  "Looks again for models and Whisper.": "모델과 Whisper를 다시 찾습니다.",
+  "Suggests a provider and model.": "제공업체와 모델을 추천합니다.",
+  "Runs the three checks below, one after another.":
+    "아래 세 가지 확인을 차례로 실행합니다.",
+  "Lists the windows that are open now.": "지금 열려 있는 창을 표시합니다.",
+  "Looks on GitHub for a newer version.": "GitHub에서 새 버전을 찾습니다.",
+  "Empties this list.": "이 목록을 비웁니다.",
+  "Shows the log files on this computer.":
+    "이 컴퓨터의 기록 파일을 표시합니다.",
+  "Deletes the saved logs of finished tasks.":
+    "저장된 완료 작업 기록을 삭제합니다.",
+  "Keeps the connection you have.": "현재 연결을 유지합니다.",
+  "This provider gets your requests and screenshots from now on.":
+    "이제부터 이 제공업체가 요청과 스크린샷을 받습니다.",
+  "Who runs the model. Changing it waits until you press Use this connection.":
+    "모델을 운영하는 곳입니다. 변경은 ‘이 연결 사용’을 눌러야 적용됩니다.",
+  "Answer one question and Scend suggests a setup.":
+    "질문 하나에 답하면 Scend가 설정을 추천합니다.",
+  "The voice that reads replies.": "답변을 읽는 음성입니다.",
+  "Apps and tools ↗": "앱 및 도구 ↗",
+  "For the app, the bar and approvals.": "앱, 명령 바 및 승인 창에 적용됩니다.",
+  "Scend’s own arrow, or the one from Cua Driver.":
+    "Scend 고유의 화살표 또는 Cua Driver의 화살표입니다.",
+  "A soft colour around the agent’s arrow, so you can tell it from yours.":
+    "에이전트 화살표 주위의 은은한 색으로 내 커서와 구분합니다.",
+  "Lets you switch to the bar like any other window.":
+    "다른 창처럼 명령 바로 전환할 수 있습니다.",
+  "Added to every request you send to this provider.":
+    "이 제공업체에 보내는 모든 요청에 추가됩니다.",
+  "Press this in any app to start typing or talking.":
+    "어느 앱에서나 누르면 입력하거나 말할 수 있습니다.",
+  "Asks before installing anything.": "설치하기 전에 항상 묻습니다.",
+  "Open ↗": "열기 ↗",
+  "Clicks and types for you.": "대신 클릭하고 입력합니다.",
+  "Checking…": "확인 중…",
+  "Turned off": "꺼져 있음",
+  "Needs attention": "조치 필요",
+  "Needs attention: {count} of {total}": "조치 필요: {total}개 중 {count}개",
+  "{count} of {total} ready": "{total}개 중 {count}개 준비됨",
+  "No microphone found. Plug one in, then test again.":
+    "마이크를 찾을 수 없습니다. 연결한 뒤 다시 테스트하세요.",
+  "Another app may be using the microphone. Close it, then test again.":
+    "다른 앱이 마이크를 사용 중일 수 있습니다. 그 앱을 닫고 다시 테스트하세요.",
+  "Restart Scend and test again. Apps and tools shows the connection.":
+    "Scend를 다시 시작하고 다시 테스트하세요. ‘앱 및 도구’에서 연결 상태를 볼 수 있습니다.",
+  "Restart Scend, then test again.":
+    "Scend를 다시 시작한 뒤 다시 테스트하세요.",
+  "Change the model.": "모델을 변경합니다.",
+  "Change when Scend asks.": "Scend가 묻는 시점을 변경합니다.",
+  "Or press Enter.": "또는 Enter를 누르세요.",
+  "Hold {shortcut} to talk": "{shortcut} 키를 누른 채 말하기",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "누르고 있는 동안에만 마이크가 켜집니다. 짧게 누르면 전처럼 바가 열립니다.",
+  "Pause that ends a sentence": "문장이 끝나는 멈춤",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "말이 끊기면 ‘길게’를 선택하세요. ‘짧게’는 더 빨리 답합니다.",
+  "Short \u00b7 0.4 s": "짧게 · 0.4초",
+  "Normal \u00b7 0.7 s": "보통 · 0.7초",
+  "Long \u00b7 1.2 s": "길게 · 1.2초",
+  "Voice sensitivity": "음성 감도",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "‘높음’은 작은 목소리도 듣습니다. ‘낮음’은 주변 말소리를 더 무시합니다.",
+  Low: "낮음",
+  High: "높음",
+  Normal: "보통",
   App: "앱",
   "Automatic · Match language": "자동 · 언어에 맞춤",
   "Find a setting": "설정 찾기",
@@ -73,9 +158,6 @@ const korean = {
   "Checking access…": "권한 확인 중…",
   "Access is ready.": "권한이 준비됐습니다.",
   "Desktop access needed": "데스크톱 권한 필요",
-  "Allow screen access.": "화면 권한을 허용하세요.",
-  "Allow desktop control.": "데스크톱 제어를 허용하세요.",
-  "Allow screen and desktop control.": "화면과 데스크톱 제어를 허용하세요.",
   "ChatGPT stopped responding. Check your connection and try again.":
     "ChatGPT가 응답하지 않습니다. 연결을 확인한 후 다시 시도하세요.",
   "Reconnecting to ChatGPT…": "ChatGPT에 다시 연결하는 중…",
@@ -367,6 +449,8 @@ const korean = {
     "알아듣지 못했습니다. 다시 말하거나 입력하세요.",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 응답이 중간에 끊겼습니다. 연결을 확인하세요.",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 답변이 길이 한도에 도달했습니다. 더 작게 나누어 요청하세요.",
   Listening: "듣는 중",
   Working: "작업 중",
   Failed: "실패",
@@ -481,6 +565,15 @@ const korean = {
   "With “Clicks only” or “Never”, Scend can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never” also allows clicks. Numbered selections always ask.":
     "‘클릭만’ 또는 ‘안 함’을 선택하면 Scend가 묻지 않고 텍스트를 입력하고, 단축키를 사용하고, 화면을 녹화하고, 클립보드를 바꿀 수 있습니다. ‘안 함’은 클릭도 허용합니다. 번호 선택은 항상 확인합니다.",
   "Approve by voice": "음성으로 승인",
+  "Follow-up questions": "추가 질문",
+  "When a request could mean two things, Scend can ask which one you mean before it goes on. This is separate from approvals.":
+    "요청이 두 가지로 해석될 수 있으면 Scend가 계속하기 전에 어느 쪽인지 물어볼 수 있습니다. 승인과는 별개입니다.",
+  "Never ask": "묻지 않음",
+  "Ask when a wrong guess matters": "잘못 짐작하면 곤란할 때만 묻기",
+  "Ask whenever it’s unclear": "불분명하면 항상 묻기",
+  "Or type your own": "또는 직접 입력",
+  "Send answer": "답변 보내기",
+  "Speak your answer": "말로 답하기",
   "Uses local Whisper. Sensitive steps still need a click or the shortcut.":
     "로컬 Whisper를 사용합니다. 민감한 단계는 여전히 클릭이나 단축키가 필요합니다.",
   "Names can include private text you can’t see. On Windows this includes window titles, requested filenames and folder changes.":
@@ -742,6 +835,7 @@ const korean = {
   "Auto mode": "자동 모드",
   Auto: "자동",
   "Turn off Auto mode": "자동 모드 끄기",
+  "Clear drawings": "그림 지우기",
   Responding: "답변 중",
   "Model changed. Approvals are back to risky actions.":
     "모델이 바뀌어 승인이 ‘위험한 작업만 확인’으로 돌아갔습니다.",
@@ -752,6 +846,82 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Give Scend a task and see recent ones.":
+    "给 Scend 布置任务，查看最近的任务。",
+  "Search every setting at once.": "一次搜索所有设置。",
+  "The model that sees your screen and plans.": "查看屏幕并制定计划的模型。",
+  "Language, listening and spoken replies.": "语言、聆听和语音回复。",
+  "When Scend asks, and what it can use.": "Scend 何时询问，以及可以使用什么。",
+  "Theme and the agent cursor.": "主题和代理光标。",
+  "How Scend should work with you.": "告诉 Scend 如何与你配合。",
+  "Startup, updates and task logs.": "启动、更新和任务日志。",
+  "Opens in its own window.": "在单独的窗口中打开。",
+  "Closes Scend and stops any task.": "关闭 Scend 并停止所有任务。",
+  "Talk instead of typing.": "用说话代替打字。",
+  "Opens the provider’s page in your browser.": "在浏览器中打开提供商页面。",
+  "Forgets the saved key once you use this connection.":
+    "使用此连接后会删除已保存的密钥。",
+  "Looks again for models and Whisper.": "重新查找模型和 Whisper。",
+  "Suggests a provider and model.": "推荐提供商和模型。",
+  "Runs the three checks below, one after another.": "依次运行下面的三项检查。",
+  "Lists the windows that are open now.": "列出当前打开的窗口。",
+  "Looks on GitHub for a newer version.": "在 GitHub 上查找新版本。",
+  "Empties this list.": "清空此列表。",
+  "Shows the log files on this computer.": "显示此电脑上的日志文件。",
+  "Deletes the saved logs of finished tasks.": "删除已保存的已完成任务日志。",
+  "Keeps the connection you have.": "保留当前连接。",
+  "This provider gets your requests and screenshots from now on.":
+    "从现在起，此提供商会收到你的请求和屏幕截图。",
+  "Who runs the model. Changing it waits until you press Use this connection.":
+    "运行模型的提供商。更改后需按“使用此连接”才会生效。",
+  "Answer one question and Scend suggests a setup.":
+    "回答一个问题，Scend 会推荐设置。",
+  "The voice that reads replies.": "朗读回复的声音。",
+  "Apps and tools ↗": "应用和工具 ↗",
+  "For the app, the bar and approvals.": "用于应用、命令栏和审批窗口。",
+  "Scend’s own arrow, or the one from Cua Driver.":
+    "Scend 自己的箭头，或 Cua Driver 的箭头。",
+  "A soft colour around the agent’s arrow, so you can tell it from yours.":
+    "代理箭头周围的柔和颜色，便于与你的光标区分。",
+  "Lets you switch to the bar like any other window.":
+    "可以像其他窗口一样切换到命令栏。",
+  "Added to every request you send to this provider.":
+    "添加到发送给此提供商的每个请求中。",
+  "Press this in any app to start typing or talking.":
+    "在任何应用中按下即可开始输入或说话。",
+  "Asks before installing anything.": "安装前会先询问你。",
+  "Open ↗": "打开 ↗",
+  "Clicks and types for you.": "替你点击和输入。",
+  "Checking…": "正在检查…",
+  "Turned off": "已关闭",
+  "Needs attention": "需要处理",
+  "Needs attention: {count} of {total}": "需要处理：{count}/{total}",
+  "{count} of {total} ready": "{count}/{total} 已就绪",
+  "No microphone found. Plug one in, then test again.":
+    "找不到麦克风。请接入麦克风，然后重新测试。",
+  "Another app may be using the microphone. Close it, then test again.":
+    "其他应用可能正在使用麦克风。请关闭它，然后重新测试。",
+  "Restart Scend and test again. Apps and tools shows the connection.":
+    "请重启 Scend 并重新测试。“应用和工具”会显示连接状态。",
+  "Restart Scend, then test again.": "请重启 Scend，然后重新测试。",
+  "Change the model.": "更改模型。",
+  "Change when Scend asks.": "更改 Scend 何时询问。",
+  "Or press Enter.": "或按 Enter。",
+  "Hold {shortcut} to talk": "按住 {shortcut} 说话",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "只有按住时麦克风才开启。短按仍会打开输入栏。",
+  "Pause that ends a sentence": "结束一句话的停顿",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "如果 Scend 打断您，请选“长”。“短”会更快回应。",
+  "Short \u00b7 0.4 s": "短 · 0.4 秒",
+  "Normal \u00b7 0.7 s": "正常 · 0.7 秒",
+  "Long \u00b7 1.2 s": "长 · 1.2 秒",
+  "Voice sensitivity": "语音灵敏度",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "“高”能听到轻声说话。“低”会忽略更多背景说话声。",
+  Low: "低",
+  High: "高",
+  Normal: "正常",
   App: "应用",
   "Automatic · Match language": "自动 · 匹配语言",
   "Find a setting": "查找设置",
@@ -825,9 +995,6 @@ const simplifiedChinese = {
   "Checking access…": "正在检查权限…",
   "Access is ready.": "权限已就绪。",
   "Desktop access needed": "需要桌面权限",
-  "Allow screen access.": "请允许屏幕权限。",
-  "Allow desktop control.": "请允许桌面控制。",
-  "Allow screen and desktop control.": "请允许屏幕和桌面控制。",
   "ChatGPT stopped responding. Check your connection and try again.":
     "ChatGPT 未响应。请检查连接后重试。",
   "Reconnecting to ChatGPT…": "正在重新连接 ChatGPT…",
@@ -1096,6 +1263,8 @@ const simplifiedChinese = {
   "Didn’t catch that. Try again or type it.": "没听清。请再说一次或直接输入。",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 的回复中断了。请检查网络连接。",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 的回复达到了长度上限。请缩小请求范围。",
   Listening: "正在监听",
   Working: "正在处理",
   Failed: "失败",
@@ -1288,6 +1457,15 @@ const simplifiedChinese = {
   "With “Clicks only” or “Never”, Scend can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never” also allows clicks. Numbered selections always ask.":
     "选择“仅点击”或“从不”时，Scend 可以不经询问输入文字、使用快捷键、录制屏幕和替换剪贴板。“从不”还允许点击。编号选择始终会询问。",
   "Approve by voice": "语音确认",
+  "Follow-up questions": "追问",
+  "When a request could mean two things, Scend can ask which one you mean before it goes on. This is separate from approvals.":
+    "当请求可能有两种意思时，Scend 可以先问您指的是哪一种再继续。这与确认是分开的。",
+  "Never ask": "从不询问",
+  "Ask when a wrong guess matters": "猜错会有影响时询问",
+  "Ask whenever it’s unclear": "不清楚时就询问",
+  "Or type your own": "或自己输入",
+  "Send answer": "发送回答",
+  "Speak your answer": "说出回答",
   "Uses local Whisper. Sensitive steps still need a click or the shortcut.":
     "使用本地 Whisper。敏感步骤仍需点击或快捷键确认。",
   "Names can include private text you can’t see. On Windows this includes window titles, requested filenames and folder changes.":
@@ -1515,6 +1693,7 @@ const simplifiedChinese = {
   "Auto mode": "自动模式",
   Auto: "自动",
   "Turn off Auto mode": "关闭自动模式",
+  "Clear drawings": "清除绘图",
   Responding: "正在回复",
   "Model changed. Approvals are back to risky actions.":
     "模型已更改，确认已恢复为“仅询问有风险的操作”。",
@@ -1525,6 +1704,81 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Give Scend a task and see recent ones.": "交給 Scend 任務，查看最近的任務。",
+  "Search every setting at once.": "一次搜尋所有設定。",
+  "The model that sees your screen and plans.": "查看螢幕並制定計畫的模型。",
+  "Language, listening and spoken replies.": "語言、聆聽與語音回覆。",
+  "When Scend asks, and what it can use.": "Scend 何時詢問，以及可以使用什麼。",
+  "Theme and the agent cursor.": "主題與代理游標。",
+  "How Scend should work with you.": "告訴 Scend 如何與你配合。",
+  "Startup, updates and task logs.": "啟動、更新與任務記錄。",
+  "Opens in its own window.": "在獨立視窗中開啟。",
+  "Closes Scend and stops any task.": "關閉 Scend 並停止所有任務。",
+  "Talk instead of typing.": "用說話代替打字。",
+  "Opens the provider’s page in your browser.": "在瀏覽器中開啟供應商頁面。",
+  "Forgets the saved key once you use this connection.":
+    "使用此連線後會刪除已儲存的金鑰。",
+  "Looks again for models and Whisper.": "重新尋找模型與 Whisper。",
+  "Suggests a provider and model.": "推薦供應商與模型。",
+  "Runs the three checks below, one after another.": "依序執行下面的三項檢查。",
+  "Lists the windows that are open now.": "列出目前開啟的視窗。",
+  "Looks on GitHub for a newer version.": "在 GitHub 上尋找新版本。",
+  "Empties this list.": "清空此清單。",
+  "Shows the log files on this computer.": "顯示此電腦上的記錄檔。",
+  "Deletes the saved logs of finished tasks.": "刪除已儲存的已完成任務記錄。",
+  "Keeps the connection you have.": "保留目前的連線。",
+  "This provider gets your requests and screenshots from now on.":
+    "從現在起，此供應商會收到你的請求與螢幕截圖。",
+  "Who runs the model. Changing it waits until you press Use this connection.":
+    "執行模型的供應商。變更後需按「使用此連線」才會生效。",
+  "Answer one question and Scend suggests a setup.":
+    "回答一個問題，Scend 會推薦設定。",
+  "The voice that reads replies.": "朗讀回覆的聲音。",
+  "Apps and tools ↗": "應用程式與工具 ↗",
+  "For the app, the bar and approvals.": "用於應用程式、命令列與核准視窗。",
+  "Scend’s own arrow, or the one from Cua Driver.":
+    "Scend 自己的箭頭，或 Cua Driver 的箭頭。",
+  "A soft colour around the agent’s arrow, so you can tell it from yours.":
+    "代理箭頭周圍的柔和顏色，方便與你的游標區分。",
+  "Lets you switch to the bar like any other window.":
+    "可以像其他視窗一樣切換到命令列。",
+  "Added to every request you send to this provider.":
+    "加入傳送給此供應商的每個請求。",
+  "Press this in any app to start typing or talking.":
+    "在任何應用程式中按下即可開始輸入或說話。",
+  "Asks before installing anything.": "安裝前會先詢問你。",
+  "Open ↗": "開啟 ↗",
+  "Clicks and types for you.": "替你點擊與輸入。",
+  "Checking…": "正在檢查…",
+  "Turned off": "已關閉",
+  "Needs attention": "需要處理",
+  "Needs attention: {count} of {total}": "需要處理：{count}/{total}",
+  "{count} of {total} ready": "{count}/{total} 已就緒",
+  "No microphone found. Plug one in, then test again.":
+    "找不到麥克風。請接上麥克風，然後重新測試。",
+  "Another app may be using the microphone. Close it, then test again.":
+    "其他應用程式可能正在使用麥克風。請關閉它，然後重新測試。",
+  "Restart Scend and test again. Apps and tools shows the connection.":
+    "請重新啟動 Scend 並重新測試。「應用程式與工具」會顯示連線狀態。",
+  "Restart Scend, then test again.": "請重新啟動 Scend，然後重新測試。",
+  "Change the model.": "變更模型。",
+  "Change when Scend asks.": "變更 Scend 何時詢問。",
+  "Or press Enter.": "或按 Enter。",
+  "Hold {shortcut} to talk": "按住 {shortcut} 說話",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "只有按住時麥克風才會開啟。短按仍會打開輸入列。",
+  "Pause that ends a sentence": "結束一句話的停頓",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "如果 Scend 打斷您，請選「長」。「短」會更快回應。",
+  "Short \u00b7 0.4 s": "短 · 0.4 秒",
+  "Normal \u00b7 0.7 s": "一般 · 0.7 秒",
+  "Long \u00b7 1.2 s": "長 · 1.2 秒",
+  "Voice sensitivity": "語音靈敏度",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "「高」能聽到輕聲說話。「低」會忽略更多背景說話聲。",
+  Low: "低",
+  High: "高",
+  Normal: "一般",
   App: "應用程式",
   "Automatic · Match language": "自動 · 配合語言",
   "Find a setting": "尋找設定",
@@ -1598,9 +1852,6 @@ const traditionalChinese = {
   "Checking access…": "正在檢查權限…",
   "Access is ready.": "權限已就緒。",
   "Desktop access needed": "需要桌面權限",
-  "Allow screen access.": "請允許螢幕權限。",
-  "Allow desktop control.": "請允許桌面控制。",
-  "Allow screen and desktop control.": "請允許螢幕和桌面控制。",
   "ChatGPT stopped responding. Check your connection and try again.":
     "ChatGPT 未回應。請檢查連線後重試。",
   "Reconnecting to ChatGPT…": "正在重新連線 ChatGPT…",
@@ -1871,6 +2122,8 @@ const traditionalChinese = {
     "沒聽清楚。請再說一次或直接輸入。",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 的回覆中斷了。請檢查網路連線。",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 的回覆達到長度上限。請縮小請求範圍。",
   Listening: "正在聆聽",
   Working: "正在處理",
   Failed: "失敗",
@@ -2063,6 +2316,15 @@ const traditionalChinese = {
   "With “Clicks only” or “Never”, Scend can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never” also allows clicks. Numbered selections always ask.":
     "選擇「僅點擊」或「從不」時，Scend 可以不經詢問輸入文字、使用快速鍵、錄製螢幕和取代剪貼簿。「從不」還允許點擊。編號選擇一律會詢問。",
   "Approve by voice": "語音確認",
+  "Follow-up questions": "追問",
+  "When a request could mean two things, Scend can ask which one you mean before it goes on. This is separate from approvals.":
+    "當要求可能有兩種意思時，Scend 可以先問您指的是哪一種再繼續。這與確認是分開的。",
+  "Never ask": "從不詢問",
+  "Ask when a wrong guess matters": "猜錯會有影響時詢問",
+  "Ask whenever it’s unclear": "不清楚時就詢問",
+  "Or type your own": "或自行輸入",
+  "Send answer": "傳送回答",
+  "Speak your answer": "說出回答",
   "Uses local Whisper. Sensitive steps still need a click or the shortcut.":
     "使用本機 Whisper。敏感步驟仍需點擊或快速鍵確認。",
   "Names can include private text you can’t see. On Windows this includes window titles, requested filenames and folder changes.":
@@ -2291,6 +2553,7 @@ const traditionalChinese = {
   "Auto mode": "自動模式",
   Auto: "自動",
   "Turn off Auto mode": "關閉自動模式",
+  "Clear drawings": "清除繪圖",
   Responding: "正在回覆",
   "Model changed. Approvals are back to risky actions.":
     "模型已變更，確認已恢復為「僅詢問有風險的操作」。",
@@ -2338,9 +2601,9 @@ function translateDocument(doc, locale) {
     const value = translate(locale, key);
     if (value !== key) node.data = value;
   }
-  const attrs = ["title", "aria-label", "placeholder", "label"];
+  const attrs = ["title", "aria-label", "placeholder", "label", "data-tip"];
   for (const element of doc.querySelectorAll(
-    "[title], [aria-label], [placeholder], optgroup[label]",
+    "[title], [aria-label], [placeholder], [data-tip], optgroup[label]",
   )) {
     for (const attr of attrs) {
       if (element.hasAttribute(attr))

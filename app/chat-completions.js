@@ -3,14 +3,20 @@ const { unconfirmed, skipped } = require("./turn-result");
 const native = require("./driver-tools");
 const { conversation } = require("./conversation");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
-const { readMessage, IncompleteResponseError } = require("./chat-stream");
+const {
+  readMessage,
+  IncompleteResponseError,
+  CutOffError,
+} = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { localTools, validate, LocalCommands } = require("./commands");
 const timing = require("./step-timing");
+const { setTimeout: delay } = require("node:timers/promises");
 const persistence = require("./persistence");
 const {
   readOnly,
   pointing,
+  onlyShown,
   reviewView,
   stepName,
   asks,
@@ -48,6 +54,8 @@ function requestFailure(error) {
   if (error?.name === "TimeoutError") return "{provider} timed out. Try again.";
   if (error instanceof IncompleteResponseError)
     return "{provider} stopped mid-reply. Check your connection.";
+  if (error instanceof CutOffError)
+    return "{provider} reached its reply limit. Try a smaller request.";
   switch (error?.cause?.code) {
     case "ENOTFOUND":
     case "EAI_AGAIN":
@@ -83,6 +91,70 @@ const spend = (usage) =>
   usage.total_tokens ??
   (usage.prompt_tokens || 0) + (usage.completion_tokens || 0);
 
+// Answers that a second try can get past. A 400 counts only once the same
+// kind of request has worked: some gateways send it when the model's own
+// reply went wrong.
+const passing = [408, 500, 502, 503, 504, 529];
+const noStream = [400, 415, 422, 501];
+
+// Why a request was refused, in the gateway's words, for the local task log
+// only. It can quote the request. That log never holds typed text, so quoted
+// text, JSON, pictures and the key are taken out.
+async function refusal(res, key) {
+  let timer;
+  const text = await Promise.race([
+    Promise.resolve(res.text?.()).catch(() => ""),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, 2000, "");
+    }),
+  ]);
+  clearTimeout(timer);
+  let why = text || "";
+  try {
+    const body = JSON.parse(why);
+    why = body.error?.message ?? body.message ?? body.detail ?? body.error;
+    if (typeof why !== "string") why = JSON.stringify(why ?? body);
+  } catch {
+    // Not JSON: a proxy's page, or plain text.
+  }
+  if (key) why = why.replaceAll(key, "[key]");
+  return why
+    .replace(/data:[^\s"']+/g, "[picture]")
+    .replace(/"[^"]*"|`[^`]*`|(?<!\w)'[^']*'(?!\w)/g, "[quoted]")
+    .replace(/["`{].*$/s, "[quoted]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
+
+// How long to wait for a reply: `first` ms for its start, then up to a minute
+// between pieces, and ten minutes in all.
+class Patience {
+  constructor(first, gap = 60000, total = 600000) {
+    this.gap = gap;
+    this.control = new AbortController();
+    this.signal = this.control.signal;
+    this.whole = this.wait(total);
+    this.next = this.wait(first);
+  }
+  wait(ms) {
+    const timer = setTimeout(
+      () => this.control.abort(new DOMException("Too slow", "TimeoutError")),
+      ms,
+    );
+    timer.unref?.();
+    return timer;
+  }
+  more() {
+    clearTimeout(this.next);
+    this.next = this.wait(this.gap);
+  }
+  end() {
+    clearTimeout(this.next);
+    clearTimeout(this.whole);
+  }
+}
+
 class ChatCompletions {
   constructor(key, callbacks, request = fetch) {
     Object.assign(this, callbacks);
@@ -96,10 +168,11 @@ class ChatCompletions {
       (audio, pending, revision) => this.ask(null, audio, pending, revision),
       this.prepare,
       this.rate,
+      this.pause,
     );
   }
-  audio(data) {
-    if (!this.closed) this.speech.push(data);
+  audio(data, talking) {
+    if (!this.closed) this.speech.push(data, talking);
   }
   async ask(text, audio, pending, revision) {
     if (this.closed) return;
@@ -170,7 +243,9 @@ class ChatCompletions {
       if (!dialogue) timing.newTask();
       let steps = 0,
         // Single inputs, not calls: one call can hold many.
-        inputs = 0;
+        inputs = 0,
+        // Whether the last drawing is on screen in full.
+        drawn = true;
       // The done-contract, todo list and resume snapshot of this task.
       const resume = dialogue ? null : this.persist?.takeResume?.(text);
       const state =
@@ -259,73 +334,145 @@ class ChatCompletions {
             : [...driverTools, ...(state ? [persistence.planTool] : [])];
           if (turn.signal.aborted) return;
           this.status("Thinking…");
-          const requestSignal = AbortSignal.any([
-            turn.signal,
-            AbortSignal.timeout(90000),
-          ]);
-          const res = await timing
-            .time("request", () =>
-              requestModel(this.request, endpoint, {
-                method: "POST",
-                redirect: "error",
-                signal: requestSignal,
-                headers: {
-                  ...(this.key ? { Authorization: "Bearer " + this.key } : {}),
-                  "Content-Type": "application/json",
-                  ...this.constructor.headers,
-                },
-                body: JSON.stringify({
-                  model: this.model,
-                  ...(this.constructor.stream ? { stream: true } : {}),
-                  messages,
-                  tools: dialogue
-                    ? undefined
-                    : tools.map(({ type, ...fn }) => ({ type, function: fn })),
-                  ...this.options?.(),
-                }),
-              }),
-            )
-            .catch((e) => {
-              throw Error(this.failure(e));
-            });
-          if (!res.ok)
-            throw Error(
-              {
-                401: "Check your " + label + " API key.",
-                402: label + " needs more credits.",
-                429: label + " rate limit reached. Try again shortly.",
-              }[res.status] ||
-                label +
-                  " returned " +
-                  res.status +
-                  ". Check model availability.",
-            );
-          const message = await timing.time("response", () =>
-            readMessage(
-              res,
-              requestSignal,
-              (partial) => {
-                if (!turn.signal.aborted) this.status(partial, true);
-              },
-              label,
-              (usage) => {
-                timing.note({
-                  tokens: {
-                    in: usage?.prompt_tokens,
-                    cached: usage?.prompt_tokens_details?.cached_tokens,
-                    out: usage?.completion_tokens,
+          const { stream } = this.constructor;
+          let message,
+            whole = this.whole,
+            retried = false;
+          while (true) {
+            const asked = performance.now();
+            const streamed = stream && !whole;
+            // Each try has its own time. A reply that keeps arriving goes on.
+            const patience = new Patience(streamed ? 90000 : 180000);
+            const requestSignal = AbortSignal.any([
+              turn.signal,
+              patience.signal,
+            ]);
+            const res = await timing
+              .time("request", () =>
+                requestModel(this.request, endpoint, {
+                  method: "POST",
+                  redirect: "error",
+                  signal: requestSignal,
+                  headers: {
+                    ...(this.key
+                      ? { Authorization: "Bearer " + this.key }
+                      : {}),
+                    "Content-Type": "application/json",
+                    ...this.constructor.headers,
                   },
-                });
-                if (state && usage) {
-                  counted = true;
-                  state.tokens += spend(usage) || sent;
-                }
-                if (usage?.prompt_tokens)
-                  overhead = Math.max(0, usage.prompt_tokens - sent);
-                this.usage?.(usage);
-              },
-            ),
-          );
+                  body: JSON.stringify({
+                    model: this.model,
+                    ...(streamed ? { stream: true } : {}),
+                    messages,
+                    tools: dialogue
+                      ? undefined
+                      : tools.map(({ type, ...fn }) => ({
+                          type,
+                          function: fn,
+                        })),
+                    ...this.options?.(),
+                  }),
+                }),
+              )
+              .catch((e) => {
+                patience.end();
+                throw Error(this.failure(e));
+              });
+            // A gateway of the person's own may not stream, or stream in its own
+            // way. Nothing has run yet, so ask once more for a whole reply.
+            const again = streamed && stream === "try";
+            counted = false;
+            if (!res.ok) {
+              const after = Math.round(performance.now() - asked);
+              const { status } = res;
+              const why = await refusal(res, this.key);
+              patience.end();
+              if (turn.signal.aborted) return;
+              timing.note({ refused: status });
+              this.persist?.store?.event(state?.id, "refused", {
+                status,
+                after,
+                why,
+              });
+              // No tool has run for this step, so asking again is safe. A
+              // long task shouldn't end on one bad answer.
+              if (
+                !retried &&
+                (passing.includes(status) || (status === 400 && this.replied))
+              ) {
+                retried = true;
+                await delay(1000, undefined, { signal: turn.signal });
+                continue;
+              }
+              if (again && noStream.includes(status)) {
+                timing.note({ whole: status });
+                whole = true;
+                continue;
+              }
+              throw Error(
+                {
+                  401: "Check your " + label + " API key.",
+                  402: label + " needs more credits.",
+                  429: label + " rate limit reached. Try again shortly.",
+                }[res.status] ||
+                  label +
+                    " returned " +
+                    res.status +
+                    ". Check model availability.",
+              );
+            }
+            try {
+              message = await timing.time("response", () =>
+                readMessage(
+                  res,
+                  requestSignal,
+                  (partial) => {
+                    if (!turn.signal.aborted) this.status(partial, true);
+                  },
+                  label,
+                  (usage) => {
+                    counted = !!usage;
+                    timing.note({
+                      tokens: {
+                        in: usage?.prompt_tokens,
+                        cached: usage?.prompt_tokens_details?.cached_tokens,
+                        out: usage?.completion_tokens,
+                      },
+                    });
+                    if (state && usage) state.tokens += spend(usage) || sent;
+                    if (usage?.prompt_tokens)
+                      overhead = Math.max(0, usage.prompt_tokens - sent);
+                    this.usage?.(usage);
+                  },
+                  (tool) => {
+                    if (!turn.signal.aborted) this.writing?.(tool);
+                  },
+                  // Some send token counts just after the reply. One that
+                  // didn't isn't waited for again.
+                  again && !this.uncounted ? 250 : 0,
+                  () => patience.more(),
+                ),
+              );
+              if (again && !counted) this.uncounted = true;
+              // Remembered only once it helped.
+              this.whole = whole;
+              this.replied = true;
+              break;
+            } catch (error) {
+              if (
+                !again ||
+                requestSignal.aborted ||
+                error instanceof IncompleteResponseError ||
+                error instanceof CutOffError ||
+                !/event-stream/i.test(res.headers?.get?.("content-type") ?? "")
+              )
+                throw error;
+              timing.note({ whole: error.message });
+              whole = true;
+            } finally {
+              patience.end();
+            }
+          }
           if (turn.signal.aborted) return;
           if (state && !counted) state.tokens += sent;
           if (!message) throw Error("No response from " + label + ".");
@@ -339,6 +486,7 @@ class ChatCompletions {
             if (
               state &&
               !asks(message.content) &&
+              !onlyShown(state, inputs, drawn) &&
               (state.contract.length || state.resumed
                 ? state.steps
                 : inputs > 1)
@@ -348,7 +496,6 @@ class ChatCompletions {
                 state,
                 message.content,
                 turn.signal,
-                requestSignal,
               );
               if (turn.signal.aborted) return;
               if (verdict.unavailable) {
@@ -511,8 +658,32 @@ class ChatCompletions {
             const result = await timing.time("act", () => this.act(batch));
             if (turn.signal.aborted) return;
             this.persist?.store?.event(state?.id, "action_done", { key });
+            state?.hear(batch, result);
             if (state) this.persist?.store?.save(state);
             results.set(calls[n].id, result || "Executed");
+            const mark = batch[0]?.action === "annotate" ? batch[0] : null;
+            if (mark) drawn = mark.drawn !== false;
+            // The model said these marks finish the request, and they are all
+            // up. Asking it again would only have it draw them once more.
+            if (
+              state &&
+              mark?.done &&
+              mark.drawn &&
+              n === batches.length - 1 &&
+              onlyShown(state, inputs, true)
+            ) {
+              const answer = mark.say || (this.tr?.("Done") ?? "Done");
+              state.status = "done";
+              this.history = [
+                ...this.history,
+                { role: "user", content: text || "Previous spoken request" },
+                { role: "assistant", content: answer },
+              ].slice(-8);
+              timing.note({ tool: calls[n].function?.name, ran });
+              timing.end({ answer: true });
+              this.done(answer, true);
+              return;
+            }
             // A client that can't tell gets a new screen after every call.
             if (this.needsScreen?.() ?? true) break;
           }
@@ -547,7 +718,9 @@ class ChatCompletions {
       timing.end({ error: String(e?.message).slice(0, 120) });
       if (turn.signal.aborted) return;
       this.fail(
-        e?.name === "TimeoutError" || e instanceof IncompleteResponseError
+        e?.name === "TimeoutError" ||
+          e instanceof IncompleteResponseError ||
+          e instanceof CutOffError
           ? this.failure(e)
           : e.message,
       );

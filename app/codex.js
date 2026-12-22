@@ -11,6 +11,7 @@ const {
   validate,
   modelSteps,
   maxSteps,
+  instant,
   LocalCommands,
 } = require("./commands");
 const { ready, transcribe } = require("./local-services");
@@ -219,6 +220,7 @@ class Subscription {
       },
       this.prepare,
       this.rate,
+      this.pause,
     );
     if (this.localVoice) {
       this.shortcuts ??= new LocalCommands();
@@ -227,6 +229,7 @@ class Subscription {
         (audio, signal) =>
           transcribe(audio, this.request, signal, this.language, this.tr),
         this.partial && ((text) => this.partial(text)),
+        (text) => instant(text, this.language),
       );
     }
     this.ready = this.start();
@@ -245,7 +248,7 @@ class Subscription {
     this.hasAudio = model.audio;
     // Recheck the live account catalog before requesting higher usage.
     this.tier = model.tiers.find((t) => t.id === this.speed)?.id;
-    if (this.tier) this.speech.pauseBlocks = 13;
+    if (this.tier && !this.pause) this.speech.pauseBlocks = 13;
     this.selected?.(model.id);
     this.modelId = model.id;
     // Dynamic tools are fixed at thread creation.
@@ -290,9 +293,9 @@ class Subscription {
         "For microphone input, choose a model marked Voice input in Connection, use local Whisper, or dictate into the text box.",
       );
   }
-  audio(bytes) {
+  audio(bytes, talking) {
     if (this.closed) return;
-    this.speech.push(bytes);
+    this.speech.push(bytes, talking);
   }
   async ask(text, audio, pending, revision) {
     if (this.closed) return;
@@ -628,7 +631,7 @@ class Subscription {
         throw e;
       }
       if (this.current !== active) return;
-      if (key) run.acted(key);
+      if (key) run.acted(key, planned, result);
       this.arm();
       const imageUrl = await this.frame();
       if (this.current !== active) return;

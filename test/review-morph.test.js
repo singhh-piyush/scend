@@ -103,7 +103,7 @@ require.cache[native] = {
     noTransitions: (h) => transitions.push(h),
   },
 };
-const { approve } = require("../app/controls/review");
+const { approve, ask } = require("../app/controls/review");
 
 test("the pill hides only once the card covers it, and Allow waits for the morph", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
@@ -217,4 +217,78 @@ test("a pause waits for a trusted Resume or Stop without timing out", async (t) 
     assert.equal(stopped, choice === "stop");
     assert.ok(panel.destroyed);
   }
+});
+
+test("a question takes an answer, folds when left alone, and stays while typing", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const advance = (ms) => {
+    for (let i = 0; i < ms; i += 10) t.mock.timers.tick(10);
+  };
+  BrowserWindow.prototype.setFocusable = function (on) {
+    this.focusable = on;
+  };
+  BrowserWindow.prototype.setSkipTaskbar = () => {};
+  BrowserWindow.prototype.focus = () => {};
+  const step = {
+    action: "ask",
+    question: "Where?",
+    options: [{ label: "Here" }, { label: "There" }],
+  };
+  const open = async (opts = {}) => {
+    const made = {};
+    const result = ask(
+      { step, signal: new AbortController().signal },
+      (s) => s,
+      { foldAfter: 60000, onReady: (card) => (made.card = card), ...opts },
+    );
+    const panel = panels.at(-1);
+    panel.webContents.focus = () => {};
+    const from = { sender: panel.webContents, senderFrame: panel.mainFrame };
+    await Promise.resolve();
+    ipcMain.emit("scend:painted", from, 240);
+    advance(10);
+    ipcMain.emit("review:opened", from);
+    // Nothing counts before the card has opened.
+    ipcMain.emit("scend:review", from, { choice: 0 });
+    advance(1000);
+    return { result, panel, from, made };
+  };
+
+  let q = await open();
+  const data = q.panel.sent[0][1];
+  assert.equal(data.action, "Where?");
+  assert.equal(data.answers.options.length, 2);
+  // An approval's answer means nothing here.
+  ipcMain.emit("scend:review", q.from, true);
+  ipcMain.emit("scend:review", q.from, { choice: 7 });
+  ipcMain.emit("scend:review", { ...q.from, senderFrame: {} }, { choice: 0 });
+  ipcMain.emit("scend:review", q.from, { choice: 1 });
+  assert.deepEqual(await q.result, { choice: 1 });
+
+  q = await open();
+  advance(60000);
+  assert.deepEqual(await q.result, { folded: true });
+
+  let typed = 0,
+    released = 0;
+  q = await open({ onType: () => typed++, onRelease: () => released++ });
+  assert.equal(q.panel.focusable, undefined, "no focus until it is clicked");
+  ipcMain.emit("review:answer", q.from, "type", false);
+  ipcMain.emit("review:answer", q.from, "type", true);
+  assert.equal(q.panel.focusable, true);
+  advance(130000);
+  ipcMain.emit("scend:review", q.from, { text: "Over there" });
+  assert.deepEqual(await q.result, { text: "Over there" });
+  assert.deepEqual([typed, released], [1, 1]);
+
+  q = await open();
+  q.made.card.said("the second one");
+  advance(1000);
+  assert.deepEqual(await q.result, { text: "the second one" });
+
+  let stopped = false;
+  q = await open({ onStop: () => (stopped = true) });
+  ipcMain.emit("scend:review", q.from, "stop");
+  assert.equal(await q.result, null);
+  assert.ok(stopped);
 });

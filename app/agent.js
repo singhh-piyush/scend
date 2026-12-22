@@ -57,6 +57,9 @@ function createAgent(key, cua, options) {
             ["gemini", "routerlive"].includes(provider),
             undefined,
             options.bound,
+            options.questions && options.questions !== "off"
+              ? [require("./question").askTool(options.questions)]
+              : [],
           ),
     },
     ...request,

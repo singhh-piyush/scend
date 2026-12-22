@@ -1485,15 +1485,28 @@ app
           const cursor = screen.getCursorScreenPoint;
           const transcript = Promise.withResolvers();
           const keys = [];
+          // Real words, since Scend no longer takes any loud sound for them,
+          // then a pause longer than the default one.
+          const words = Buffer.concat([
+            fs
+              .readFileSync(
+                require("node:path").join(
+                  __dirname,
+                  "../test/fixtures/speech/sentence.pcm",
+                ),
+              )
+              .subarray(0, 130 * 640),
+            Buffer.alloc(40 * 640),
+          ]);
           const speak = () => {
-            for (let i = 0; i < 17; i++)
+            for (let i = 0; i < words.length; i += 640)
               ipcMain.emit(
                 "audio",
                 {
                   sender: bar.webContents,
                   senderFrame: bar.webContents.mainFrame,
                 },
-                Buffer.alloc(640, i < 4 ? 8 : 0),
+                words.subarray(i, i + 640),
               );
           };
           try {
@@ -1986,7 +1999,8 @@ app
       await check('voice && $("state").textContent==="Listening"');
       await run('status("Listening…")');
       await check(
-        'bar.dataset.state === "listening" && !$("activity").inert && !$("response") && $("state").clientWidth >= $("state").scrollWidth && [...$("details").children].filter((e)=>e.offsetWidth).length===1 && $("stop").getBoundingClientRect().right <= bar.getBoundingClientRect().right',
+        // The lines stand in for the word, which stays for screen readers.
+        'bar.dataset.state === "listening" && !$("activity").inert && !$("response") && $("lines").offsetWidth>0 && $("state").classList.contains("unseen") && $("state").textContent==="Listening" && [...$("details").children].filter((e)=>e.offsetWidth && e.id!=="state").length===1 && $("stop").getBoundingClientRect().right <= bar.getBoundingClientRect().right',
       );
       if (provider === "gemini")
         await capturePointing(bar, "listening", "#stop", "#bar");
@@ -2010,13 +2024,15 @@ app
     ipcMain.removeHandler("permissions");
     let mic = "settings";
     let prompts = 0;
+    let input = "ready";
     ipcMain.handle("permissions", (_, action) => {
+      if (action === "input") throw Error("Test driver is down.");
       if (action === "mic") {
         prompts++;
         mic = "ready";
       }
       return {
-        input: "ready",
+        input,
         screen: "ready",
         mic,
         detail: "Test device",
@@ -2037,6 +2053,33 @@ app
     );
     assert.equal(prompts, 1);
     console.log("Microphone permission request and revocation refresh passed");
+    // One failed check says so on its own row and leaves the others alone.
+    input = "test";
+    mic = "ready";
+    await run("refreshPermissions()");
+    await check(
+      '$("inputState").dataset.state === "unknown" && $("inputHelp").hidden && $("inputProblem").hidden',
+    );
+    await run('$("inputPerm").click()');
+    await check(
+      '$("inputState").dataset.state === "problem" && $("inputProblem").textContent.startsWith("Test driver is down.") && !$("inputHelp").hidden && $("screenState").dataset.state === "ready" && $("micProblem").hidden && $("permissionStatus").textContent.includes("1 of 3")',
+    );
+    input = "ready";
+    await run("refreshPermissions()");
+    await check(
+      '$("inputProblem").hidden && $("permissionStatus").textContent === "Access is ready."',
+    );
+    await run(
+      '$("navStudio").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))',
+    );
+    await check(
+      '$("tooltip").matches(":popover-open") && $("tooltip").textContent.includes("its own window")',
+    );
+    await run('$("navStudio").dispatchEvent(new Event("wheel"))');
+    await check('!$("tooltip").matches(":popover-open")');
+    mic = "settings";
+    await run("refreshPermissions()");
+    console.log("Single access checks and tooltips passed");
     await run('setUiLanguage("ko-KR"); refreshVoice(); refreshPermissions()');
     await check(
       'document.documentElement.lang==="ko" && $("micPerm").textContent==="설정 ↗"',

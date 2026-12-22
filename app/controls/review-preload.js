@@ -38,6 +38,91 @@ function place(r, radius) {
 const whole = () => ({ x: 0, y: 0, width: innerWidth, height: innerHeight });
 const RADIUS = 20;
 
+// A follow-up question: two answers, or the person's own, typed or spoken.
+// Answers from the model are only ever set as text.
+function answers({ options, own, send, speak, listening }) {
+  document.body.classList.add("asking");
+  $("answers").hidden = false;
+  const field = $("ownText");
+  let done = false;
+  const give = (value, from) => {
+    if (done || !document.body.classList.contains("settled")) return;
+    ipcRenderer.send("scend:review", value);
+    from.classList.add("chosen");
+  };
+  options.forEach(({ label, detail }, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    const name = document.createElement("b");
+    name.textContent = label;
+    name.dir = "auto";
+    button.append(name);
+    if (detail) {
+      const more = document.createElement("small");
+      more.textContent = detail;
+      more.dir = "auto";
+      button.append(more);
+    }
+    button.style.setProperty("--line-no", String(3 + i));
+    button.onclick = (event) => {
+      if (event.isTrusted) give({ choice: i }, button);
+    };
+    $("choices").append(button);
+  });
+  field.placeholder = own;
+  field.setAttribute("aria-label", own);
+  for (const [id, text] of [
+    ["send", send],
+    ["speak", speak],
+  ]) {
+    $(id).title = text;
+    $(id).setAttribute("aria-label", text);
+  }
+  let mic = "off";
+  const look = () => {
+    const text = !!field.value.trim();
+    $("send").hidden = !text;
+    $("speak").hidden = text || mic !== "ready";
+    $("levels").hidden = text || mic !== "on";
+    field.placeholder = mic === "on" ? listening : own;
+  };
+  // The window takes the keyboard only once the field is clicked.
+  field.onpointerdown = () =>
+    ipcRenderer.send("review:answer", "type", !!field.value.trim());
+  field.oninput = () => {
+    look();
+    ipcRenderer.send("review:answer", "type", !!field.value.trim());
+  };
+  $("own").onsubmit = (event) => {
+    event.preventDefault();
+    if (event.isTrusted && field.value.trim())
+      give({ text: field.value }, $("own"));
+  };
+  $("speak").onclick = (event) => {
+    if (event.isTrusted) ipcRenderer.send("review:answer", "mic");
+  };
+  for (let i = 0; i < 5; i++) $("levels").append(document.createElement("i"));
+  ipcRenderer.on("mic", (_, state) => {
+    mic = state;
+    look();
+  });
+  ipcRenderer.on("level", (_, value) => {
+    [0.5, 0.8, 1, 0.7, 0.45].forEach((share, i) =>
+      $("levels").children[i].style.setProperty(
+        "--loud",
+        String(Math.max(0.16, Math.min(1, value * share))),
+      ),
+    );
+  });
+  // What was heard shows for a moment before the task goes on with it.
+  ipcRenderer.on("said", (_, text) => {
+    done = true;
+    field.value = text;
+    look();
+    $("own").classList.add("chosen");
+  });
+}
+
 ipcRenderer.once("voiceHint", (_, text) => {
   if (typeof text === "string") $("note").textContent = text;
 });
@@ -64,6 +149,7 @@ ipcRenderer.once("proposal", async (_, data) => {
   $("stop").title = data.stop || "";
   $("stop").setAttribute("aria-label", data.stop || "");
   $("more").hidden = !data.details;
+  if (data.answers) answers(data.answers);
   if (data.picture) {
     const image = $("preview");
     image.src = data.picture;
@@ -129,7 +215,7 @@ ipcRenderer.once("proposal", async (_, data) => {
 ipcRenderer.on("open", async (_, { from, radius, up: grows, instant }) => {
   up = grows === true;
   document.body.classList.toggle("up", up);
-  if (instant) document.documentElement.style.setProperty("--morph", "0s");
+  document.body.classList.toggle("instant", instant === true);
   $("card").classList.remove("anim");
   place(from, radius);
   document.body.classList.add("shown");
@@ -139,13 +225,13 @@ ipcRenderer.on("open", async (_, { from, radius, up: grows, instant }) => {
 });
 ipcRenderer.on("morph", async () => {
   await frame();
-  $("card").classList.add("anim");
+  $("card").classList.add("opening");
   place(whole(), RADIUS);
-  $("content").classList.add("in");
+  document.body.classList.add("words");
 });
 ipcRenderer.on("settled", () => {
   const card = $("card");
-  card.classList.remove("anim");
+  card.classList.remove("opening");
   // Anchor to the pill's edge, so Details grows away from it.
   card.style.left = "0px";
   card.style.width = "100%";
@@ -164,14 +250,11 @@ addEventListener("resize", () => {
 ipcRenderer.on("close", async (_, { to, radius }) => {
   const card = $("card");
   const top = card.offsetTop;
-  card.classList.remove("anim");
-  document.body.classList.remove("settled");
-  $("content").classList.add("out");
-  $("content").classList.remove("in");
+  card.classList.remove("anim", "opening");
+  document.body.classList.remove("settled", "words");
   // From the card's current place back to the pill.
   place({ x: 0, y: top, width: innerWidth, height: card.offsetHeight }, RADIUS);
-  card.classList.add("closing");
   await frame();
-  card.classList.add("anim");
+  card.classList.add("closing");
   place(to, radius);
 });

@@ -196,6 +196,61 @@ const together = (...messages) => ({
   tool_calls: messages.flatMap((m) => m.tool_calls),
 });
 
+test("a long task outlives one refused request, and the log keeps the reason", async (t) => {
+  for (const refusals of [1, 9]) {
+    const dir = tmp(t);
+    const store = new p.TaskStore(dir);
+    const f = fixture(t, store, [
+      call("plan", { conditions: ["Paint is open"] }),
+      call("desktop", click),
+      text("Done."),
+    ]);
+    f.judge.push({ met: true, evidence: "Paint" });
+    f.client.key = "sk-secret";
+    const { request } = f.client;
+    let tries = 0;
+    f.client.request = (url, options) => {
+      if (f.seen.main !== 1 || tries >= refusals) return request(url, options);
+      tries++;
+      return Response.json(
+        {
+          error: {
+            message:
+              'Can\'t read the call \'type\' for sk-secret in data:image/jpeg;base64,AA== at "Dear Ann": {"text":"private',
+          },
+        },
+        { status: 400 },
+      );
+    };
+    await f.client.ask("open Paint");
+    const log = fs
+      .readdirSync(dir)
+      .filter((n) => n.endsWith(".jsonl"))
+      .map((n) => fs.readFileSync(path.join(dir, n), "utf8"))
+      .join("")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .filter((e) => e.type === "refused");
+    assert.equal(log[0].status, 400);
+    assert.equal(
+      log[0].why,
+      "Can't read the call [quoted] for [key] in [picture] at [quoted]: [quoted]",
+    );
+    if (refusals === 1) {
+      assert.deepEqual(f.errors, []);
+      assert.equal(f.acts.length, 1);
+      assert.equal(f.done.length, 1);
+    } else {
+      // The same way again, then as a whole reply, then no more.
+      assert.equal(tries, 3);
+      assert.equal(log.length, 3);
+      assert.equal(f.acts.length, 0);
+      assert.match(f.errors[0], /returned 400/);
+    }
+  }
+});
+
 test("calls of one reply run in order until one needs a new look", async (t) => {
   for (const [pending, expected] of [
     [() => false, [100, 200, 300]],
@@ -451,6 +506,60 @@ test("the reviewer and the log learn about keys that can remove work", (t) => {
     read: false,
   });
   assert.deepEqual(store.unknown(state.id)[0].pressed, ["escape"]);
+});
+
+const rocket = {
+  kind: "sketch",
+  strokes: [{ shape: "circle", x: 50, y: 50, r: 9 }],
+};
+test("a drawing that finishes the request ends the task, with no second look", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(t, store, [
+    call("annotate", { marks: [rocket], done: true, say: "Here it is." }),
+    text("Never asked for."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = true;
+    return "drawn";
+  };
+  await f.client.ask("draw a rocket");
+  assert.deepEqual(f.errors, []);
+  assert.deepEqual(f.done, [{ message: "Here it is.", outcome: undefined }]);
+  assert.deepEqual(f.seen, { main: 1, judge: 0 });
+  assert.equal(store.resumable(), null);
+  assert.equal(f.client.history.at(-1).content, "Here it is.");
+});
+
+test("a mark that is missing goes back to the model, and to the reviewer", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["A rocket"] }),
+    call("annotate", { marks: [rocket], done: true }),
+    text("Drawn."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = false;
+    return "not drawn";
+  };
+  f.judge.push({ met: true, evidence: "rocket visible" });
+  await f.client.ask("draw a rocket");
+  assert.deepEqual(f.seen, { main: 3, judge: 1 });
+  assert.equal(f.done.length, 1);
+});
+
+test("a drawing after work in an app still gets the full check", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Paint is open and labelled"] }),
+    call("desktop", { steps: [{ action: "open", text: "notepad" }] }),
+    call("annotate", { marks: [rocket], done: true }),
+    text("Labelled."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = true;
+    return "ok";
+  };
+  f.judge.push({ met: true, evidence: "both visible" });
+  await f.client.ask("open notepad and draw on it");
+  assert.deepEqual(f.seen, { main: 4, judge: 1 });
 });
 
 // A long task: the plan, then one different click per step.

@@ -9,6 +9,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { answerIn } = require("./question");
 
 const MAX_CONDITIONS = 6,
   MAX_TODO = 8,
@@ -59,7 +60,7 @@ const planTool = {
   },
 };
 
-const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
+const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. Drawing or writing on the screen with annotate or narrate needs no plan. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
 
 const clip = (value, n) =>
   typeof value === "string"
@@ -160,7 +161,7 @@ const drags = (step) =>
   (step?.action === "cua" && /"tool"\s*:\s*"drag"/.test(String(step.text)));
 // Steps that send no input leave the last shape as it was.
 const passive = (step) =>
-  /^(?:wait|label|box|line|move|narrate\w*)$/.test(step?.action) ||
+  /^(?:wait|label|box|line|move|ask|narrate\w*)$/.test(step?.action) ||
   (step?.action === "cua" &&
     /"tool"\s*:\s*"(?:get_|list_|verify_)/.test(String(step.text)));
 
@@ -239,6 +240,22 @@ class TaskState {
           evidence: "",
         },
       ];
+  }
+  // The answer to a follow-up question belongs to the request, for the
+  // reviewer and for a later "continue".
+  hear(steps, result) {
+    if (steps?.[0]?.action !== "ask") return;
+    const said = answerIn(result);
+    if (!said) return;
+    this.goal = clip(
+      this.goal +
+        " (Asked “" +
+        steps[0].question +
+        "”, the user answered “" +
+        said +
+        "”.)",
+      2600,
+    );
   }
   note(tool, text) {
     this.ledger.push({ tool, note: clip(text, 160) });
