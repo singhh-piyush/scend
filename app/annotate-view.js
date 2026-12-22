@@ -22,8 +22,13 @@
     return el;
   }
   // One stroke: its edge in the opposite tone, then the colour. It is drawn
-  // from start to end over `ms`.
-  function stroke(group, d, { color, edge, width, fill, delay = 0, ms = 400 }) {
+  // from start to end over `ms`. `clear` widens the edge, so a thin line
+  // stays readable over text.
+  function stroke(
+    group,
+    d,
+    { color, edge, width, fill, clear, delay = 0, ms = 400 },
+  ) {
     const anims = [];
     if (fill) {
       const el = element("path", { d, fill, stroke: "none" }, group);
@@ -37,7 +42,7 @@
         );
     }
     for (const [paint, extra] of [
-      [edge, 3],
+      [edge, clear ? 6 : 3],
       [color, 0],
     ]) {
       if (!paint) continue;
@@ -50,7 +55,7 @@
           "stroke-width": width + extra,
           "stroke-linecap": "round",
           "stroke-linejoin": "round",
-          ...(extra && { "stroke-opacity": 0.55 }),
+          ...(extra && { "stroke-opacity": clear ? 0.9 : 0.55 }),
         },
         group,
       );
@@ -111,7 +116,7 @@
     WRAP = 150;
   const pen = document.createElement("canvas").getContext("2d");
   // Text in lines of at most WRAP px, and the room it takes.
-  function wrap(text, size, weight) {
+  function wrapStep(text, size, weight) {
     pen.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`;
     const wide = (t) => pen.measureText(t).width;
     const lines = [""];
@@ -161,8 +166,8 @@
     return shapes.roundedRect(b, 8);
   }
   function flow(group, m, screen) {
-    const texts = m.nodes.map((node) => wrap(node.text, FONT, 550));
-    const words = m.links.map((l) => l.text && wrap(l.text, FONT - 2, 500));
+    const texts = m.nodes.map((node) => wrapStep(node.text, FONT, 550));
+    const words = m.links.map((l) => l.text && wrapStep(l.text, FONT - 2, 500));
     const boxes = m.nodes.map((node, i) => ({
       id: node.id,
       shape: node.shape,
@@ -222,19 +227,25 @@
       });
       const from = m.nodes.findIndex((node) => node.id === m.links[i].from);
       const delay = (from + 1) * pace;
-      const look = { color: ink, edge, width: 2 };
-      m.anims.push(
-        ...stroke(group, diagram.route(points, plan.side), {
-          ...look,
-          delay,
-          ms: 320,
-        }),
-        ...stroke(group, shapes.line([wing(1), end, wing(-1)]), {
-          ...look,
-          delay: delay + 280,
-          ms: 100,
-        }),
-      );
+      const tip = shapes.line([wing(1), end, wing(-1)]);
+      // Both edges first, so the head's doesn't cut through the line.
+      for (const look of [{ edge }, { color: ink }])
+        m.anims.push(
+          ...stroke(group, diagram.route(points, plan.side), {
+            ...look,
+            width: 2.5,
+            clear: true,
+            delay,
+            ms: 320,
+          }),
+          ...stroke(group, tip, {
+            ...look,
+            width: 2.5,
+            clear: true,
+            delay: delay + 280,
+            ms: 100,
+          }),
+        );
       if (!words[i]) return;
       const c = real(l.words);
       const size = {
@@ -345,20 +356,37 @@
   }
   const state = { zone: null, cursor: null };
 
+  const canvas = document.createElement("canvas").getContext("2d");
+  const arrivals = new WeakMap();
   function words(m, className) {
     const el = document.createElement("div");
     el.className = "mark-text " + className;
     el.dir = "auto";
-    el.textContent = m.text || m.label;
+    const text = m.text || m.label;
+    el.textContent = text;
+    document.body.append(el);
+    let ink;
     if (className === "written") {
       el.dataset.tone = m.paint.tone;
       el.style.color = m.paint.ink;
       if (m.size) el.style.fontSize = m.size + "px";
     } else {
-      el.style.background = m.paint.ink;
+      ink = m.paint.ink;
       el.style.color = m.paint.on;
     }
-    document.body.append(el);
+    const style = getComputedStyle(el);
+    const rtl = style.direction === "rtl";
+    el.classList.toggle("rtl", rtl);
+    canvas.font = style.font;
+    const lines = balance(
+      text,
+      (className === "written" ? 420 : 320) - 2 * parseFloat(style.paddingLeft),
+      (t) => canvas.measureText(t).width,
+      wrap,
+    );
+    const parts = layLines(el, lines);
+    if (ink) parts.ink.style.background = ink;
+    arrivals.set(el, { parts, rtl });
     return el;
   }
   function put(el, spot) {
@@ -368,6 +396,9 @@
   }
   function appear(el, delay = 0) {
     if (reduced.matches) return [];
+    const arrival = arrivals.get(el);
+    if (arrival) return drop(el, arrival.parts, { rtl: arrival.rtl, delay });
+    // A mock-up is a picture, not lines of text: it comes in whole.
     return [
       el.animate([{ opacity: 0, transform: "scale(0.96)" }, {}], {
         delay,
@@ -633,7 +664,9 @@
     marks.delete(id);
     const parts = [m.group, m.text?.el].filter(Boolean);
     if (now || reduced.matches) return parts.forEach((el) => el.remove());
-    for (const el of parts) {
+    const arrival = m.text && arrivals.get(m.text.el);
+    if (arrival) undrop(m.text.el, arrival.rtl);
+    for (const el of arrival ? [m.group] : parts) {
       const done = () => el.remove();
       el.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 260,

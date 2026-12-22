@@ -1,15 +1,11 @@
-// Narration blocks (DESIGN.md, board 2). One dot leads each block: the words
-// come out from behind it, it glides to the start of each next line and
-// closes after the last one. Blocks arrive with a small grow and leave
-// with a short fade. While no task runs, hovering a block shows a close
-// button (main lets the window take the mouse only then). Main (app/narrate.js) decides what may be shown; this only
-// draws it, as plain text.
-const SPEED = 640; // px of text written per second
-const GLIDE = 170; // ms from the end of a line to the start of the next
-const POP = 120; // ms for the dot to open
-const WRITE = "cubic-bezier(0.33, 0, 0.2, 1)";
+// Narration blocks (DESIGN.md, board 2). Each block arrives as a ball that
+// stretches into the background while its words rise (app/drop.js), and
+// leaves the same way. The background is as wide as the longest line. While
+// no task runs, hovering a block shows a close button (main lets the window
+// take the mouse only then). Main (app/narrate.js) decides what may be
+// shown; this only draws it, as plain text.
 const MOVE = "cubic-bezier(0.16, 1, 0.3, 1)";
-const BASE = 17; // px, the normal text size; padding and dot scale with it
+const BASE = 17; // px, the normal text size; the padding scales with it
 const AUTO_WIDTH = 420; // the widest block at the normal size, when the model gives no width
 const MARGIN = 8; // from the screen's edges
 const CLEAR = 24; // from the cards' area
@@ -157,27 +153,11 @@ function start() {
   });
   globalThis.layerBlocks = () => [...blocks.values()].map(boxOf);
 
-  // Fade, sink and shrink a little, then go.
   function leave(b) {
-    for (const a of b.anims) a.cancel();
     b.el.classList.add("leaving");
     if (reduced.matches) return b.el.remove();
-    b.el
-      .animate(
-        [
-          { opacity: 1, transform: "none" },
-          { opacity: 0, transform: "translateY(4px) scale(0.95)" },
-        ],
-        {
-          duration: 260,
-          easing: "cubic-bezier(0.4, 0, 0.2, 1)",
-          fill: "forwards",
-        },
-      )
-      .finished.then(
-        () => b.el.remove(),
-        () => b.el.remove(),
-      );
+    undrop(b.el, b.rtl);
+    for (const a of b.anims) a.cancel();
   }
 
   function set(m) {
@@ -187,9 +167,6 @@ function start() {
       const el = document.createElement("div");
       el.className = "block";
       el.dir = "auto";
-      const lines = document.createElement("div");
-      const dot = document.createElement("i");
-      dot.className = "dot";
       const close = document.createElement("button");
       close.className = "close";
       close.setAttribute("aria-label", "Close");
@@ -201,45 +178,37 @@ function start() {
       };
       el.onmouseenter = () => scend.send("narrate:hover", true);
       el.onmouseleave = () => scend.send("narrate:hover", false);
-      el.append(lines, dot, close);
       document.body.append(el);
-      b = { el, box: lines, dot, close, lines: [], text: "", anims: [] };
+      b = { el, close, lines: [], text: "", anims: [] };
       blocks.set(m.id, b);
     }
     b.el.dataset.tone = m.tone === "light" ? "light" : "dark";
     b.el.style.color = m.color || "";
     const changed = m.text !== b.text;
     b.text = m.text;
-    b.el.textContent = "";
-    b.el.append(b.box, b.dot, b.close);
+    // Where the background is now, also halfway through a move.
+    const ink = b.el.querySelector(".ink");
+    const was = ink && { width: ink.offsetWidth, height: ink.offsetHeight };
     // Direction of the text decides which way it is written.
-    b.box.textContent = m.text;
-    const rtl = getComputedStyle(b.el).direction === "rtl";
+    b.el.textContent = m.text;
+    const rtl = (b.rtl = getComputedStyle(b.el).direction === "rtl");
     b.el.classList.toggle("rtl", rtl);
     const scale = (m.size || BASE) / BASE;
     b.el.style.fontSize = m.size ? m.size + "px" : "";
-    b.gap = 10 * scale;
     const style = getComputedStyle(b.el);
     canvas.font = style.font;
     const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    // The model's width is the most a block may take, not what it fills.
     const max = m.w
       ? Math.max(40, (m.w / 1000) * innerWidth - pad)
       : Math.min(AUTO_WIDTH * scale, innerWidth * 0.6) - pad;
-    const lines = wrap(m.text, max, (t) => canvas.measureText(t).width);
-    b.el.style.width = m.w ? (m.w / 1000) * innerWidth + "px" : "";
+    const measure = (t) => canvas.measureText(t).width;
+    const lines = balance(m.text, max, measure, wrap);
     let from = changed ? lines.findIndex((l, i) => l !== b.lines[i]) : -1;
-    if (changed && from < 0) from = lines.length;
+    if (from < 0) from = lines.length;
     b.lines = lines;
-    b.box.replaceChildren(
-      ...lines.map((line) => {
-        const ln = document.createElement("span");
-        ln.className = "ln";
-        const txt = document.createElement("span");
-        txt.textContent = line || " ";
-        ln.append(txt);
-        return ln;
-      }),
-    );
+    const parts = layLines(b.el, lines);
+    b.el.append(b.close);
     // Scend's answer hangs from a point under the bar (`at`, in pixels),
     // centred on it; the model's blocks go where it put them.
     b.at = m.at;
@@ -251,17 +220,11 @@ function start() {
     for (const a of b.anims) a.cancel();
     b.anims = [];
     if (reduced.matches) return;
-    if (fresh)
-      b.anims.push(
-        b.el.animate(
-          [
-            { opacity: 0, transform: "scale(0.96)" },
-            { opacity: 1, transform: "none" },
-          ],
-          { duration: 300, easing: MOVE },
-        ),
-      );
-    if (changed && from < lines.length) write(b, from, rtl);
+    const same =
+      was && was.width === b.el.offsetWidth && was.height === b.el.offsetHeight;
+    if (fresh) b.anims = drop(b.el, parts, { rtl });
+    else if (!same || from < lines.length)
+      b.anims = drop(b.el, parts, { rtl, was, from });
   }
 
   // Place the block, gliding there if it was already showing.
@@ -294,62 +257,5 @@ function start() {
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
         { duration: 360, easing: MOVE },
       );
-  }
-
-  // Write lines `from` onward, the dot just ahead of the words.
-  function write(b, from, rtl) {
-    const spans = [...b.box.children].map((ln) => ln.firstChild);
-    const frames = [];
-    let t = POP;
-    const at = (span, end) => {
-      const left = span.offsetLeft,
-        width = span.offsetWidth;
-      const g = b.gap;
-      const x = rtl
-        ? end
-          ? left - g
-          : left + width - g
-        : end
-          ? left + width + g
-          : left + g;
-      return { x, y: span.offsetTop + span.offsetHeight / 2 };
-    };
-    const start = at(spans[from], false);
-    frames.push(
-      { t: 0, ...start, s: 0, e: MOVE },
-      { t: POP, ...start, s: 1, e: WRITE },
-    );
-    for (let i = from; i < spans.length; i++) {
-      const span = spans[i];
-      const duration = Math.max(220, (span.offsetWidth / SPEED) * 1000);
-      if (i > from) {
-        t += GLIDE;
-        frames.push({ t, ...at(span, false), s: 1, e: WRITE });
-      }
-      const hidden = rtl
-        ? "inset(-4px -4px -4px 100%)"
-        : "inset(-4px 100% -4px -4px)";
-      b.anims.push(
-        span.animate(
-          [{ clipPath: hidden }, { clipPath: "inset(-4px -4px -4px -4px)" }],
-          { delay: t, duration, easing: WRITE, fill: "backwards" },
-        ),
-      );
-      t += duration;
-      frames.push({ t, ...at(span, true), s: 1, e: "ease-in-out" });
-    }
-    t += 160;
-    const last = frames[frames.length - 1];
-    frames.push({ t, x: last.x, y: last.y, s: 0 });
-    b.anims.push(
-      b.dot.animate(
-        frames.map((f) => ({
-          offset: f.t / t,
-          transform: `translate(${f.x}px, ${f.y}px) scale(${f.s})`,
-          easing: f.e || "ease-in",
-        })),
-        { duration: t },
-      ),
-    );
   }
 }

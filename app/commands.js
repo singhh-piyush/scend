@@ -353,7 +353,11 @@ const narrateTool = {
       text: { type: "string", description: "The words, up to 240 characters." },
       x: { ...number, description: "Left edge of the block." },
       y: { ...number, description: "Top edge of the block." },
-      w: { ...number, description: "Optional block width." },
+      w: {
+        ...number,
+        description:
+          "Optional: the widest the block may be. It is never wider than its words.",
+      },
       size: {
         type: "number",
         minimum: 12,
