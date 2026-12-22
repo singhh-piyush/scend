@@ -89,7 +89,7 @@ function createServer(desktop) {
   }
   register(
     "desktop_observe",
-    "Ask the user to share one primary display image and foreground app. The observation expires in 30 seconds.",
+    "Ask the user to share one image of the screen in use and foreground app. The observation expires in 30 seconds.",
     {},
     async () => {
       clear();
@@ -109,7 +109,7 @@ function createServer(desktop) {
   );
   register(
     "desktop_act",
-    "Request one reviewed Cua action for the latest observation. Click positions are 0–1000 relative to the primary display. Launch uses an installed display name. Observe again after acting.",
+    "Request one reviewed Cua action for the latest observation. Click positions are 0–1000 relative to the screen in that image. Launch uses an installed display name. Observe again after acting.",
     { observation: z.string().uuid(), step: input },
     async (args) => {
       if (args.observation !== observation)

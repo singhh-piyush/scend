@@ -3,9 +3,9 @@ const descriptions = {
     "Uses your Codex sign-in and ChatGPT plan limits. Screenshots and voice clips go to ChatGPT when needed.",
   api: "Billed by OpenAI, apart from ChatGPT. While listening, OpenAI gets your audio and some screenshots.",
   gemini:
-    "While listening, Google gets your mic and main screen, up to 1 frame a second, even in silence. On the free tier, Google may use this data to improve its products.",
+    "While listening, Google gets your mic and the screen in use, up to 1 frame a second, even in silence. On the free tier, Google may use this data to improve its products.",
   routerlive:
-    "While listening, OpenRouter and Google get your mic and main screen, up to 1 frame a second, even in silence. Uses your OpenRouter credits. Realtime is in alpha.",
+    "While listening, OpenRouter and Google get your mic and the screen in use, up to 1 frame a second, even in silence. Uses your OpenRouter credits. Realtime is in alpha.",
   vercel:
     "Gemini 4 Neon Fast uses Vercel’s pricier Fast tier. Vercel and the model provider get prompts and screenshots when needed. Voice uses local Whisper.",
   deepseek:
@@ -379,7 +379,7 @@ function refreshVoice() {
           )
         : live
           ? tr(
-              "From when Scend opens until you stop, your mic and main screen stream to {provider}. API charges may apply.",
+              "From when Scend opens until you stop, your mic and the screen in use stream to {provider}. API charges may apply.",
               {
                 provider:
                   selected() === "gemini"

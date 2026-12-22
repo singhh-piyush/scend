@@ -97,16 +97,16 @@ test("Chinese UI honors the script before the region and survives a second looku
 
 test("Chinese privacy and review prompts preserve recipients, consent and diagnostics", () => {
   const notice =
-    "From when Scend opens until you stop, your mic and main screen stream to {provider}. API charges may apply.";
+    "From when Scend opens until you stop, your mic and the screen in use stream to {provider}. API charges may apply.";
   for (const [locale, privacy, allow] of [
     [
       "zh-Hans",
-      /麦克风音频和主屏幕画面.*OpenRouter 和 Google.*直到你停止监听.*API 费用/,
+      /麦克风音频和正在使用的屏幕画面.*OpenRouter 和 Google.*直到你停止监听.*API 费用/,
       "允许",
     ],
     [
       "zh-Hant",
-      /麥克風音訊和主螢幕畫面.*OpenRouter 和 Google.*直到你停止聆聽.*API 費用/,
+      /麥克風音訊和使用中的螢幕畫面.*OpenRouter 和 Google.*直到你停止聆聽.*API 費用/,
       "允許",
     ],
   ]) {
@@ -177,13 +177,13 @@ test("the Approvals setting and its warnings are translated", () => {
 
 test("provider notices preserve dynamic values and privacy details", () => {
   const notice =
-    "From when Scend opens until you stop, your mic and main screen stream to {provider}. API charges may apply.";
+    "From when Scend opens until you stop, your mic and the screen in use stream to {provider}. API charges may apply.";
   assert.equal(
     translate("en", notice, { provider: "Google" }),
-    "From when Scend opens until you stop, your mic and main screen stream to Google. API charges may apply.",
+    "From when Scend opens until you stop, your mic and the screen in use stream to Google. API charges may apply.",
   );
   const ko = translate("ko", notice, { provider: "OpenRouter와 Google" });
-  assert.match(ko, /중지할 때까지 마이크 음성과 주 화면/);
+  assert.match(ko, /중지할 때까지 마이크 음성과 사용 중인 화면/);
   assert.match(ko, /OpenRouter와 Google/);
   assert.match(ko, /API 요금/);
 });
