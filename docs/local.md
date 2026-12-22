@@ -22,6 +22,12 @@ Review [what each connection receives](../SECURITY.md#what-is-sent). A hosted mo
 
 Sign in through Codex, select a vision model, and enable **Use local Whisper for voice**. Try “new tab” or “scroll down” for a local command. If you ask about an error on screen, ChatGPT can receive the transcript and a screenshot. When Whisper goes offline, Scend stops voice. Start the service again and refresh, or continue by typing.
 
+## Hear replies in a natural voice
+
+Under **Settings → Voice**, choose Everly or Preston beside **Natural voice** and press **Download**. The setup offers the same. Scend downloads 65 MB from Hugging Face: [Phonon](https://huggingface.co/gradium/phonon-31m-en) by Gradium and the two voices, checked against pinned hashes each time they load. The model runs inside Scend, without a server or a port.
+
+Phonon speaks English. Replies in other languages, and all replies if Phonon can't start, use a voice installed on your computer. Live models speak with their own voice. To go back, set **Reply voice** to **This computer**.
+
 ## MiniCPM Live
 
 Start the compatible MiniCPM service in MonstarX Studio and choose **MiniCPM Live** in Scend. It receives approximately one second of audio and a screen image at a time, including between requests. It returns text. You can still issue a separate [built-in command](commands.md) from the bar. Use **Stop** when finished. A crash can leave temporary media files in the local server's storage.

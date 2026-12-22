@@ -21,6 +21,7 @@ const allowed = [
   "localSetup",
   "localGuide",
   "whisperInstall",
+  "phononInstall",
   "setupProgress",
   "permissions",
   "testScreen",

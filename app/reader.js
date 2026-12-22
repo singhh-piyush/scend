@@ -2,6 +2,8 @@
 const { replyVoice } = require("./providers");
 const engines = {
   system: null,
+  // Runs on this computer (phonon.js).
+  phonon: null,
   "gemini-3.8-flash-lite-tts": "gemini",
   "gemini-3.8-flash-tts": "gemini",
   "gpt-realtime-2.1-mini": "api",
@@ -9,7 +11,9 @@ const engines = {
 };
 function engineFor(config, provider) {
   const name = config.readers?.[provider];
-  return Object.hasOwn(engines, name) ? name : "system";
+  if (Object.hasOwn(engines, name)) return name;
+  // Once downloaded, Phonon reads for every connection without its own choice.
+  return config.phonon ? "phonon" : "system";
 }
 function plainReply(raw) {
   if (

@@ -666,6 +666,7 @@
                     ></span>
                     <select id="reader" aria-describedby="replyHint">
                       <option value="system">This computer</option>
+                      <option value="phonon">Phonon</option>
                       <optgroup label="Google · API key">
                         <option value="gemini-3.8-flash-lite-tts">
                           Gemini 3.8 Flash-Lite TTS
@@ -699,6 +700,20 @@
                   ></label>
                   <label
                     class="row"
+                    id="phononVoiceRow"
+                    for="phononVoice"
+                    hidden
+                    data-icon="voice"
+                    ><span class="text"
+                      ><b>Voice</b
+                      ><small class="tip"
+                        >Reads English replies. Other languages use a voice
+                        installed on this computer.</small
+                      ></span
+                    ><select id="phononVoice"></select
+                  ></label>
+                  <label
+                    class="row"
                     id="geminiVoiceRow"
                     for="geminiVoice"
                     hidden
@@ -727,6 +742,15 @@
                     ><select id="apiVoice" aria-describedby="replyHint"></select
                   ></label>
                   <p id="replyHint" class="sub"></p>
+                </div>
+                <div id="phononGet" data-icon="speaker" class="row" hidden>
+                  <span class="text"
+                    ><b>Natural voice</b
+                    ><small id="phononGetState" role="status"></small></span
+                  ><select id="phononPick" aria-label="Voice"></select
+                  ><button type="button" id="phononDownload" class="pill">
+                    Download
+                  </button>
                 </div>
                 <div id="chatVoice" hidden>
                   <label class="row" for="localVoice" data-icon="computer"

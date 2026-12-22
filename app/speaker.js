@@ -11,6 +11,18 @@ class ReplyAudio {
     return !!(this.reading || this.nodes.size);
   }
   async narrate(data) {
+    // Speech that arrives while it is made: { pending }, then pieces, then
+    // { end }. Pieces that come after a stop are dropped.
+    if (data.pcm || data.end) {
+      if (!this.reading) return;
+      this.pending = false;
+      if (data.pcm) this.play(data.pcm);
+      else {
+        this.reading = false;
+        this.change?.(this.active);
+      }
+      return;
+    }
     this.stop();
     const revision = this.revision;
     this.reading = true;
@@ -101,7 +113,7 @@ class ReplyAudio {
     source.onended = () => {
       this.nodes.delete(source);
       source.disconnect();
-      this.change?.(this.nodes.size > 0);
+      this.change?.(this.active);
     };
     const start = Math.max(this.next, ctx.currentTime + 0.025);
     source.start(start);

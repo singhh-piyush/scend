@@ -361,6 +361,7 @@ scend.on((name, data) => {
   )
     listTasks().catch(fail);
   if (name === "whisperProgress") whisperProgress(data);
+  if (name === "phononProgress") phononProgress(data);
   if (name === "updateProgress") {
     $("checkUpdates").disabled = !!data;
     $("updateStatus").textContent = data || tr("Updates from GitHub");

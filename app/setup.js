@@ -35,6 +35,7 @@ let prefs,
   pendingProviderLoad = false;
 // True while Scend downloads Whisper (refreshWhisperGet).
 let whisperGetting = false;
+let phononGetting = false;
 const tested = new Set();
 const selected = () => $("provider").value;
 const modelId = () =>
@@ -520,22 +521,87 @@ $("localVoice").onchange = () => {
   $("autoListen").checked = false;
   return checkModelSpeech().then(() => saveConnection());
 };
+// Phonon, the natural voice. Settings offers the download until it is here,
+// then the voice moves to its own row. Setup keeps one row for both.
+function refreshPhonon(chosen, unused) {
+  const installed = !!prefs.phonon?.installed;
+  const setup = setupActive();
+  $("phononVoiceRow").hidden = !chosen || setup;
+  $("phononGet").hidden = !prefs.phonon || unused || (installed && !setup);
+  $("phononDownload").hidden = installed;
+  for (const id of ["phononVoice", "phononPick"]) {
+    const kept = $(id).value;
+    $(id).replaceChildren(
+      ...(prefs.phonon?.voices || []).map(
+        (v) => new Option(v.name + " · " + tr(v.kind), v.id),
+      ),
+    );
+    $(id).value = installed ? prefs.phononVoice : kept || prefs.phononVoice;
+  }
+  if (!phononGetting)
+    $("phononGetState").textContent = installed
+      ? tr("Ready. Reads English replies on this computer.")
+      : tr(
+          "Reads English replies on this computer. {size} MB from Hugging Face.",
+          { size: prefs.phonon?.size },
+        );
+}
+function phononProgress(percent) {
+  if (phononGetting)
+    $("phononGetState").textContent = tr("Downloading… {percent}%", {
+      percent,
+    });
+}
+$("phononDownload").onclick = async () => {
+  if (phononGetting) return;
+  phononGetting = true;
+  $("phononDownload").disabled = $("phononPick").disabled = true;
+  phononProgress(0);
+  const provider = selected(),
+    voice = $("phononPick").value;
+  let problem = "";
+  try {
+    await scend.invoke("phononInstall", provider, voice);
+    prefs.phonon.installed = true;
+    prefs.phononVoice = voice;
+    prefs.readers = { ...prefs.readers, [provider]: "phonon" };
+  } catch (e) {
+    problem = tr(message(e));
+  } finally {
+    phononGetting = false;
+    $("phononDownload").disabled = $("phononPick").disabled = false;
+  }
+  updateReplyVoices();
+  if (problem) $("phononGetState").textContent = problem;
+};
+$("phononPick").onchange = async () => {
+  if (!prefs.phonon?.installed) return;
+  try {
+    await scend.invoke("driverSetting", "phononVoice", $("phononPick").value);
+    prefs.phononVoice = $("phononPick").value;
+  } catch (e) {
+    fail(e);
+  }
+  updateReplyVoices();
+};
 function updateReplyVoices() {
   const id = selected();
   const live = ["api", "gemini", "routerlive"].includes(id);
   const enabled = $("speakReplies").checked;
   $("replyOptions").hidden = !!prefs.wayland;
   $("readerRow").hidden = live || !enabled;
-  const engine = prefs.readers?.[id] || "system";
+  const engine =
+    prefs.readers?.[id] || (prefs.phonon?.installed ? "phonon" : "system");
   $("reader").value = engine;
   const target = live
     ? id
-    : engine === "system"
-      ? "system"
+    : ["system", "phonon"].includes(engine)
+      ? engine
       : engine.startsWith("gemini-")
         ? "gemini"
         : "api";
   $("systemVoiceRow").hidden = target !== "system" || !enabled;
+  refreshPhonon(target === "phonon" && enabled, live || !enabled);
   const voices =
     globalThis.speechSynthesis?.getVoices().filter((v) => v.localService) || [];
   $("systemVoice").replaceChildren(
@@ -548,7 +614,8 @@ function updateReplyVoices() {
   const connected = (name) =>
     prefs.credentials?.[name]?.saved || prefs.credentials?.[name]?.env;
   for (const opt of Array.from($("reader").options || [])) {
-    if (opt.value !== "system")
+    if (opt.value === "phonon") opt.disabled = !prefs.phonon?.installed;
+    else if (opt.value !== "system")
       opt.disabled = !connected(
         opt.value.startsWith("gemini-") ? "gemini" : "api",
       );
@@ -575,7 +642,8 @@ function updateReplyVoices() {
   }
   // Where the words go always shows. Reading aloud on this computer is a hint.
   const here = target === "system";
-  $("replyHint").hidden = !enabled || (here && !!voices.length);
+  $("replyHint").hidden =
+    !enabled || target === "phonon" || (here && !!voices.length);
   $("replyHint").textContent = !live
     ? here
       ? tr(
@@ -1590,6 +1658,7 @@ for (const key of [
   "apiVoice",
   "reader",
   "systemVoice",
+  "phononVoice",
 ]) {
   const el = $(key);
   el.onchange = async () => {

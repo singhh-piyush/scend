@@ -41,7 +41,9 @@
     "files": [
       "app/**",
       "assets/**",
-      "!node_modules/@tesseract.js-data/eng/4.0.0/**"
+      "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+      "!node_modules/phonon-tts/{wasm,gpu}/**",
+      "!node_modules/phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm"
     ],
     "npmRebuild": false,
     "publish": {
@@ -57,6 +59,8 @@
         "app/**",
         "assets/**",
         "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/phonon-tts/{wasm,gpu}/**",
+        "!node_modules/phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm",
         "!node_modules/@koromix/koffi-darwin-*/**",
         "!node_modules/@koromix/koffi-linux-*/**"
       ]
@@ -91,6 +95,8 @@
         "app/**",
         "assets/**",
         "!node_modules/@tesseract.js-data/eng/4.0.0/**",
+        "!node_modules/phonon-tts/{wasm,gpu}/**",
+        "!node_modules/phonon-tts/wasm-threads/phonon_tts_simd_bg.wasm",
         "!node_modules/@koromix/koffi-darwin-*/**",
         "!node_modules/@koromix/koffi-win32-*/**"
       ],
@@ -127,6 +133,7 @@
     "koffi": "^3.5.1",
     "marked": "18.4.2",
     "openai": "7.77.0",
+    "phonon-tts": "0.10.0",
     "tesseract-wasm": "0.11.0",
     "ws": "^8.23.3",
     "zod": "4.6.7"
