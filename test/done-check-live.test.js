@@ -455,6 +455,106 @@ for (const [name, connect] of Object.entries({ gemini, realtime, chatgpt })) {
     assert.equal(c.log.done[0].message, "It is all there.");
   });
 }
+const round = (progress, changed) => ({
+  verdicts: [{ met: false, evidence: "only a circle" }],
+  progress,
+  changed,
+});
+const auto = { stepLimit: 2, maxSteps: 5, maxTokens: 1000 };
+async function working(t, extra) {
+  const c = await chatgpt(t, { ...auto, ...extra });
+  await c.ask("Draw a sun in Paint");
+  await settle();
+  await c.call("plan", plan);
+  await c.call("desktop", steps(100));
+  await c.call("desktop", steps(200));
+  assert.equal(c.reviews(), 0);
+  return c;
+}
+
+test("ChatGPT goes on in rounds while there is progress, up to the total", async (t) => {
+  const c = await working(t);
+  await c.call("desktop", steps(300));
+  assert.equal(c.reviews(), 1, "a round is used up");
+  assert.equal(c.log.acts.length, 2, "the next action waits for the check");
+  // A second call in the meantime is answered, not run.
+  await c.call("desktop", steps(350));
+  assert.equal(c.log.acts.length, 2);
+  await c.verdict(round(true, "a circle"));
+  assert.equal(c.log.acts.length, 3);
+  assert.match(c.lastText(), /Checkpoint after 2 steps/);
+  await c.call("desktop", steps(400));
+  await c.call("desktop", steps(500));
+  await c.verdict(round(true, "two rays"));
+  assert.equal(c.log.acts.length, 5);
+  await c.call("desktop", steps(600));
+  assert.equal(c.reviews(), 2, "the total needs no check");
+  assert.equal(c.log.acts.length, 5);
+  assert.match(c.log.errors[0], /Step limit. Budget used up after 5 steps/);
+});
+
+test("ChatGPT stops after a round without progress or a clear check", async (t) => {
+  let c = await working(t);
+  await c.call("desktop", steps(300));
+  await c.verdict(round(false, ""));
+  assert.equal(c.log.acts.length, 2);
+  assert.match(c.log.errors[0], /No progress. The last 2 steps/);
+  assert.equal(c.log.store.resumable().goal, "Draw a sun in Paint");
+  c = await working(t);
+  await c.call("desktop", steps(300));
+  await c.verdict(null);
+  await c.verdict(null);
+  assert.equal(c.log.acts.length, 2);
+  assert.match(c.log.errors[0], /Step limit/);
+});
+
+test("ChatGPT stops at the token cap, at a chosen limit and in a background window", async (t) => {
+  for (const extra of [
+    { tokens: 1000 },
+    { maxSteps: undefined, maxTokens: undefined },
+    { bound: true },
+  ]) {
+    const c = await working(t, extra);
+    if (extra.tokens)
+      c.bot.server.onEvent({
+        method: "thread/tokenUsage/updated",
+        params: {
+          threadId: "thread1",
+          turnId: c.bot.current.id,
+          tokenUsage: { last: { totalTokens: 1000 } },
+        },
+      });
+    await settle();
+    await c.call("desktop", steps(300));
+    assert.equal(c.reviews(), 0);
+    assert.equal(c.log.acts.length, 2);
+    assert.match(c.log.errors[0], /Step limit/);
+  }
+});
+
+test("Stop during ChatGPT's round check runs nothing", async (t) => {
+  const c = await working(t);
+  await c.call("desktop", steps(300));
+  c.bot.interrupt();
+  await settle();
+  assert.equal(c.reviews(), 1);
+  assert.equal(c.log.acts.length, 2);
+  assert.deepEqual(c.log.errors, []);
+  assert.equal(c.log.store.resumable().status, "paused");
+});
+
+test("Gemini Live and Realtime keep one round", async (t) => {
+  for (const connect of [gemini, realtime]) {
+    const c = await connect(t, auto);
+    await c.ask("Draw a sun in Paint");
+    await settle();
+    await c.call("plan", plan);
+    for (const x of [100, 200, 300]) await c.call("desktop", steps(x));
+    assert.equal(c.log.acts.length, 2);
+    assert.match(c.log.errors[0], /Step limit/);
+  }
+});
+
 test("a background window is never judged from its placeholder image", async (t) => {
   for (const connect of [gemini, realtime, chatgpt]) {
     const c = await connect(t, { bound: true });

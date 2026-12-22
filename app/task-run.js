@@ -60,12 +60,26 @@ class TaskRun {
   steps = 0;
   pointed = 0; // of those, the ones that only pointed at something
   state = null;
-  constructor({ persist, platform, bound, stepLimit = DEFAULT_STEPS }, goal) {
+  constructor(
+    {
+      persist,
+      platform,
+      bound,
+      stepLimit = DEFAULT_STEPS,
+      maxSteps = 0,
+      maxTokens = 0,
+    },
+    goal,
+  ) {
     this.bound = bound;
     this.persist = persist;
     this.store = persist.store;
     this.platform = platform;
-    this.limit = stepLimit;
+    this.limit = this.round = stepLimit;
+    // Totals of the automatic step limit (limits.js). 0: one round only.
+    this.maxSteps = maxSteps;
+    this.maxTokens = maxTokens;
+    this.tokens = 0;
     // Every tool call of the request, including reads and plans.
     this.calls = stepLimit * 2;
     this.goal = goal || SPOKEN;
@@ -98,6 +112,34 @@ class TaskRun {
     });
     this.store?.save(state);
     return reply;
+  }
+  get spent() {
+    return this.maxTokens > 0 && this.tokens >= this.maxTokens;
+  }
+  // Automatic step limit, where the connection asks for it (codex.js): when a
+  // round is used up, a reviewer looks at the screen. Real progress earns
+  // another round, up to the totals. Returns a note for the model, or "" when
+  // hold() should end the task as before.
+  // calls: tool calls of this turn so far. ask: as in review().
+  async more(calls, ask, stopped) {
+    const { state } = this;
+    if (!state || (this.steps < this.limit && calls <= this.calls)) return "";
+    if (this.bound || this.steps >= this.maxSteps) return "";
+    if (this.spent) return "";
+    const check = await persistence.checkpoint(state, ask);
+    if (stopped()) return "";
+    this.store?.event(state.id, "checkpoint", {
+      progress: check.progress,
+      ...(check.unavailable ? { unavailable: true } : {}),
+      steps: state.steps,
+      tokens: this.tokens,
+      unmet: state.unmet().length,
+    });
+    if (check.unavailable) return "";
+    if (!check.progress) throw Error(persistence.stuck(state, this.round));
+    this.limit = Math.min(this.steps + this.round, this.maxSteps);
+    this.calls = calls + this.round * 2;
+    return persistence.roundNote(state);
   }
   // Text for the model when these steps must not run. Throws to end the task.
   // ahead: acting calls of the same message that were already let through.

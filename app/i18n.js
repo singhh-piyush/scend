@@ -648,8 +648,8 @@ const korean = {
   Automatic: "자동",
   "Checking the result…": "결과 확인 중…",
   "Checking progress…": "진행 상황 확인 중…",
-  "Automatic keeps going while it makes progress. Live models and ChatGPT stop at 30.":
-    "자동은 진전이 있는 동안 계속합니다. 실시간 모델과 ChatGPT는 30회에서 멈춥니다.",
+  "Automatic keeps going while it makes progress. Live models stop at 30.":
+    "자동은 진전이 있는 동안 계속합니다. 실시간 모델은 30회에서 멈춥니다.",
   "Action cap": "작업 횟수 한도",
   "Automatic stops here. Say continue to go on.":
     "자동은 여기서 멈춥니다. 계속하려면 “continue”라고 말하세요.",
@@ -1549,8 +1549,8 @@ const simplifiedChinese = {
   Automatic: "自动",
   "Checking the result…": "正在检查结果…",
   "Checking progress…": "正在检查进展…",
-  "Automatic keeps going while it makes progress. Live models and ChatGPT stop at 30.":
-    "自动模式会在有进展时继续。实时模型和 ChatGPT 到 30 次停止。",
+  "Automatic keeps going while it makes progress. Live models stop at 30.":
+    "自动模式会在有进展时继续。实时模型到 30 次停止。",
   "Action cap": "操作上限",
   "Automatic stops here. Say continue to go on.":
     "自动模式到此停止。说“continue”可继续。",
@@ -2421,8 +2421,8 @@ const traditionalChinese = {
   Automatic: "自動",
   "Checking the result…": "正在檢查結果…",
   "Checking progress…": "正在檢查進展…",
-  "Automatic keeps going while it makes progress. Live models and ChatGPT stop at 30.":
-    "自動模式會在有進展時繼續。即時模型和 ChatGPT 到 30 次停止。",
+  "Automatic keeps going while it makes progress. Live models stop at 30.":
+    "自動模式會在有進展時繼續。即時模型到 30 次停止。",
   "Action cap": "操作上限",
   "Automatic stops here. Say continue to go on.":
     "自動模式到此停止。說「continue」可繼續。",
