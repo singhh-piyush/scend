@@ -483,6 +483,15 @@ const korean = {
   "With “Clicks only” or “Never”, Scend can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never” also allows clicks. Numbered selections always ask.":
     "‘클릭만’ 또는 ‘안 함’을 선택하면 Scend가 묻지 않고 텍스트를 입력하고, 단축키를 사용하고, 화면을 녹화하고, 클립보드를 바꿀 수 있습니다. ‘안 함’은 클릭도 허용합니다. 번호 선택은 항상 확인합니다.",
   "Approve by voice": "음성으로 승인",
+  "Follow-up questions": "추가 질문",
+  "When a request could mean two things, Scend can ask which one you mean before it goes on. This is separate from approvals.":
+    "요청이 두 가지로 해석될 수 있으면 Scend가 계속하기 전에 어느 쪽인지 물어볼 수 있습니다. 승인과는 별개입니다.",
+  "Never ask": "묻지 않음",
+  "Ask when a wrong guess matters": "잘못 짐작하면 곤란할 때만 묻기",
+  "Ask whenever it’s unclear": "불분명하면 항상 묻기",
+  "Or type your own": "또는 직접 입력",
+  "Send answer": "답변 보내기",
+  "Speak your answer": "말로 답하기",
   "Uses local Whisper. Sensitive steps still need a click or the shortcut.":
     "로컬 Whisper를 사용합니다. 민감한 단계는 여전히 클릭이나 단축키가 필요합니다.",
   "Names can include private text you can’t see. On Windows this includes window titles, requested filenames and folder changes.":
@@ -1292,6 +1301,15 @@ const simplifiedChinese = {
   "With “Clicks only” or “Never”, Scend can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never” also allows clicks. Numbered selections always ask.":
     "选择“仅点击”或“从不”时，Scend 可以不经询问输入文字、使用快捷键、录制屏幕和替换剪贴板。“从不”还允许点击。编号选择始终会询问。",
   "Approve by voice": "语音确认",
+  "Follow-up questions": "追问",
+  "When a request could mean two things, Scend can ask which one you mean before it goes on. This is separate from approvals.":
+    "当请求可能有两种意思时，Scend 可以先问您指的是哪一种再继续。这与确认是分开的。",
+  "Never ask": "从不询问",
+  "Ask when a wrong guess matters": "猜错会有影响时询问",
+  "Ask whenever it’s unclear": "不清楚时就询问",
+  "Or type your own": "或自己输入",
+  "Send answer": "发送回答",
+  "Speak your answer": "说出回答",
   "Uses local Whisper. Sensitive steps still need a click or the shortcut.":
     "使用本地 Whisper。敏感步骤仍需点击或快捷键确认。",
   "Names can include private text you can’t see. On Windows this includes window titles, requested filenames and folder changes.":
@@ -2069,6 +2087,15 @@ const traditionalChinese = {
   "With “Clicks only” or “Never”, Scend can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never” also allows clicks. Numbered selections always ask.":
     "選擇「僅點擊」或「從不」時，Scend 可以不經詢問輸入文字、使用快速鍵、錄製螢幕和取代剪貼簿。「從不」還允許點擊。編號選擇一律會詢問。",
   "Approve by voice": "語音確認",
+  "Follow-up questions": "追問",
+  "When a request could mean two things, Scend can ask which one you mean before it goes on. This is separate from approvals.":
+    "當要求可能有兩種意思時，Scend 可以先問您指的是哪一種再繼續。這與確認是分開的。",
+  "Never ask": "從不詢問",
+  "Ask when a wrong guess matters": "猜錯會有影響時詢問",
+  "Ask whenever it’s unclear": "不清楚時就詢問",
+  "Or type your own": "或自行輸入",
+  "Send answer": "傳送回答",
+  "Speak your answer": "說出回答",
   "Uses local Whisper. Sensitive steps still need a click or the shortcut.":
     "使用本機 Whisper。敏感步驟仍需點擊或快速鍵確認。",
   "Names can include private text you can’t see. On Windows this includes window titles, requested filenames and folder changes.":

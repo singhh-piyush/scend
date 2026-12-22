@@ -106,7 +106,7 @@ const {
   questionLevel,
   answerText,
   answered,
-  declined,
+  declined: unanswered,
   MOST,
 } = require("./question");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
@@ -1148,13 +1148,13 @@ let handsOff = 0;
 async function askPerson(step, signal) {
   const task = journal.active;
   const asked = questionsAsked.get(task) || 0;
-  if (questionLevel(config.questions) === "off") return declined.off;
+  if (questionLevel(config.questions) === "off") return unanswered.off;
   if (benchRun) {
     benchRun.emit("question", step);
     const given = benchRun.answer?.(step);
-    return given ? answered(given) : declined.absent;
+    return given ? answered(given) : unanswered.absent;
   }
-  if (asked >= MOST) return declined.most;
+  if (asked >= MOST) return unanswered.most;
   questionsAsked.set(task, asked + 1);
   const mine = (question = { ear: null, card: null, said: "", mic: "off" });
   const tell = (state) => mine.card?.mic((mine.mic = state));

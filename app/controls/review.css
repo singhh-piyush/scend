@@ -460,7 +460,8 @@ body.asking footer {
   height: 100%;
   border-radius: 2px;
   background: currentColor;
-  scale: 1 var(--loud, 0.16);
+  --loud: 0.16;
+  scale: 1 var(--loud);
   transition: scale 90ms linear;
 }
 /* The answer that was given. */
