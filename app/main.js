@@ -1328,6 +1328,8 @@ function settings() {
     memories: config.memories || {},
     slow: !!config.slow,
     stepLimit: config.stepLimit || 0,
+    autoSteps: config.autoSteps || 0,
+    autoTokens: config.autoTokens || 0,
     contextWindow: config.contextWindow || 0,
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
@@ -2777,7 +2779,10 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     // gone out. The model gets a plain account and a new screen, and the
     // task only stops after repeated blocks with no progress (tasks.js).
     if (error.code === "ALREADY_SENT" && !localOnly && !resolveStep) {
-      if (batch.entry) batch.entry.state = "Duplicate skipped";
+      if (batch.entry) {
+        batch.entry.state = "Duplicate skipped";
+        batch.entry.reason = error.rule;
+      }
       if (batch.inputs.length && (guard.unverified || guard.awaitingScreen))
         recovery.protect(batch.inputs);
       // Keep all existing protections. Only a new observation unlocks input.
