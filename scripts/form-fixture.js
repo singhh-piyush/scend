@@ -63,4 +63,9 @@ async function draw() {
   app.quit();
 }
 module.exports = { formBox };
-if (process.argv.some((a) => path.resolve(a) === __filename) && process.versions.electron && !process.argv.some((a) => a.includes("bench-marks"))) draw();
+if (
+  process.argv.some((a) => path.resolve(a) === __filename) &&
+  process.versions.electron &&
+  !process.argv.some((a) => a.includes("bench-marks"))
+)
+  draw();

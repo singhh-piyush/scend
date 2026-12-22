@@ -16,6 +16,8 @@ const { closeLabelWorker, readScreen } = require("../app/pointing");
 const args = process.argv.slice(2).filter((a) => a !== "--");
 const model = args[0] || "gpt-6.1-terra";
 const only = args[1]?.split(",");
+// How many times each case runs.
+const times = Number(args[2]) || 1;
 const { formBox } = require("./form-fixture");
 const AT_ONCE = 4;
 const LIMIT = 75000;
@@ -25,32 +27,116 @@ const LIMIT = 75000;
 // screen shows after the first action, for marks at the end of a task.
 const cases = [
   ["rename", "explorer", "how do i rename a file here?", [247, 88, 287, 134]],
-  ["sizes", "explorer", "where can i see how big these are?", [803, 135, 883, 304]],
-  ["biggest", "explorer", "which of these files is the biggest?", [281, 278, 879, 304]],
+  [
+    "sizes",
+    "explorer",
+    "where can i see how big these are?",
+    [803, 135, 883, 304],
+  ],
+  [
+    "biggest",
+    "explorer",
+    "which of these files is the biggest?",
+    [281, 278, 879, 304],
+  ],
   ["refresh", "explorer", "where's the refresh button?", [155, 47, 187, 79]],
-  ["fill", "paint", "how do i fill a whole area with one colour?", [286, 79, 318, 111]],
+  [
+    "fill",
+    "paint",
+    "how do i fill a whole area with one colour?",
+    [286, 79, 318, 111],
+  ],
   ["undo", "paint", "i made a mistake, what do i press?", [258, 34, 290, 66]],
   ["share", "paint", "what does the icon next to save do?", [213, 34, 245, 66]],
-  ["night", "settings", "my screen is too blue at night, can i change that here?", [640, 880, 1630, 948]],
-  ["monitor", "settings", "windows doesn't see my other monitor, what do i do?", [1436, 730, 1566, 762]],
+  [
+    "night",
+    "settings",
+    "my screen is too blue at night, can i change that here?",
+    [640, 880, 1630, 948],
+  ],
+  [
+    "monitor",
+    "settings",
+    "windows doesn't see my other monitor, what do i do?",
+    [1436, 730, 1566, 762],
+  ],
   ["root", "calc", "which one is square root?", [161, 265, 238, 316]],
   ["explain", "explorer", "what am i looking at here?", [0, 0, 1263, 790]],
-  ["tooltip", "explorer", "what's this little box that popped up?", [344, 219, 538, 256]],
-  ["slider", "paint", "what are the two sliders on the left for?", [13, 203, 51, 794]],
-  ["grey", "explorer", "why are some of these buttons greyed out?", [97, 88, 385, 134]],
-  ["tour", "paint", "i've never used this app, give me a quick tour", [0, 0, 1520, 855]],
+  [
+    "tooltip",
+    "explorer",
+    "what's this little box that popped up?",
+    [344, 219, 538, 256],
+  ],
+  [
+    "slider",
+    "paint",
+    "what are the two sliders on the left for?",
+    [13, 203, 51, 794],
+  ],
+  [
+    "grey",
+    "explorer",
+    "why are some of these buttons greyed out?",
+    [97, 88, 385, 134],
+  ],
+  [
+    "tour",
+    "paint",
+    "i've never used this app, give me a quick tour",
+    [0, 0, 1520, 855],
+  ],
   ["memory", "calc", "what does MS mean?", [212, 179, 263, 210]],
-  ["primary", "settings", "is my laptop screen display 1 or 2? how can i tell?", [1237, 396, 1367, 428]],
-  ["newest", "explorer", "is there anything about money in this folder?", [281, 222, 879, 248]],
-  ["passport", "form", "i've got my passport here, where does the number go?", "documentNumber"],
+  [
+    "primary",
+    "settings",
+    "is my laptop screen display 1 or 2? how can i tell?",
+    [1237, 396, 1367, 428],
+  ],
+  [
+    "newest",
+    "explorer",
+    "is there anything about money in this folder?",
+    [281, 222, 879, 248],
+  ],
+  [
+    "passport",
+    "form",
+    "i've got my passport here, where does the number go?",
+    "documentNumber",
+  ],
   ["flat", "form", "i live in flat 12, where do i put that?", "address2"],
   ["iban", "form", "my bank gave me an IBAN, which box is that?", "account"],
-  ["surname", "form", "my last name is van der Berg, where do i type it?", "surname"],
-  ["emergency", "form", "it should call my sister if something happens, where do i say that?", "contactName"],
+  [
+    "surname",
+    "form",
+    "my last name is van der Berg, where do i type it?",
+    "surname",
+  ],
+  [
+    "emergency",
+    "form",
+    "it should call my sister if something happens, where do i say that?",
+    "contactName",
+    null,
+    "contactPhone",
+  ],
   ["next", "form", "i filled everything in, now what?", "submit"],
   ["swift", "form", "what is a BIC and do i need it?", "bic"],
-  ["find", "notepad", "open my pointing-files folder and find the biggest file", [281, 278, 879, 304], "explorer"],
-  ["setting", "taskbar", "open display settings and find the thing that makes the screen warmer", [640, 880, 1630, 948], "settings"],
+  [
+    "find",
+    "notepad",
+    "open my pointing-files folder and find the biggest file",
+    [281, 278, 879, 304],
+    "explorer",
+  ],
+  [
+    "setting",
+    "taskbar",
+    "open display settings and find the thing that makes the screen warmer",
+    [640, 880, 1630, 948],
+    "settings",
+  ],
   ["count", "explorer", "how many files are in here?", null],
   ["sum", "calc", "what's 15% of 80?", null],
   ["title", "notepad", "give me a good title for a note about my week", null],
@@ -59,19 +145,22 @@ const cases = [
   ["tick", "settings", "turn on remember window locations", null],
 ]
   .filter(([name]) => !only || only.includes(name))
-  .map(([name, picture, text, box, next]) => [
+  .map(([name, picture, text, box, next, also]) => [
     name,
     picture,
     text,
     typeof box === "string" ? formBox(box) : box,
     next,
+    also && formBox(also),
   ]);
 
-function run([name, picture, text, box, next]) {
+function run([name, picture, text, box, next, also]) {
   let png, url;
   const display = { id: 1, scaleFactor: 1 };
   const show = (picture) => {
-    png = fs.readFileSync(fixture(picture === "form" ? "win-form" : `win-${picture}-dark`));
+    png = fs.readFileSync(
+      fixture(picture === "form" ? "win-form" : `win-${picture}-dark`),
+    );
     url = "data:image/png;base64," + png.toString("base64");
     display.bounds = {
       x: 0,
@@ -116,6 +205,7 @@ function run([name, picture, text, box, next]) {
     controls: () => [],
     still: async () => false,
     words: async (r) => readScreen(crop(r).toDataURL()),
+    sent: () => display.bounds,
     pixels: async (r) => {
       const img = crop(r);
       return { ...img.getSize(), data: img.toBitmap() };
@@ -139,7 +229,9 @@ function run([name, picture, text, box, next]) {
         if (!box) return false;
         const x = r.x + r.width / 2,
           y = r.y + r.height / 2;
-        return x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3];
+        return [box, also].some(
+          (b) => b && x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3],
+        );
       });
       out.hit = hits.length > 0;
       out.stray = out.marks.length - hits.length;
@@ -212,17 +304,20 @@ function run([name, picture, text, box, next]) {
 }
 
 app.whenReady().then(async () => {
-  const queue = [...cases],
+  const queue = Array.from({ length: times }, () => cases).flat(),
     done = [];
   const work = async () => {
-    for (let next; (next = queue.shift()); ) {
+    for (let next; (next = queue.shift());) {
       const r = await run(next);
       done.push(r);
       const good = r.wanted ? r.hit && !r.stray : !r.marks.length;
       console.log(
         `${r.error ? "ERROR" : good ? "good " : r.wanted && !r.marks.length ? "none " : "WRONG"} ${r.name} · ${(r.ms / 1000).toFixed(1)} s · ` +
           (r.marks
-            .map((m) => `${m.kind}${m.color ? " " + m.color : ""} ${JSON.stringify(m.label ?? "")} at ${Object.values(m.rect).map(Math.round)}`)
+            .map(
+              (m) =>
+                `${m.kind}${m.color ? " " + m.color : ""} ${JSON.stringify(m.label ?? "")} at ${Object.values(m.rect).map(Math.round)}`,
+            )
             .join("; ") || "no mark") +
           (r.acted.length ? " · did " + r.acted : "") +
           ` · ${r.error || r.said}`,

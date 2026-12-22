@@ -101,6 +101,19 @@ function target(value, what = "target") {
     if (!text) throw Error(`${what} text is empty.`);
     out.text = text;
   }
+  // The edges of an area. Models mix up a corner and a middle in x,y,w,h.
+  if (t.box != null) {
+    const [left, top, right, bottom] = Array.isArray(t.box)
+      ? t.box.map(Number)
+      : [t.box.left, t.box.top, t.box.right, t.box.bottom];
+    if (
+      ![left, top, right, bottom].every((v) => finite(v, 0, 1000)) ||
+      right <= left ||
+      bottom <= top
+    )
+      throw Error(`${what} box is [left, top, right, bottom], 0 to 1000.`);
+    t = { ...t, x: left, y: top, w: right - left, h: bottom - top };
+  }
   if (t.x != null || t.y != null) {
     if (!finite(t.x, 0, 1000) || !finite(t.y, 0, 1000))
       throw Error(`${what} x and y are 0 to 1000.`);
@@ -744,7 +757,7 @@ const down = {
 const about = {
   type: "object",
   description:
-    "What it is about. Best: text, the exact words on it, or the name of an icon such as Undo, always with a point x,y on it. Or element, an element_token from get_window_state. Or an area, such as a row, a field or a picture: x,y of its top left corner, with w,h.",
+    "What it is about. Give box, the edges of the button, icon, field, row or picture, and text too when it has words on it or a name such as Undo. Or element, an element_token from get_window_state. x,y is for an empty place, and x,y,w,h for the place of a sketch, diagram or mockup.",
   properties: {
     text: { type: "string" },
     element: { type: "string" },
@@ -752,6 +765,14 @@ const about = {
       type: "string",
       description:
         "For a part of a picture you drew: the picture's id. x and y are then 0 to 100 in the picture's own frame, as in its strokes.",
+    },
+    box: {
+      type: "array",
+      items: { type: "number" },
+      minItems: 4,
+      maxItems: 4,
+      description:
+        "[left, top, right, bottom], each in thousandths of the screen, never pixels.",
     },
     x: across,
     y: down,
@@ -770,8 +791,15 @@ const annotateTool = {
     "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks you to show, point, circle, mark or draw, and on your own as your instructions say. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Nothing may overlap by accident: give each picture its own part of the screen, away from what is already drawn there and from what the user is looking at. A picture that would cover another drawing or text moves to free space, smaller if it must, and the result says so. Marks never appear in your screenshots, and that is normal: the result says where each one landed. Everything stays on screen until the user closes it or asks you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
   parameters: {
     type: "object",
-    required: ["marks", "done"],
+    required: ["unit", "marks", "done"],
     properties: {
+      // Written first, it keeps models from giving pixels.
+      unit: {
+        type: "string",
+        enum: ["thousandths"],
+        description:
+          "The unit of every position below: 0 is the left or top edge of the screen, 500 its middle, 1000 the right or bottom edge. Work it out from the picture's size. Never pixels.",
+      },
       marks: {
         type: "array",
         minItems: 1,

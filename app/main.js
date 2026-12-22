@@ -2426,6 +2426,8 @@ async function withoutScend() {
   });
   return img.isEmpty() ? null : img;
 }
+// The size of the last screenshot as the model got it.
+let sentSize = null;
 function encodeShot(img, kind, arg) {
   const { width, height } = img.getSize();
   // Narration takes the opposite tone of the screen behind it.
@@ -2445,6 +2447,7 @@ function encodeShot(img, kind, arg) {
   const t = performance.now();
   if (Math.max(width, height) > 1440)
     img = img.resize(width >= height ? { width: 1440 } : { height: 1440 });
+  sentSize = img.getSize();
   const jpeg = img.toJPEG(78);
   timing.add("encode", performance.now() - t);
   timing.note({
@@ -2471,7 +2474,11 @@ async function readMedia(kind, arg) {
       if (error) reject(Error(error));
       else resolve(value);
       if (kind === "frame" && typeof value === "string")
-        setImmediate(() => narrateSeen(nativeImage.createFromDataURL(value)));
+        setImmediate(() => {
+          const img = nativeImage.createFromDataURL(value);
+          sentSize = img.getSize();
+          narrateSeen(img);
+        });
     });
     ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
   });
@@ -2762,6 +2769,7 @@ const drawing = new Drawing({
   },
   words: async (region) =>
     readScreen(await media("crop", region), guard.signal),
+  sent: () => sentSize,
   // The same look as `words`, as pixels. It stays in memory.
   async pixels(region) {
     const img = nativeImage.createFromDataURL(await media("crop", region));

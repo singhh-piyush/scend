@@ -43,6 +43,11 @@ function names(text) {
     );
   return [...new Set([full, short])].filter(Boolean);
 }
+const beside = (area, b) =>
+  b.x < area.x + area.w + 40 &&
+  b.x + b.w > area.x - 40 &&
+  b.y < area.y + area.h + 40 &&
+  b.y + b.h > area.y - 40;
 const spot = (b) => `${Math.round(b.x + b.w / 2)},${Math.round(b.y + b.h / 2)}`;
 
 // The desktop tool's older label, box and line steps, drawn the same way so
@@ -184,8 +189,8 @@ class Drawing {
   }
   // Reads the words around a place first: sharper and faster than the whole
   // screen.
-  async read(look, wanted, hint) {
-    const regions = [{ x: 0, y: 0, w: 1000, h: 1000 }];
+  async read(look, wanted, hint, close = false) {
+    const regions = close ? [] : [{ x: 0, y: 0, w: 1000, h: 1000 }];
     if (hint?.x != null) {
       const x = Math.max(0, hint.x + (hint.w || 0) / 2 - 170),
         y = Math.max(0, hint.y + (hint.h || 0) / 2 - 130);
@@ -252,7 +257,11 @@ class Drawing {
         }
       }
       if (best && !(hint && away(best) > FAR))
-        return { rect: this.toScreen(best) };
+        // Words in or right beside an area only say that it is the right one:
+        // the name of a field stands above it.
+        return {
+          rect: this.toScreen(hint?.w && beside(hint, best) ? hint : best),
+        };
       if (!hint)
         throw Error(
           boxes.length > 1
@@ -276,9 +285,57 @@ class Drawing {
 
   // The icon at a bare point, so an arrow stops at its edge instead of on top
   // of it. The point itself when there is none.
+  // Models sometimes give pixels of the picture they saw instead of
+  // thousandths. Looks at both places and takes the pixels only when what the
+  // mark is about is there, and not at the first place.
+  async meant(m, look) {
+    const t = m.target,
+      size = this.desktop.sent?.();
+    if (!size || t.x == null || t.element) return t;
+    const kx = 1000 / size.width,
+      ky = 1000 / size.height;
+    const other = {
+      ...t,
+      x: t.x * kx,
+      y: t.y * ky,
+      ...(t.w && { w: t.w * kx, h: t.h * ky }),
+    };
+    if (other.x + (other.w || 0) > 1000 || other.y + (other.h || 0) > 1000)
+      return t;
+    const shared = this.toScreen(t),
+      moved = this.toScreen(other);
+    if (Math.hypot(shared.x - moved.x, shared.y - moved.y) < 12) return t;
+    const wanted = [t.text, m.label].filter(Boolean).flatMap(names);
+    const first = await this.evidence(t, wanted, look);
+    if (first >= 2) return t;
+    return (await this.evidence(other, wanted, look)) > first ? other : t;
+  }
+  // 2: the words are there. 1: a whole icon is. 0: neither.
+  async evidence(t, wanted, look) {
+    const area = { ...t, w: t.w || 0, h: t.h || 0 };
+    const named = (await this.controls(look)).some(
+      (c) => wanted.includes(simple(c.name)) && beside(area, c),
+    );
+    if (named) return 2;
+    const seen = await this.read(look, wanted, t, true);
+    if (seen.some((b) => beside(area, b))) return 2;
+    const rect = this.toScreen(t);
+    const icon = await this.iconAt(centre(rect));
+    if (!icon) return 0;
+    if (!t.w) return 1;
+    return icon.x >= rect.x - 3 &&
+      icon.y >= rect.y - 3 &&
+      icon.x + icon.width <= rect.x + rect.width + 3 &&
+      icon.y + icon.height <= rect.y + rect.height + 3
+      ? 1
+      : 0;
+  }
   async icon(found) {
+    const rect = await this.iconAt(centre(found.rect));
+    return rect ? { ...found, exact: false, rect } : found;
+  }
+  async iconAt(c) {
     const area = this.desktop.shared().bounds;
-    const c = centre(found.rect);
     const x = Math.max(area.x, c.x - AROUND),
       y = Math.max(area.y, c.y - AROUND);
     const region = this.toModel({ x, y, width: 0, height: 0 });
@@ -287,7 +344,7 @@ class Drawing {
     const image = await Promise.resolve(this.desktop.pixels?.(region)).catch(
       () => null,
     );
-    if (!image) return found;
+    if (!image) return null;
     const from = this.toScreen(region);
     const unit = image.width / from.width;
     const box = glyph(
@@ -295,17 +352,14 @@ class Drawing {
       { x: (c.x - from.x) * unit, y: (c.y - from.y) * unit },
       unit,
     );
-    if (!box) return found;
-    return {
-      ...found,
-      exact: false,
-      rect: {
+    return (
+      box && {
         x: from.x + box.x / unit,
         y: from.y + box.y / unit,
         width: box.width / unit,
         height: box.height / unit,
-      },
-    };
+      }
+    );
   }
 
   // One mark, ready to draw, in its display's own pixels.
@@ -361,7 +415,7 @@ class Drawing {
             // Words about a part of it go beside the picture, with a line.
             exact: !m.target.w && m.kind !== "text",
           }
-        : await this.find(m.target, look);
+        : await this.find(await this.meant(m, look), look);
       if (found.exact && !part && POINTING.has(m.kind))
         found = await this.icon(found);
       display = this.desktop.displayFor(found.rect);

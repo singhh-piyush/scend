@@ -73,7 +73,12 @@ function glyph({ data, width, height }, at, unit = 1) {
   // Cut off by the edge of the image: its real size is unknown.
   if (!left || !top || right === width - 1 || bottom === height - 1)
     return null;
-  const box = { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+  const box = {
+    x: left,
+    y: top,
+    width: right - left + 1,
+    height: bottom - top + 1,
+  };
   return Math.max(box.width, box.height) < SMALL * unit ? null : box;
 }
 
