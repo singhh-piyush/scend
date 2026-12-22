@@ -102,6 +102,43 @@
       el.setAttribute("font-size", (s.size * s.room) / wide);
     return fade(el, delay);
   }
+  // The strokes of a picture, with its loose words clear of each other and of
+  // the shapes, and the area all of it takes.
+  function tidy(group, m, frame) {
+    const list = shapes.sketch(m.paint.strokes, frame, m.aspect);
+    const loose = list.filter((s) => !s.d);
+    const boxes = loose.map((s) => {
+      const el = element("text", { "font-size": s.size }, group);
+      el.textContent = s.text;
+      let width = el.getComputedTextLength();
+      el.remove();
+      let height = s.size;
+      if (s.room > 0 && width > s.room) {
+        height *= s.room / width;
+        width = s.room;
+      }
+      return {
+        text: s.text,
+        x: s.left ? s.x : s.x - width / 2,
+        y: s.y - height / 2,
+        width,
+        height,
+      };
+    });
+    let area = frame;
+    placement
+      .apart(boxes, list.map((s) => s.box).filter(Boolean))
+      .forEach((box, i) => {
+        if (box === boxes[i]) return;
+        const s = loose[i];
+        s.x += box.x - boxes[i].x;
+        s.y += box.y - boxes[i].y;
+        // Off the shape, so in its own colour.
+        s.words = s.color;
+        area = union(area, box);
+      });
+    return { list, area };
+  }
   function fade(el, delay, duration = 220) {
     if (calm()) return [];
     return [
@@ -187,9 +224,11 @@
     const [{ plan, at }] = (m.direction ? [m.direction] : ["down", "right"])
       .map((direction) => {
         const plan = diagram.layout(boxes, links, direction);
-        return { plan, at: diagram.fit(plan, m.box, screen, { font: FONT }) };
+        const at = diagram.fit(plan, m.box, screen, { font: FONT });
+        return { plan, at: settle(m, at, screen, 12 / FONT / at.scale) };
       })
-      .sort((a, b) => b.at.scale - a.at.scale);
+      .sort((a, b) => b.at.free - a.at.free || b.at.scale - a.at.scale);
+    Object.assign(m, at.found);
     const k = at.scale;
     const real = (p) => ({ x: at.x + p.x * k, y: at.y + p.y * k });
     const say = (text, c, fill, size) => {
@@ -325,7 +364,9 @@
     el.style.fontSize = "15px";
     // Everything is sized in em, so one number scales all of it.
     const plan = { width: el.offsetWidth, height: el.offsetHeight };
-    const at = diagram.fit(plan, m.box, screen, { small: 11 });
+    const fit = diagram.fit(plan, m.box, screen, { small: 11 });
+    const at = settle(m, fit, screen, 11 / 15 / fit.scale);
+    Object.assign(m, at.found);
     el.style.fontSize = 15 * at.scale + "px";
     return { el, box: put(el, at) };
   }
@@ -358,6 +399,46 @@
     return out;
   }
   const state = { zone: null, cursor: null };
+  // Where a picture goes when `at` is where it was asked for: clear of other
+  // pictures, of text and of what the marks are about. `m.over` names what it
+  // is meant to lie on. One that was moved on request stays where it was put.
+  const PICTURES = ["sketch", "diagram", "mockup"];
+  function settle(m, at, screen, least) {
+    const busy = [];
+    for (const o of marks.values()) {
+      if (o.id === m.id || o.hidden || m.over?.includes(o.id)) continue;
+      const add = (box) => busy.push({ ...box, id: o.id });
+      if (o.text) add(o.text.box);
+      if (!o.area) continue;
+      if (PICTURES.includes(o.kind) || (o.kind === "path" && o.closed))
+        add(o.area);
+      // A frame around most of the screen leaves no other place.
+      else if (
+        o.solid &&
+        o.area.width * o.area.height < (screen.width * screen.height) / 4
+      )
+        add(o.area);
+    }
+    for (const b of globalThis.layerBlocks?.() ?? []) busy.push(b);
+    if (state.zone) busy.push(state.zone.pill || state.zone);
+    const spot = m.still
+      ? { ...at, k: 1, free: true }
+      : placement.room(at, busy, screen, Math.min(1, least));
+    const hit = (r) => [
+      ...new Set(
+        busy.filter((o) => placement.overlap(r, o)).map((o) => o.id ?? null),
+      ),
+    ];
+    return {
+      ...spot,
+      scale: at.scale * spot.k,
+      found: {
+        avoided: spot.x !== at.x || spot.y !== at.y ? hit(at) : [],
+        covers: hit(spot),
+        asked: { x: at.x, y: at.y, width: at.width, height: at.height },
+      },
+    };
+  }
 
   // The label of a part of a picture goes in a column beside the picture,
   // level with the part, as in a textbook. A part in the middle takes the
@@ -592,13 +673,22 @@
         fill: m.paint.fill,
       });
     } else if (m.kind === "sketch") {
-      const frame = shapes.fit(target, m.aspect);
-      own.area = bounds([
-        frame.point({ x: 0, y: 0 }),
-        frame.point({ x: 100, y: 100 }),
-      ]);
+      const { point } = shapes.fit(target, m.aspect);
+      const asked = bounds([point({ x: 0, y: 0 }), point({ x: 100, y: 100 })]);
+      let { list, area } = tidy(group, m, asked);
+      const at = settle(own, { ...area, scale: 1 }, screen, 0.5);
+      own.frame = asked;
+      if (at.x !== area.x || at.y !== area.y) {
+        own.frame = {
+          x: at.x + (asked.x - area.x) * at.k,
+          y: at.y + (asked.y - area.y) * at.k,
+          width: asked.width * at.k,
+          height: asked.height * at.k,
+        };
+        ({ list, area } = tidy(group, m, own.frame));
+      }
+      Object.assign(own, at.found, { asked, area });
       own.solid = true;
-      const list = shapes.sketch(m.paint.strokes, target, m.aspect);
       const total = list.reduce((sum, s) => sum + (s.length || 60), 0);
       const pace = Math.min(1.1, 2600 / total); // the whole picture in 2.6 s
       let delay = 0;
@@ -623,7 +713,7 @@
       }
       leader(label(own.area), own.area);
     } else if (m.kind === "mockup") {
-      own.text = mockup(m, screen);
+      own.text = mockup(own, screen);
       own.area = own.text.box;
       own.solid = true;
       own.anims.push(...appear(own.text.el));
@@ -701,7 +791,13 @@
     return {
       id: m.id,
       box: box || m.text.box,
-      area: m.area,
+      // A picture's own 0 to 100 frame. Its words may reach past it.
+      area: m.frame || m.area,
+      // For a picture: where it was asked for, what it moved clear of, and
+      // what it covers. null is Scend's own text or the bar.
+      asked: m.asked,
+      avoided: m.avoided,
+      covers: m.covers,
       text: m.text?.box ?? null,
       tip: m.tip ?? null,
     };

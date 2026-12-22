@@ -622,12 +622,12 @@ async function run() {
   );
   report("layouts remove after fade", kept === 0, kept + " elements remain");
   await labelled(wc, page, send);
+  await crowded(wc, page);
   win.destroy();
 }
 
-// "Draw a rocket and label its parts", as main does it: seven labels in one
-// call, one X that takes it all away, and a move that keeps it together.
-async function labelled(wc, page, send) {
+// Main's side of the drawings, on a display the size of the test window.
+function surface(wc) {
   const display = { id: 1, bounds: { x: 0, y: 0, width, height } };
   const drawing = new Drawing({
     shared: () => display,
@@ -645,6 +645,13 @@ async function labelled(wc, page, send) {
   });
   const placed = (_, seq, list) => drawing.placed(seq, list);
   wc.ipc.on("layer:placed", placed);
+  return { drawing, stop: () => wc.ipc.off("layer:placed", placed) };
+}
+
+// "Draw a rocket and label its parts", as main does it: seven labels in one
+// call, one X that takes it all away, and a move that keeps it together.
+async function labelled(wc, page, send) {
+  const { drawing, stop } = surface(wc);
   const step = {
     action: "annotate",
     marks: [
@@ -767,8 +774,106 @@ async function labelled(wc, page, send) {
     () => document.querySelectorAll("#marks > *, .mark-text").length,
   );
   report("the X takes the labels too", rest === 0, rest + " elements remain");
-  wc.ipc.off("layer:placed", placed);
+  stop();
   wc.ipc.off("annotate:hover", heard);
+}
+
+// "Label my desktop folders and draw mitosis": labels, a picture whose names
+// were written over its own circles, and a flowchart asked for on top of it.
+const stages = [
+  "Prophase",
+  "Metaphase",
+  "Anaphase",
+  "Telophase",
+  "Cytokinesis",
+];
+async function crowded(wc, page) {
+  const { drawing, stop } = surface(wc);
+  const step = {
+    action: "annotate",
+    marks: [
+      ...["Games", "Photos", "School", "Music"].map((text, i) => ({
+        kind: "text",
+        text,
+        target: { x: 60 + (i % 2) * 90, y: 200 + (i >> 1) * 160 },
+      })),
+      {
+        kind: "sketch",
+        id: "cells",
+        target: { x: 300, y: 150, w: 400, h: 640 },
+        strokes: stages.flatMap((text, i) => [
+          { shape: "ellipse", x: 30, y: 10 + i * 20, rx: 11, ry: 8 },
+          { shape: "text", text: "XX", x: 30, y: 10 + i * 20, size: 8 },
+          { shape: "text", text, x: 34, y: 10 + i * 20, size: 10 },
+        ]),
+      },
+      {
+        kind: "diagram",
+        id: "steps",
+        nodes: stages.map((text) => ({ id: text, text, shape: "round" })),
+        links: stages.slice(1).map((to, i) => [stages[i], to]),
+      },
+    ],
+  };
+  const said = await drawing.apply(step);
+  await page(settle);
+  const bad = await page(() => {
+    const boxes = (selector) =>
+      [...document.querySelectorAll(selector)].map((el) => {
+        const { left, top, right, bottom } = el.getBoundingClientRect();
+        return { name: el.textContent || "shape", left, top, right, bottom };
+      });
+    const over = (a, b) =>
+      a.left < b.right - 1 &&
+      b.left < a.right - 1 &&
+      a.top < b.bottom - 1 &&
+      b.top < a.bottom - 1;
+    const groups = [...document.querySelectorAll("#marks > g")];
+    const cells = groups.find(
+      (g) =>
+        g.querySelector("ellipse, path") && !g.querySelector("[data-node]"),
+    );
+    cells.id = "cells";
+    const words = boxes("#marks text"),
+      labels = boxes(".mark-text"),
+      nodes = boxes("[data-node]"),
+      drawn = boxes("#cells path");
+    const names = boxes("#cells text").filter((t) => t.name !== "XX");
+    const found = [];
+    const compare = (list, others) => {
+      for (const a of list)
+        for (const b of others)
+          if (a !== b && over(a, b)) found.push(a.name + " / " + b.name);
+    };
+    compare(words, words);
+    compare(labels, [...labels, ...words, ...nodes, ...drawn]);
+    compare(names, drawn);
+    compare(nodes, [...drawn, ...boxes("#cells text")]);
+    for (const b of [...words, ...labels, ...nodes, ...drawn])
+      if (
+        b.left < 0 ||
+        b.top < 0 ||
+        b.right > innerWidth ||
+        b.bottom > innerHeight
+      )
+        found.push(b.name + " outside");
+    if (labels.length !== 4 || nodes.length !== 5 || names.length !== 5)
+      found.push("parts missing");
+    return found;
+  });
+  report("a crowded screen keeps clear", !bad.length, bad.join(", "));
+  report(
+    "the model hears what moved",
+    /diagram "steps".*moved from where you asked.*"cells"/.test(said),
+    said,
+  );
+  fs.writeFileSync(
+    path.join(output, "crowded-" + scale + "x.png"),
+    (await wc.capturePage(undefined, { stayHidden: true })).toPNG({
+      scaleFactor: scale,
+    }),
+  );
+  stop();
 }
 
 async function main() {

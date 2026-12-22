@@ -4,6 +4,9 @@ const {
   nearestFree,
   beside,
   edgeToward,
+  room,
+  apart,
+  overlap,
   MARGIN,
   GAP,
 } = require("../app/place");
@@ -164,4 +167,61 @@ test("a leader leaves the box on the edge facing its point", () => {
   assert.deepEqual(edgeToward(box, { x: -30, y: 50 }), { x: 20, y: 50 });
   assert.deepEqual(edgeToward(box, { x: 170, y: 70 }), { x: 120, y: 60 });
   assert.deepEqual(edgeToward(box, { x: 50, y: 90 }), { x: 60, y: 70 });
+});
+
+test("a picture stays where it was asked for when nothing is there", () => {
+  const rect = { x: 300, y: 100, width: 200, height: 300 };
+  const beside = { x: 500, y: 100, width: 100, height: 300 };
+  assert.deepEqual(room(rect, [beside], screen), { ...rect, k: 1, free: true });
+});
+
+test("a picture moves clear of another, and shrinks only when it must", () => {
+  const other = { x: 300, y: 100, width: 200, height: 400 };
+  const moved = room({ ...other, width: 220 }, [other], screen);
+  assert.equal(moved.k, 1);
+  assert.ok(moved.free && !overlap(moved, other));
+  const wide = room(
+    { x: 200, y: 100, width: 400, height: 300 },
+    [other],
+    screen,
+  );
+  assert.ok(wide.k < 1 && wide.free && !overlap(wide, other));
+  assert.ok(Math.abs(wide.width / wide.height - 4 / 3) < 1e-9);
+});
+
+test("a full screen gives the smallest picture and says it is not free", () => {
+  const all = { x: 0, y: 0, ...screen };
+  const r = room({ x: 100, y: 100, width: 300, height: 300 }, [all], screen);
+  assert.equal(r.free, false);
+  assert.equal(r.k, 0.5);
+});
+
+test("names written over small shapes go beside them, in a column", () => {
+  const shapes = [0, 1, 2].map((i) => ({
+    x: 100,
+    y: 100 + i * 70,
+    width: 90,
+    height: 56,
+  }));
+  const names = shapes.map((s, i) => ({
+    text: "Stage " + i,
+    x: 90,
+    y: s.y + 8,
+    width: 200,
+    height: 40,
+  }));
+  const out = apart(names, shapes);
+  for (const [i, a] of out.entries()) {
+    assert.equal(a.y, names[i].y);
+    assert.equal(a.x, out[0].x);
+    for (const s of shapes) assert.ok(!overlap(a, s));
+  }
+});
+
+test("words in a shape, under a line or drawn twice stay", () => {
+  const sign = { x: 100, y: 100, width: 200, height: 80 };
+  const line = { x: 120, y: 160, width: 100, height: 6 };
+  const title = { text: "Open", x: 130, y: 130, width: 140, height: 36 };
+  const texts = [title, { ...title, x: 132, y: 132 }];
+  assert.deepEqual(apart(texts, [sign, line]), texts);
 });

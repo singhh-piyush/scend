@@ -138,13 +138,20 @@
       }),
     };
   }
+  function around(points) {
+    const xs = points.map((p) => p.x),
+      ys = points.map((p) => p.y);
+    const x = Math.min(...xs),
+      y = Math.min(...ys);
+    return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y };
+  }
   // The words in a rectangle, and the room they have.
   function inRect(s, { across, down, point }) {
     const { x, y, w, h } = s.rect;
     const a = point({ x, y }),
       b = point({ x: x + w, y: y + h });
     const box = { x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y };
-    const out = { d: roundedRect(box, Math.min(10, box.height * 0.2)) };
+    const out = { d: roundedRect(box, Math.min(10, box.height * 0.2)), box };
     if (!s.text) return out;
     const left = s.align === "left";
     const pad = Math.min(12, box.width * 0.08);
@@ -192,6 +199,7 @@
       return {
         ...base,
         d: round || s.smooth ? curve(points, closed) : line(points, closed),
+        ...(closed && { box: around(points) }),
         length: length(points),
         ...(s.rect && inRect(s, { across, down, point })),
       };

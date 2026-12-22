@@ -2836,6 +2836,7 @@ async function narrate(step) {
     x: box.x + shared().bounds.x,
     y: box.y + shared().bounds.y,
   });
+  narrator.landed(step.id, at);
   return `${result} It is at ${at.x},${at.y},${at.w},${at.h}.`;
 }
 // Scend's answer, written under the bar like narration, so a task that only
