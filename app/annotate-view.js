@@ -22,8 +22,13 @@
     return el;
   }
   // One stroke: its edge in the opposite tone, then the colour. It is drawn
-  // from start to end over `ms`.
-  function stroke(group, d, { color, edge, width, fill, delay = 0, ms = 400 }) {
+  // from start to end over `ms`. `clear` widens the edge, so a thin line
+  // stays readable over text.
+  function stroke(
+    group,
+    d,
+    { color, edge, width, fill, clear, delay = 0, ms = 400 },
+  ) {
     const anims = [];
     if (fill) {
       const el = element("path", { d, fill, stroke: "none" }, group);
@@ -37,7 +42,7 @@
         );
     }
     for (const [paint, extra] of [
-      [edge, 3],
+      [edge, clear ? 6 : 3],
       [color, 0],
     ]) {
       if (!paint) continue;
@@ -50,7 +55,7 @@
           "stroke-width": width + extra,
           "stroke-linecap": "round",
           "stroke-linejoin": "round",
-          ...(extra && { "stroke-opacity": 0.55 }),
+          ...(extra && { "stroke-opacity": clear ? 0.9 : 0.55 }),
         },
         group,
       );
@@ -222,19 +227,25 @@
       });
       const from = m.nodes.findIndex((node) => node.id === m.links[i].from);
       const delay = (from + 1) * pace;
-      const look = { color: ink, edge, width: 2 };
-      m.anims.push(
-        ...stroke(group, diagram.route(points, plan.side), {
-          ...look,
-          delay,
-          ms: 320,
-        }),
-        ...stroke(group, shapes.line([wing(1), end, wing(-1)]), {
-          ...look,
-          delay: delay + 280,
-          ms: 100,
-        }),
-      );
+      const tip = shapes.line([wing(1), end, wing(-1)]);
+      // Both edges first, so the head's doesn't cut through the line.
+      for (const look of [{ edge }, { color: ink }])
+        m.anims.push(
+          ...stroke(group, diagram.route(points, plan.side), {
+            ...look,
+            width: 2.5,
+            clear: true,
+            delay,
+            ms: 320,
+          }),
+          ...stroke(group, tip, {
+            ...look,
+            width: 2.5,
+            clear: true,
+            delay: delay + 280,
+            ms: 100,
+          }),
+        );
       if (!words[i]) return;
       const c = real(l.words);
       const size = {
