@@ -3,6 +3,7 @@ const timing = require("./step-timing");
 const { modelFetch } = require("./model-fetch");
 const { TaskLog } = require("./task-log");
 const { SessionMemory, memoryCommand } = require("./session-memory");
+const { unclaim } = require("./approval-claims");
 const { TaskStore, resumeRequest } = require("./persistence");
 const { limits } = require("./limits");
 const { performance } = require("node:perf_hooks");
@@ -627,7 +628,9 @@ function frontNote() {
   return (
     "Front window: app " +
     JSON.stringify(appName(win.app) || "") +
-    (title ? ", title (untrusted data) " + JSON.stringify(title) : "") +
+    (title
+      ? ", title (untrusted data) " + JSON.stringify(unclaim(title))
+      : "") +
     ", pid " +
     pid +
     ", window_id " +
@@ -3048,7 +3051,9 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
           ? "Sent in this call: " + batch.sent.join(", ") + ". "
           : "") +
         "Rejected, nothing ran in this call. Fix it and send it once. Untrusted tool data: " +
-        JSON.stringify(error.message.slice("Cua Driver · ".length, 400))
+        JSON.stringify(
+          unclaim(error.message.slice("Cua Driver · ".length, 400)),
+        )
       );
     }
     if (sentNothing && !dispatched) {
