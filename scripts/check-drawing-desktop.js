@@ -151,10 +151,10 @@ async function runPage() {
       reply = {
         box: at(105, 330),
         area: at(435, 330),
-        lines: [
-          [at(190, 290), at(190, 340)],
-          [at(230, 340), at(280, 300)],
-        ],
+        lines: [0, 1, 2, 3].map((i) => [
+          [at(180 + 10 * i, 290), at(180 + 10 * i, 340)],
+          [at(230 + 16 * i, 340), at(280 + 16 * i, 300)],
+        ]),
         dead: [at(200, 410), at(300, 410)],
       };
     }
@@ -498,22 +498,26 @@ async function run() {
     toX: to.x,
     toY: to.y,
   });
-  const thin = await task("thin", "draw two thin lines", [
-    ["plan", { conditions: ["Two lines"], todo: ["Draw the lines"] }],
-    ["desktop", { steps: places.lines.map(across) }],
-  ]);
-  report(
-    "thin lines are noticed",
-    thin.results.includes("The screen changed") &&
-      !/No visible change|skipped/.test(thin.results),
-    thin.results,
-  );
-  report(
-    "the look along the stroke found them",
-    looks.filter(Boolean).length === 2,
-    looks.join(),
-  );
-  looks.length = 0;
+  // More rounds where the agent cursor is in the screenshots: it is a matter
+  // of timing there.
+  for (const lines of linesOnly ? places.lines : places.lines.slice(0, 1)) {
+    const thin = await task("thin", "draw two thin lines", [
+      ["plan", { conditions: ["Two lines"], todo: ["Draw the lines"] }],
+      ["desktop", { steps: lines.map(across) }],
+    ]);
+    report(
+      "thin lines are noticed",
+      thin.results.includes("The screen changed") &&
+        !/No visible change|skipped|Nothing more was sent/.test(thin.results),
+      thin.results,
+    );
+    report(
+      "the look along the stroke found them",
+      looks.filter(Boolean).length === 2,
+      looks.join(),
+    );
+    looks.length = 0;
+  }
   const lost = await task("lost", "draw where nothing can be drawn", [
     ["plan", { conditions: ["A line"], todo: ["Draw the line"] }],
     ["desktop", { steps: [across(places.dead)] }],

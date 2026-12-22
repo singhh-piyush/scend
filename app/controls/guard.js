@@ -867,12 +867,15 @@ class Guard {
       typeof match?.selected === "boolean" &&
       match.selected !== control.selected;
     let same = binary ? !confirmed : await unchanged(frame);
-    if (same && !binary) {
-      await this.delay(120, undefined, { signal });
-      frame = await next();
-      same = await unchanged(frame);
-    }
-    // The line is there, but not in this screenshot: the agent cursor is still
+    // A busy app can show a stroke later than a click.
+    if (same && !binary)
+      for (const ms of step.action === "drag" ? [120, 250] : [120]) {
+        await this.delay(ms, undefined, { signal });
+        frame = await next();
+        same = await unchanged(frame);
+        if (!same) break;
+      }
+    // The line is there, but the screenshot is older: the agent cursor is still
     // on its way to the end of the stroke. As the baseline it would hold the
     // next stroke, so wait as long as for a stroke that doesn't show yet.
     else if (
