@@ -264,6 +264,7 @@ class ChatCompletions {
             // A gateway of the person's own may not stream, or stream in its own
             // way. Nothing has run yet, so ask once more for a whole reply.
             const again = streamed && stream === "try";
+            let counted = false;
             if (again && [400, 415, 422, 501].includes(res.status)) {
               whole = true;
               continue;
@@ -290,6 +291,7 @@ class ChatCompletions {
                   },
                   label,
                   (usage) => {
+                    counted = true;
                     timing.note({
                       tokens: {
                         in: usage?.prompt_tokens,
@@ -304,8 +306,12 @@ class ChatCompletions {
                   (tool) => {
                     if (!turn.signal.aborted) this.writing?.(tool);
                   },
+                  // Some send token counts just after the reply. One that
+                  // didn't isn't waited for again.
+                  again && !this.uncounted ? 250 : 0,
                 ),
               );
+              if (again && !counted) this.uncounted = true;
               // Remembered only once it helped.
               this.whole = whole;
               break;

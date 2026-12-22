@@ -134,6 +134,8 @@ async function readMessage(
   label = "the model",
   onUsage,
   onTool,
+  // How long to wait for token counts sent after the reply, in ms.
+  usageWait = 0,
 ) {
   const type = response.headers?.get?.("content-type") ?? "";
   if (!/^\s*text\/event-stream\s*(?:;|$)/i.test(type)) {
@@ -175,7 +177,20 @@ async function readMessage(
   const message = { role: "assistant", content: null };
   const calls = [];
   let generation;
-  for await (const chunk of events(response.body, signal, onUsage)) {
+  let counted = !usageWait || !onUsage;
+  const tail = new AbortController();
+  const stream = events(
+    response.body,
+    usageWait
+      ? AbortSignal.any([tail.signal, ...(signal ? [signal] : [])])
+      : signal,
+    onUsage &&
+      ((usage) => {
+        counted = true;
+        onUsage(usage);
+      }),
+  );
+  for await (const chunk of stream) {
     signal?.throwIfAborted();
     if (chunk?.error != null || chunk?.type === "error")
       throw Error("The model stream failed.");
@@ -243,6 +258,17 @@ async function readMessage(
         throw Error("Unsupported tool request.");
       message.tool_calls = calls;
     } else if (choice.finish_reason !== "stop") invalid();
+    // The reply is complete. Whatever goes wrong from here can't spoil it.
+    if (!counted) {
+      const timer = setTimeout(() => tail.abort(), usageWait);
+      try {
+        while (!counted && !(await stream.next()).done);
+      } catch {
+      } finally {
+        clearTimeout(timer);
+      }
+      signal?.throwIfAborted();
+    }
     return message;
   }
   throw new IncompleteResponseError("The model response ended early.");

@@ -685,3 +685,86 @@ test("a custom gateway streams, says what is written, and falls back once", asyn
   assert.deepEqual(refused.asked, [true]);
   assert.equal(refused.errors.length, 1);
 });
+
+test("a streamed Fireworks reply keeps every call, its token counts and its times", async () => {
+  const http = require("node:http");
+  const timing = require("../app/step-timing");
+  const call = (index, y) => ({
+    index,
+    id: "call-" + index,
+    type: "function",
+    function: {
+      name: "desktop",
+      arguments: JSON.stringify({ steps: [{ action: "scroll", dy: y }] }),
+    },
+  });
+  const usage = {
+    prompt_tokens: 900,
+    completion_tokens: 40,
+    prompt_tokens_details: { cached_tokens: 768 },
+  };
+  const choice = (delta, finish_reason = null) => ({
+    choices: [{ index: 0, delta, finish_reason }],
+  });
+  // Its guide puts the counts in the last chunk, its reference in one after.
+  for (const after of [false, true]) {
+    let asked = 0;
+    const server = http.createServer(async (request, response) => {
+      for await (const _ of request);
+      const send = (data) =>
+        response.write("data: " + JSON.stringify(data) + "\n\n");
+      const pause = () => new Promise((r) => setTimeout(r, 30));
+      response.writeHead(200, { "Content-Type": "text/event-stream" });
+      const last = asked++ > 0;
+      send(choice({ role: "assistant", reasoning_content: "Two scrolls." }));
+      await pause();
+      if (last) send(choice({ content: "Did you want more?" }));
+      else {
+        send(choice({ tool_calls: [call(0, 200)] }));
+        send(choice({ tool_calls: [call(1, 300)] }));
+      }
+      await pause();
+      const end = choice({}, last ? "stop" : "tool_calls");
+      send(after ? end : { ...end, usage });
+      if (after) {
+        await pause();
+        send({ choices: [], usage });
+      }
+      response.end("data: [DONE]\n\n");
+    });
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    const lines = [],
+      errors = [],
+      acted = [],
+      named = [];
+    const { file, write } = timing;
+    Object.assign(timing, { file: "x", write: (_, l) => lines.push(l) });
+    try {
+      const client = makeClient(fetch, errors);
+      client.endpoint = `http://127.0.0.1:${server.address().port}/v1/chat/completions`;
+      client.act = async (steps) => {
+        acted.push(...steps.map((s) => s.dy));
+        return "Scrolled.";
+      };
+      client.writing = (tool) => named.push(tool);
+      client.needsScreen = () => false;
+      client.done = () => {};
+      await client.ask("Scroll down twice");
+    } finally {
+      timing.end();
+      Object.assign(timing, { file, write });
+      server.closeAllConnections();
+      server.close();
+    }
+    assert.deepEqual(errors, []);
+    assert.deepEqual(acted, [200, 300]);
+    assert.deepEqual(named, ["desktop", "desktop"]);
+    const steps = lines.map((l) => JSON.parse(l));
+    assert.equal(steps.length, 2);
+    for (const step of steps) {
+      assert.deepEqual(step.tokens, { in: 900, cached: 768, out: 40 });
+      assert(step.phases.response >= 50);
+      assert(step.phases.request >= 0);
+    }
+  }
+});
