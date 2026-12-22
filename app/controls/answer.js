@@ -1,4 +1,5 @@
-// Hears “Allow” or the other button while a question is open. Speech becomes
+// Hears “Allow” or the other button while an approval is open, or a whole
+// answer to a follow-up question. Speech becomes
 // text on this computer, even when a live model was listening before.
 const { Speech } = require("../speech");
 
@@ -45,7 +46,8 @@ class Answer {
         const current = this.utterance;
         const text = await transcribe(audio, signal).catch(() => "");
         if (signal.aborted || this.utterance !== current) return;
-        const result = spokenAnswer(text, words);
+        // Without words to wait for, whatever was said is the answer.
+        const result = words ? spokenAnswer(text, words) : text.trim() || null;
         if (result !== null) answer(result);
       },
       undefined,

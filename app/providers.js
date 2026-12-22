@@ -2,6 +2,7 @@ const { languageCode } = require("./languages");
 const { localModel, studioId } = require("./local-services");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { saveLimits } = require("./limits");
+const { questionLevel } = require("./question");
 const { levels: reviewModes, availableLevel } = require("./approvals");
 const names = {
   api: "OpenAI",
@@ -179,6 +180,7 @@ function saveOptions(config, prefs, id, platform = process.platform) {
     ...config,
     slow: !!prefs.slow,
     voiceApproval: prefs.voiceApproval === true,
+    questions: questionLevel(prefs.questions ?? config.questions),
     preferences: prefs.preferences.slice(0, 3000),
     reviewMode: availableLevel(
       reviewModes.includes(prefs.reviewMode)

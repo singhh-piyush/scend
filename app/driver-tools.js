@@ -8,6 +8,7 @@ const {
   localTools,
   modelSteps,
 } = require("./commands");
+const { askSteps } = require("./question");
 const direct = {
   get_browser_state: [
     "Inspect a connected browser. First bind with pid + window_id. Then read one tab with target_id + tab_id for fresh refs. Never set up a browser automatically.",
@@ -46,8 +47,8 @@ const direct = {
     "app window pid window_id steps",
   ],
 };
-function definitions(tools, live = false, bound = false) {
-  const result = bound ? [] : [...localTools];
+function definitions(tools, live = false, bound = false, extra = []) {
+  const result = bound ? [] : [...localTools, ...extra];
   for (const [name, [description, keys]] of Object.entries(direct)) {
     if (bound && !require("./workspace").actions.includes(name)) continue;
     // Live sessions already support postconditions on run_steps. Keep
@@ -163,21 +164,24 @@ function definitions(tools, live = false, bound = false) {
   }
   return result;
 }
-function catalog(cua, live = false, budget = 1500, bound = false) {
-  if (!cua.available) return;
+// `extra` holds tools that depend on a setting, such as follow-up questions.
+function catalog(cua, live = false, budget = 1500, bound = false, extra = []) {
+  const own = [...localTools, ...extra];
+  if (!cua.available)
+    return !bound && extra.length ? Promise.resolve(own) : undefined;
   // A cold or unavailable driver shouldn't hold up the voice connection.
   // The desktop tool still connects on demand.
   let latest;
   const connection = cua.connect();
   connection.catch(() => {}); // an actual tool call reports startup failures
   const ready = (cua.discovery ?? connection)
-    .then((tools) => definitions(tools, live, bound))
-    .catch(() => (bound ? [] : [...localTools]))
+    .then((tools) => definitions(tools, live, bound, extra))
+    .catch(() => (bound ? [] : own))
     .then((tools) => (latest = tools));
   if (bound) return ready;
   let timer;
   const fallback = new Promise((resolve) => {
-    timer = setTimeout(() => resolve([...localTools]), budget);
+    timer = setTimeout(() => resolve(own), budget);
     timer.unref();
   });
   // Only mutable providers can start with a partial catalog. Keep discovery
@@ -196,6 +200,7 @@ function requested(tools, name, args) {
   if (!supports(tools, name)) throw Error("Unknown tool");
   if (name === tool.name) return args?.steps;
   if (name === narrateTool.name) return narrateSteps(args);
+  if (name === "ask") return askSteps(args);
   if (name === annotateTool.name)
     return [{ action: "annotate", marks: args?.marks ?? args }];
   if (!args || typeof args !== "object" || Array.isArray(args))

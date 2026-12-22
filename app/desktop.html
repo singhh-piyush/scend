@@ -612,6 +612,21 @@
                     <option value="risky">Ask for risky actions</option>
                     <option value="auto">Don’t ask (Auto mode)</option>
                   </select></label
+                ><label class="row" for="questions"
+                  ><span class="text"
+                    ><b>Follow-up questions</b
+                    ><small class="tip" id="questionsHint"
+                      >When a request could mean two things, Scend can ask which
+                      one you mean before it goes on. This is separate from
+                      approvals.</small
+                    ></span
+                  ><select id="questions" aria-describedby="questionsHint">
+                    <option value="off">Never ask</option>
+                    <option value="matters">
+                      Ask when a wrong guess matters
+                    </option>
+                    <option value="often">Ask whenever it’s unclear</option>
+                  </select></label
                 ><label class="row" for="voiceApproval"
                   ><span class="text"
                     ><b>Approve by voice</b

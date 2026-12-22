@@ -267,7 +267,8 @@ const actions = [
 ];
 // Drawing has a tool of its own (app/annotate.js) and is not offered here.
 const { annotateTool } = require("./annotate");
-const known = [...actions, "annotate"];
+// So have follow-up questions (app/question.js).
+const known = [...actions, "annotate", "ask"];
 const number = { type: "number", minimum: 0, maximum: 1000 };
 const maxSteps = 8;
 const tool = {
@@ -385,6 +386,7 @@ function validate(steps) {
     if (!s || !known.includes(s.action)) throw Error("Unsupported action");
     require("./narrate").check(s);
     require("./annotate").check(s);
+    require("./question").check(s, steps.length);
     const { action: a, x, y, w, h } = s;
     if (
       ["open", "type", "press", "label", "launch", "cua"].includes(a) &&

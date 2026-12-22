@@ -90,11 +90,12 @@ body.shown #card {
    once before it closes. */
 #row,
 #content main > *,
+#own,
 #content footer {
   opacity: 0;
   transition: opacity 100ms ease-out;
 }
-body.words :is(#row, main > *, footer) {
+body.words :is(#row, main > *, footer, #choices > button, #own) {
   --at: calc(220ms + var(--line-no, 0) * 45ms);
   opacity: 1;
   transition: opacity 220ms ease var(--at);
@@ -116,6 +117,19 @@ body.words :is(#row, main > *, footer) {
 }
 footer {
   --line-no: 5;
+}
+#choices > button {
+  opacity: 0;
+  transition: opacity 100ms ease-out;
+}
+#own {
+  --line-no: 5;
+}
+/* The answers come one by one, so their box itself shows at once. */
+body.words #content main > #answers {
+  opacity: 1;
+  transition: none;
+  animation: none;
 }
 /* A card that grows up shows its lower lines first. */
 .up {
@@ -342,6 +356,122 @@ footer button {
 button:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
+}
+/* A follow-up question: two answers, then a field for the person's own. */
+body.asking footer {
+  display: none;
+}
+#answers {
+  width: 100%;
+  margin-top: 6px;
+}
+#answers:not([hidden]),
+#choices {
+  display: grid;
+  gap: 8px;
+}
+#choices > button {
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--raised);
+  color: var(--fg);
+  text-align: start;
+  overflow-wrap: anywhere;
+  & b,
+  & small {
+    display: block;
+  }
+  & b {
+    font-size: var(--text-13);
+    font-weight: 600;
+  }
+  & small {
+    font-size: var(--text-12);
+    font-weight: 400;
+    color: var(--muted);
+  }
+  &:hover {
+    border-color: var(--muted);
+  }
+}
+#own {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 5px 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  &:focus-within {
+    border-color: var(--fg);
+  }
+  & button {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--raised);
+    color: var(--fg);
+  }
+  & button:not([hidden]) {
+    display: grid;
+    place-items: center;
+  }
+  & #send {
+    background: var(--fg);
+    color: var(--bg);
+  }
+  & svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+#ownText {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: var(--text-13) var(--font-sans);
+  &::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+}
+/* How loud the microphone is, so it's clear that Scend hears. */
+#levels:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding-right: 9px;
+}
+#levels i {
+  width: 2.5px;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  scale: 1 var(--loud, 0.16);
+  transition: scale 90ms linear;
+}
+/* The answer that was given. */
+#answers .chosen {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+  & small,
+  & #ownText {
+    color: inherit;
+  }
 }
 body.instant,
 body.instant * {

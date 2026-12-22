@@ -25,6 +25,29 @@
           <span id="title"></span>
           <b id="action" dir="auto"></b>
           <p id="reason"></p>
+          <div id="answers" hidden>
+            <div id="choices"></div>
+            <form id="own">
+              <input
+                id="ownText"
+                dir="auto"
+                autocomplete="off"
+                maxlength="500"
+              />
+              <span id="levels" aria-hidden="true" hidden></span>
+              <button id="speak" type="button" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="12" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                </svg>
+              </button>
+              <button id="send" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 20V4m-7 7 7-7 7 7" />
+                </svg>
+              </button>
+            </form>
+          </div>
           <img id="preview" hidden alt="" />
           <p id="note"></p>
           <button id="more" class="link" aria-expanded="false"></button>

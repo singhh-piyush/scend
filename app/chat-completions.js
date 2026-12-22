@@ -549,6 +549,7 @@ class ChatCompletions {
             const result = await timing.time("act", () => this.act(batch));
             if (turn.signal.aborted) return;
             this.persist?.store?.event(state?.id, "action_done", { key });
+            state?.hear(batch, result);
             if (state) this.persist?.store?.save(state);
             results.set(calls[n].id, result || "Executed");
             // A client that can't tell gets a new screen after every call.

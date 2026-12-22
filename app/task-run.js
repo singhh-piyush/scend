@@ -15,9 +15,12 @@ const readOnly = (batch) =>
   batch[0]?.action === "cua" &&
   readTools.has(toolName(batch[0]));
 // Drawing on the screen changes nothing in any app, and the user sees it at
-// once. It needs no plan and no done-check, so it stays quick.
+// once. It needs no plan and no done-check, so it stays quick. Neither does a
+// question for the user.
 const pointing = (batch) =>
-  Array.isArray(batch) && batch.length === 1 && batch[0]?.action === "annotate";
+  Array.isArray(batch) &&
+  batch.length === 1 &&
+  ["annotate", "ask"].includes(batch[0]?.action);
 // What the reviewer sees. Scend's own drawings are never in a screenshot, so
 // persist.onScreen lays them over it and says what they are.
 async function reviewView(persist, request, frame) {
@@ -125,7 +128,8 @@ class TaskRun {
       read,
     });
   }
-  acted(key) {
+  acted(key, steps, result) {
+    this.state?.hear(steps, result);
     this.store?.event(this.state?.id, "action_done", { key });
     if (this.state) this.store?.save(this.state);
   }

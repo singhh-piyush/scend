@@ -381,7 +381,8 @@ class Live {
       else {
         const key = run?.intent(steps, this.reply);
         result = await this.act(steps);
-        if (key && !this.closed && g === this.generation) run.acted(key);
+        if (key && !this.closed && g === this.generation)
+          run.acted(key, steps, result);
       }
       if (this.closed || g !== this.generation) return;
       this.send("conversation.item.create", {

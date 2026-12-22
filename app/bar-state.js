@@ -7,7 +7,9 @@ function barState({
   paused,
   outcome,
   notice,
+  asking,
 }) {
+  if (asking) return "asking";
   if (paused && !busy) return "paused";
   if (busy && progress)
     return ["label", "line", "box", "numbers", "annotate"].includes(
@@ -38,9 +40,9 @@ function outcomeLabel(outcome) {
 }
 
 // What the model is writing, from the tool it calls: the state to show while
-// its words arrive. Its own plan is still thinking.
+// its words arrive. Its own plan or a question for you is still thinking.
 function writingStep(tool) {
-  return typeof tool === "string" && tool && tool !== "plan"
+  return typeof tool === "string" && tool && !["plan", "ask"].includes(tool)
     ? { action: tool }
     : null;
 }

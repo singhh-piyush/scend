@@ -102,6 +102,13 @@ const { Drawing, legacy } = require("./drawing");
 const { CleanShot } = require("./clean-shot");
 const { clickRect } = require("./click-patch");
 const { composite } = require("./annotate");
+const {
+  questionLevel,
+  answerText,
+  answered,
+  declined,
+  MOST,
+} = require("./question");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
 const { EventEmitter, once } = require("node:events");
 const {
@@ -140,6 +147,7 @@ const { watchDisplays } = require("./display-events");
 const { isWorkflow, workflow } = require("./workflows");
 const {
   approve,
+  ask: askCard,
   patchMatches,
   screenChanged,
   reviewing,
@@ -1126,6 +1134,137 @@ const guard = new Guard({
   reviewMode: () => availableLevel(config.reviewMode),
   patchMatches,
 });
+// Follow-up questions (question.js). The task waits, sending nothing, for as
+// long as the person needs. After a minute the card folds into the bar, which
+// says "Waiting for you" and opens it again. Only Stop, Esc or a new request
+// ends the wait.
+let question = null;
+const questionsAsked = new WeakMap();
+const FOLD_AFTER = 60000;
+// After an answer the hand is still on the mouse or Enter. Moving away from
+// the card isn't taking over, so the watch for that starts a little later.
+// Every step still checks the pointer and keyboard itself.
+let handsOff = 0;
+async function askPerson(step, signal) {
+  const task = journal.active;
+  const asked = questionsAsked.get(task) || 0;
+  if (questionLevel(config.questions) === "off") return declined.off;
+  if (benchRun) {
+    benchRun.emit("question", step);
+    const given = benchRun.answer?.(step);
+    return given ? answered(given) : declined.absent;
+  }
+  if (asked >= MOST) return declined.most;
+  questionsAsked.set(task, asked + 1);
+  const mine = (question = { ear: null, card: null, said: "", mic: "off" });
+  const tell = (state) => mine.card?.mic((mine.mic = state));
+  mine.heard = (text) => {
+    if (question !== mine || mine.said) return;
+    mine.said = text;
+    if (mine.card) mine.card.said(text);
+    else mine.reopen?.();
+  };
+  mine.listen = (rate) => {
+    mine.ear ??= new (require("./controls/answer").Answer)({
+      rate,
+      answer: mine.heard,
+      transcribe: (audio, end) =>
+        transcribe(audio, fetch, end, languageCode(config.language), tr),
+    });
+    tell("on");
+  };
+  mine.deaf = () => {
+    mine.ear?.close();
+    mine.ear = null;
+    tell("off");
+  };
+  // Answers are transcribed on this computer only. Without local Whisper
+  // there is no mic on the card, and typing still works.
+  if (whisperLanguage(config.language))
+    ready("whisper", fetch, AbortSignal.timeout(2000)).then(
+      () => {
+        if (question !== mine) return;
+        if (voice) mine.listen(live?.rate || 24000);
+        else tell("ready");
+      },
+      () => {},
+    );
+  // The provider's own time limit rests, as during an approval.
+  live?.reviewVisible?.(true);
+  let previousWindow;
+  try {
+    for (;;) {
+      let given = mine.said ? { text: mine.said } : null;
+      given ??= await askCard({ step, signal }, tr, {
+        locale,
+        display: shared(),
+        anchor: pillAnchor,
+        cursorPid: () => cua.client?.transport?.pid,
+        foldAfter: FOLD_AFTER,
+        onPrepare: () => ui("review", "prepare"),
+        onVisible: (visible) => {
+          // Under the closing card the bar already says it still waits.
+          ui("review", visible);
+        },
+        onStop: () => stop(),
+        onReady: (card) => {
+          mine.card = card;
+          card.mic(mine.mic);
+          if (mine.said) card.said(mine.said);
+        },
+        onMic: () => ui("questionMic", true),
+        onType: () => {
+          const window = driver.active?.();
+          if (window && !isScendWindow(window)) previousWindow = window;
+        },
+        onRelease: (panel) => {
+          if (process.platform === "win32")
+            releaseBar(panel, driver, previousWindow);
+          else panel.blur();
+        },
+      });
+      mine.card = null;
+      signal.throwIfAborted();
+      if (!given) throw Error("Cancelled");
+      if (!given.folded) {
+        const text = answerText(given, step.options);
+        // What they picked can name an app or a place the task may use.
+        if (goal) goal += "\n" + text;
+        handsOff = Date.now() + 2500;
+        return answered(text);
+      }
+      ui("asking", true);
+      await new Promise((resolve) => {
+        mine.reopen = resolve;
+        signal.addEventListener("abort", resolve, { once: true });
+      });
+      mine.reopen = null;
+      signal.throwIfAborted();
+      ui("asking", false);
+    }
+  } finally {
+    mine.ear?.close();
+    if (question === mine) {
+      question = null;
+      ui("asking", false);
+      ui("questionMic", false);
+    }
+    live?.reviewVisible?.(false);
+  }
+}
+ipcMain.on("question", (event, what) => {
+  if (!fromBar(event) || !question) return;
+  if (what === "open") question.reopen?.();
+  if (what === "deaf") question.deaf();
+});
+// How loud one block of microphone audio is, 0 to 1, for the card's lines.
+function loudness(bytes) {
+  const data = Buffer.from(bytes);
+  let power = 0;
+  for (let i = 0; i + 1 < data.length; i += 2)
+    power += data.readInt16LE(i) ** 2;
+  return Math.min(1, Math.sqrt(power / (data.length / 2 || 1)) / 5000);
+}
 const approvalReady = new WeakSet();
 let spokenApproval;
 function listenForApproval(answer) {
@@ -1325,6 +1464,7 @@ function settings() {
     memories: config.memories || {},
     slow: !!config.slow,
     stepLimit: config.stepLimit || 0,
+    questions: questionLevel(config.questions),
     autoSteps: config.autoSteps || 0,
     autoTokens: config.autoTokens || 0,
     contextWindow: config.contextWindow || 0,
@@ -1521,6 +1661,7 @@ function isScendWindow(handle) {
 }
 async function show() {
   if (!bar || bar.isDestroyed()) return;
+  if (question?.reopen) return question.reopen();
   if (visibility) visibility.parked = false;
   if (!bar.isFocused()) {
     if (waylandOnly) {
@@ -2052,7 +2193,7 @@ function pauseTask(reason) {
 function arm() {
   disarm();
   if (targetWindow) return;
-  const moved = watchMovement(config.pointerMode);
+  let moved = watchMovement(config.pointerMode);
   if (!compositor) moved((pointerAtWait = screen.getCursorScreenPoint()));
   let reading = false;
   const id = (monitor = setInterval(
@@ -2071,6 +2212,11 @@ function arm() {
       if (id !== monitor) return;
       if (bar.isDestroyed()) return disarm();
       pointerAtWait ??= current;
+      if (Date.now() < handsOff) {
+        moved = watchMovement(config.pointerMode);
+        moved((pointerAtWait = current));
+        return;
+      }
       // Any mode: moving the mouse while the model decides pauses the task
       // (Settings: "How much you can move the mouse before Scend pauses.").
       const reason = pauseReason(moved(current), driver, bar, true);
@@ -3022,6 +3168,15 @@ async function execute(steps, localOnly, resolveStep, batch) {
     };
     const a = s.action;
     const nativeRead = a === "cua" && readTool(toolName(s));
+    // A question sends nothing either. What the model planned after it was
+    // guessed without the answer, so nothing else of the reply runs.
+    if (a === "ask") {
+      if (entry) entry.state = "Waiting";
+      result = await askPerson(s, signal);
+      if (entry) entry.state = "Sent";
+      nothingRan = true;
+      continue;
+    }
     // Text and drawings only: no input, no focus check, no approval.
     if (a.startsWith("narrate") || a === "annotate") {
       dispatch();
@@ -3519,6 +3674,7 @@ function connect() {
       displays: screen.getAllDisplays?.().length,
     },
     needsScreen: () => guard.resultPending || nothingRan,
+    questions: questionLevel(config.questions),
     model: modelSettings(config, providerEnv)[mode],
     ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
@@ -3910,12 +4066,25 @@ ipcMain.on("hide", (event) => {
   stop();
 });
 ipcMain.on("audio", (event, bytes) => {
-  if (!voice || !fromBar(event)) return;
+  if (!fromBar(event)) return;
+  // While a question waits, speech answers it and starts nothing new.
+  if (question) {
+    question.ear?.audio(bytes);
+    if (question.ear) question.card?.level(loudness(bytes));
+    return;
+  }
+  if (!voice) return;
   if (reviewing() && !paused?.card) spokenApproval?.audio(bytes);
   else live?.audio(bytes);
 });
 ipcMain.handle("voice", async (event) => {
   if (!fromBar(event)) throw Error("Invalid sender");
+  // The mic on a question: audio only, no session and no screen capture.
+  if (question) {
+    if (question.mic !== "ready") throw Error("Cancelled");
+    question.listen(24000);
+    return { capture: false, rate: 24000 };
+  }
   if (journal.active?.provider === "mcp")
     throw Error("Stop the MCP request first.");
   if (studio.running()) throw Error("Apps & tools is busy.");
@@ -4271,6 +4440,10 @@ function startBench(overrides = {}) {
     // Which cards the simulated person allows (scripts/bench-desktop.js).
     set allow(fn) {
       benchRun.allow = fn;
+    },
+    // What that person answers to a follow-up question, if anything.
+    set answer(fn) {
+      benchRun.answer = fn;
     },
     provider: () => provider(),
     model: () => modelSettings(config, providerEnv)[provider()] || null,
