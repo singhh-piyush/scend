@@ -1398,8 +1398,8 @@ async function save() {
       "save",
       formPrefs(canSpeak() && $("autoListen").checked),
     );
-    // A task that was waiting for a model can go now.
-    if ($("task").value.trim()) home();
+    // The bar still holds a request that needed a model. Home launches it.
+    if (sentForModel) home();
     else await openSettings(prefs);
     if (requested === "auto" && prefs.reviewMode !== "auto")
       fail(Error("Model changed. Approvals are back to risky actions."));

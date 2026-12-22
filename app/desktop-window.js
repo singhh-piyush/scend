@@ -70,8 +70,8 @@ function desktopWindow(theme) {
     win.focus();
     animate(1);
   }
-  function open(view = "resume", draft) {
-    pending = { view, draft };
+  function open(view = "resume") {
+    pending = { view };
     if (win) return present();
     const { width, height } = screen.getPrimaryDisplay().workArea;
     win = new BrowserWindow({

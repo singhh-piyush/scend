@@ -10,7 +10,7 @@ See [bar markup](../../../app/bar.html), [bar state](../../../app/bar-state.js),
 
 A sidebar sits on a slightly lighter ground, and one inset panel holds the screen. The sidebar has Home, a search for any setting, six sections (Model, Voice, Control, Look, Instructions, App), Apps and tools, and Quit. Narrow windows keep only its icons. Setup uses the same window, with its steps in the sidebar. The tray opens the app window or returns to setup. It also provides Stop while the bar is hidden.
 
-Home shows the last tasks and the latest answer above slow water in black and white, with the request box floating in it. The water is on Home only.
+Home launches Scend; requests go in the bar. It lists the last 30 tasks from the local log above slow water in black and white, with **Launch Scend** floating in it. A task opens in place to show its steps, time and cost, and the newest one also holds its answer until Scend quits. **Launch Scend** reads **Show Scend** while a task runs. The water is on Home only.
 
 A section is a card of rows, with rarely used ones behind More. A row starts with a line icon. Its hint shows as a tooltip on its name, and stays open after a click. Hints that say what is shared or risked always show. Settings apply as they change. A new provider, key, address or typed model waits for **Use this connection**, because it decides who receives screenshots. Leaving Model drops it. Auto mode carries a red risk mark in the sidebar, on Home, beside Approvals and in setup. An arrow marks what opens elsewhere.
 

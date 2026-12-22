@@ -36,7 +36,7 @@
             type="button"
             id="navHome"
             aria-label="Home"
-            data-tip="Give Scend a task and see recent ones."
+            data-tip="Open Scend and see recent tasks."
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -148,50 +148,44 @@
         <div id="sea" aria-hidden="true"></div>
         <section id="home" hidden>
           <div id="recent">
-            <h1>What should Scend do?</h1>
-            <div id="tasks"></div>
-            <div id="currentTask" hidden>
-              <span id="currentStep" role="status"></span
-              ><button id="editTask" hidden>Change request</button>
-            </div>
-            <div id="answer" hidden dir="auto" tabindex="0"></div>
+            <h1 id="homeTitle">Scend is ready</h1>
             <p id="homeNotice" role="status" hidden></p>
+            <div id="running" hidden>
+              <div class="taskRow">
+                <i data-icon="checking"></i><b id="runningName" dir="auto"></b
+                ><time>Running</time>
+              </div>
+              <div id="currentTask" hidden>
+                <span id="currentStep" role="status"></span
+                ><button type="button" id="editTask" hidden>
+                  Change request
+                </button>
+              </div>
+            </div>
+            <div id="tasks"></div>
+            <p id="noTasks" hidden>
+              Nothing yet. Tasks show here once Scend has done one.
+            </p>
+            <div id="answer" hidden dir="auto" tabindex="0"></div>
           </div>
           <div id="dock">
             <div id="chips">
               <button type="button" id="homeModel"></button
               ><button type="button" id="homeReview"></button
-              ><span id="homeScreen"></span>
+              ><span id="homeScreen"></span><span id="homeKeys"></span>
             </div>
-            <form id="ask">
-              <input
-                id="task"
-                aria-label="Task"
-                placeholder="Control computer"
-                autocomplete="off"
-                spellcheck="false"
-                dir="auto"
-              />
-              <button
-                class="primary"
-                id="submitTask"
-                aria-label="Speak"
-                data-tip="Talk instead of typing."
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true" id="micIcon">
-                  <rect x="9" y="3" width="6" height="12" rx="3" />
-                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                </svg>
-                <svg
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                  id="sendIcon"
-                  hidden
-                >
-                  <path d="M12 20V4m-7 7 7-7 7 7" />
-                </svg>
-              </button>
-            </form>
+            <button
+              type="button"
+              class="primary"
+              id="launch"
+              data-tip="Closes this window and opens Scend at the top of the screen."
+            >
+              <span class="tide" aria-hidden="true"
+                ><svg viewBox="0 0 120 56" preserveAspectRatio="none">
+                  <path class="back" />
+                  <path class="front" /></svg></span
+              ><span id="launchText">Launch Scend</span>
+            </button>
           </div>
         </section>
         <form id="settings" hidden>
