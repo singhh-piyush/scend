@@ -109,13 +109,61 @@ class TideMotion {
   }
 }
 
+// How long each of the bar's lines is, 0 to 1, for what the microphone hears
+// in five bands. Low voices move the middle, high ones the ends. In silence a
+// small ripple says that it still listens.
+function voiceLines(levels, now, count = 18) {
+  const half = (count - 1) / 2;
+  return Array.from({ length: count }, (_, i) => {
+    const out = Math.abs(i - half) / half;
+    const at = out * (levels.length - 1);
+    const low = Math.floor(at);
+    const level =
+      levels[low] +
+      ((levels[low + 1] ?? levels[low]) - levels[low]) * (at - low);
+    const heard = Math.max(0, (level - 0.14) / 0.86);
+    const wobble = 0.78 + 0.22 * Math.sin(now / 90 + i * 1.7);
+    const ripple = 0.14 + 0.04 * Math.sin(now / 420 - i * 0.6);
+    return Math.min(1, Math.max(ripple, heard * wobble * (1 - 0.3 * out)));
+  });
+}
+// The pen's round: it writes its line, holds, and goes back as the line
+// fades. How much is written, how far back it is, and how clear the line is.
+const penRound = 2100;
+function penAt(ms) {
+  const t = ms % penRound;
+  const share = (from, long) => Math.min(1, Math.max(0, (t - from) / long));
+  const smooth = (v) => v * v * (3 - 2 * v);
+  const wrote = share(0, 1300);
+  return {
+    drawn: (wrote + smooth(wrote)) / 2,
+    back: smooth(share(1560, 440)),
+    ink: 1 - share(1500, 300),
+  };
+}
+
 function barMotion(bar, send) {
   const stage = bar.parentElement,
     form = bar.querySelector("#command"),
     details = bar.querySelector("#details"),
     go = bar.querySelector("#go"),
     activity = bar.querySelector("#activity"),
+    edge = stage.querySelector("#edge"),
     close = stage.querySelector("#close");
+  const lines = voiceLines(Array(5).fill(0), 0).map(() =>
+    stage.querySelector("#lines").appendChild(document.createElement("i")),
+  );
+  const long = lines.map(() => 0.14);
+  const [line, pen] = bar.querySelector(".pen").children;
+  const path = line.getTotalLength();
+  function write({ drawn, back, ink }) {
+    const at = line.getPointAtLength(path * (back ? 1 - back : drawn));
+    const lift = 2.5 * Math.sin(Math.PI * back);
+    line.style.strokeDasharray = `${path * drawn} ${path + 2}`;
+    line.style.opacity = drawn < 0.01 ? 0 : ink;
+    pen.setAttribute("transform", `translate(${at.x} ${at.y - lift})`);
+  }
+  write({ drawn: 1, back: 0, ink: 1 });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const tide = new TideMotion();
   const paths = [".back", ".mid", ".front"].map((name) =>
@@ -147,7 +195,8 @@ function barMotion(bar, send) {
     state = "input",
     changed = 0,
     last = 0,
-    level = 0;
+    level = 0,
+    heard = Array(5).fill(0);
   let frame,
     target,
     size,
@@ -158,7 +207,8 @@ function barMotion(bar, send) {
     hot = false,
     away,
     visible = false,
-    covered = false;
+    covered = false,
+    steady = 0; // until then it takes a new size at once
   function queue() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
@@ -166,8 +216,10 @@ function barMotion(bar, send) {
     if (!anchor) return;
     // Natural size, independent of the animated clip. Never scale glyphs.
     const row = (state === "input" ? form : details).getBoundingClientRect();
-    const width = Math.ceil(row.width),
-      height = Math.ceil(row.height);
+    // Measured as it is at rest: while it pops up, the pill is drawn smaller.
+    const scale = Number(getComputedStyle(bar).scale) || 1;
+    const width = Math.ceil((row.width / scale).toFixed(2)),
+      height = Math.ceil((row.height / scale).toFixed(2));
     if (target?.width === width && target.height === height) return;
     target = { width, height };
     queue();
@@ -192,7 +244,7 @@ function barMotion(bar, send) {
   function draw(now) {
     frame = null;
     if (!anchor || !target) return;
-    const jump = !size || reduced.matches || !visible;
+    const jump = !size || reduced.matches || !visible || now < steady;
     if (jump) {
       size = { ...target };
       spring.stop();
@@ -207,6 +259,8 @@ function barMotion(bar, send) {
       bar.style.width = size.width + "px";
       bar.style.height = size.height + "px";
     }
+    edge.style.width = size.width + "px";
+    edge.style.height = size.height + "px";
     // The submit circle keeps to the right edge, and moves with it into Stop.
     go.style.setProperty("--edge", size.width - form.offsetWidth + "px");
     // Use the same frame for input and the review anchor. Native window
@@ -249,9 +303,14 @@ function barMotion(bar, send) {
         level,
       );
     last = moving ? now : 0;
-    // The level bars follow the microphone while Scend listens.
+    // The lines follow the microphone: up at once, down more slowly.
     if (state === "listening")
-      water.style.setProperty("--voice", Math.min(1, level).toFixed(2));
+      voiceLines(heard, moving ? now : 0).forEach((want, i) => {
+        long[i] += (want - long[i]) * (want > long[i] ? 0.5 : 0.18);
+        const inset = (10 * (1 - long[i])).toFixed(2);
+        lines[i].style.clipPath = `inset(${inset}px 0 round 1.2px)`;
+      });
+    if (moving && state === "drawing") write(penAt(now - changed));
     if (state !== "input") {
       waves.forEach(({ el, shift }, i) =>
         el.setAttribute(
@@ -280,6 +339,7 @@ function barMotion(bar, send) {
     activity.inert = input || !show || review;
     bar.classList.toggle("visible", show);
     fit();
+    if (ready && !input) reveal();
     queue();
   }
   // Hold each item at its previous centre as the row reflows. Animate
@@ -399,17 +459,67 @@ function barMotion(bar, send) {
       showClose();
       queue();
     });
+  // Held clear until the task can show. Then the bar pops up in place and a
+  // light runs once round its edge.
+  // A task sent from the app. The pill stays clear until it shows that task:
+  // the box it starts from is wider, and would be seen shrinking.
+  let arriving = false,
+    ready = false,
+    revealTimer;
+  function arrive(wait) {
+    if (wait) {
+      ready = false;
+      clearTimeout(revealTimer);
+      arriving = true;
+      bar.classList.add("arriving");
+      return;
+    }
+    if (!arriving || ready) return;
+    ready = true;
+    // A task that never started leaves the box, which must come back.
+    revealTimer = setTimeout(reveal, 600);
+    if (state !== "input") reveal();
+  }
+  function reveal() {
+    clearTimeout(revealTimer);
+    arriving = ready = false;
+    bar.classList.remove("arriving");
+    if (!visible || covered) return;
+    steady = performance.now() + 450;
+    size = null;
+    fit();
+    if (!reduced.matches) {
+      bar.animate([{ scale: 0.85 }, { scale: 1 }], {
+        duration: 320,
+        easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
+      });
+      bar.animate([{ opacity: 0 }, { opacity: 1 }], 110);
+      edge.firstElementChild.animate(
+        [
+          { opacity: 1, strokeDasharray: "0 200", strokeDashoffset: 0 },
+          { opacity: 1, strokeDasharray: "26 200", strokeDashoffset: -37 },
+          { opacity: 1, strokeDasharray: "0 200", strokeDashoffset: -100 },
+        ],
+        { duration: 1000, delay: 120, easing: "ease-in-out" },
+      );
+    }
+    queue();
+  }
   return {
     update,
     hover,
+    arrive,
     label,
     anchor(data) {
       anchor = data;
       position();
     },
-    volume(v) {
+    volume(v, levels) {
       level = v;
+      heard = levels ?? heard.map(() => 0);
+      if (reduced.matches) queue();
     },
   };
 }
-if (typeof module !== "undefined") module.exports = { Spring, TideMotion };
+if (typeof module !== "undefined")
+  module.exports = { Spring, TideMotion, voiceLines, penAt, penRound };

@@ -48,6 +48,8 @@ class Vercel extends WhisperGateway {
 }
 
 class CustomGateway extends WhisperGateway {
+  // Streamed where the gateway can (chat-completions.js).
+  static stream = "try";
   static label = "Custom gateway";
 
   constructor(key, options, request) {

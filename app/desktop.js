@@ -170,9 +170,8 @@ $("ask").onsubmit = async (e) => {
   notice();
   try {
     const request = $("task").value;
-    const { x, y, width, height } = $("ask").getBoundingClientRect();
     if (
-      (await scend.invoke("startTask", request, { x, y, width, height })) &&
+      (await scend.invoke("startTask", request)) &&
       !$("home").hidden &&
       $("task").value === request
     ) {

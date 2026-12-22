@@ -1,7 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { barState, outcomeLabel, isProgress } = require("../app/bar-state");
-const { Spring, TideMotion } = require("../app/bar-motion");
+const {
+  barState,
+  outcomeLabel,
+  isProgress,
+  isWaiting,
+  writingStep,
+} = require("../app/bar-state");
+const { Spring, TideMotion, voiceLines, penAt } = require("../app/bar-motion");
 const { translate } = require("../app/i18n");
 const { wave, smallTide, smoothWave, barTide } = require("../app/tide");
 test("active work wins over stale voice, pause and completion events", () => {
@@ -163,4 +169,35 @@ test("the bar's Tide waves are smooth, wide and loop without a seam", () => {
   // It reaches one repeat past the right edge (224 + 160).
   const end = d.match(/ ([\d.]+) [\d.]+ V200 H-64 Z$/);
   assert(Number(end[1]) >= 384);
+});
+
+test("Drawing shows while the drawing is written or drawn, not while it thinks", () => {
+  const during = (tool) =>
+    barState({ busy: true, progress: writingStep(tool) });
+  assert.equal(during("annotate"), "drawing");
+  assert.equal(during("desktop"), "working");
+  for (const tool of ["plan", "", undefined])
+    assert.equal(during(tool), "thinking");
+  assert(isWaiting("Thinking…"));
+  assert(isWaiting("Looking…"));
+  assert(!isWaiting("Waiting for Cua Driver…"));
+});
+
+test("the lines follow the voice, and ripple a little in silence", () => {
+  const quiet = voiceLines(Array(5).fill(0.14), 500);
+  assert.equal(quiet.length, 18);
+  assert(quiet.every((h) => h > 0.05 && h < 0.25));
+  assert.notDeepEqual(quiet, voiceLines(Array(5).fill(0.14), 900));
+  // A low voice moves the middle, not the ends.
+  const low = voiceLines([1, 0.8, 0.14, 0.14, 0.14], 500);
+  assert(low[8] > 0.5 && low[0] < 0.25 && low[17] < 0.25);
+  assert(voiceLines(Array(5).fill(9), 0).every((h) => h <= 1));
+});
+
+test("the pen writes its line, then goes back as the line fades", () => {
+  assert.deepEqual(penAt(0), { drawn: 0, back: 0, ink: 1 });
+  assert.deepEqual(penAt(1400), { drawn: 1, back: 0, ink: 1 });
+  const { drawn, back, ink } = penAt(2099);
+  assert(drawn === 1 && back > 0.99 && ink === 0);
+  assert.equal(penAt(2100).drawn, 0);
 });

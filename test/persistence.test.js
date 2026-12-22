@@ -196,6 +196,61 @@ const together = (...messages) => ({
   tool_calls: messages.flatMap((m) => m.tool_calls),
 });
 
+test("a long task outlives one refused request, and the log keeps the reason", async (t) => {
+  for (const refusals of [1, 9]) {
+    const dir = tmp(t);
+    const store = new p.TaskStore(dir);
+    const f = fixture(t, store, [
+      call("plan", { conditions: ["Paint is open"] }),
+      call("desktop", click),
+      text("Done."),
+    ]);
+    f.judge.push({ met: true, evidence: "Paint" });
+    f.client.key = "sk-secret";
+    const { request } = f.client;
+    let tries = 0;
+    f.client.request = (url, options) => {
+      if (f.seen.main !== 1 || tries >= refusals) return request(url, options);
+      tries++;
+      return Response.json(
+        {
+          error: {
+            message:
+              'Can\'t read the call \'type\' for sk-secret in data:image/jpeg;base64,AA== at "Dear Ann": {"text":"private',
+          },
+        },
+        { status: 400 },
+      );
+    };
+    await f.client.ask("open Paint");
+    const log = fs
+      .readdirSync(dir)
+      .filter((n) => n.endsWith(".jsonl"))
+      .map((n) => fs.readFileSync(path.join(dir, n), "utf8"))
+      .join("")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .filter((e) => e.type === "refused");
+    assert.equal(log[0].status, 400);
+    assert.equal(
+      log[0].why,
+      "Can't read the call [quoted] for [key] in [picture] at [quoted]: [quoted]",
+    );
+    if (refusals === 1) {
+      assert.deepEqual(f.errors, []);
+      assert.equal(f.acts.length, 1);
+      assert.equal(f.done.length, 1);
+    } else {
+      // The same way again, then as a whole reply, then no more.
+      assert.equal(tries, 3);
+      assert.equal(log.length, 3);
+      assert.equal(f.acts.length, 0);
+      assert.match(f.errors[0], /returned 400/);
+    }
+  }
+});
+
 test("calls of one reply run in order until one needs a new look", async (t) => {
   for (const [pending, expected] of [
     [() => false, [100, 200, 300]],

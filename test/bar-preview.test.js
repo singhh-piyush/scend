@@ -213,6 +213,9 @@ test("the microphone reports real audio readiness and stops on an invalid frame"
   assert.equal(elements.get("state").textContent, "Starting mic…");
   processor().port.onmessage({ data: new ArrayBuffer(960) });
   assert.equal(elements.get("state").textContent, "Listening");
+  // Lines that move take the place of the word, which stays for readers.
+  assert.equal(elements.get("lines").hidden, false);
+  assert(elements.get("state").classList.contains("unseen"));
   processor().port.onmessage({ data: new ArrayBuffer(2) });
   assert.deepEqual(sent.at(-1), ["stop", "microphone"]);
 });
@@ -459,6 +462,20 @@ test("progress keeps the compact state and clears on the next turn", async () =>
   await ui("busy", false);
   await ui("busy", true);
   assert.equal(read("message"), "");
+});
+test("Drawing leaves the bar once Scend waits for the model again", async () => {
+  const { elements, ui } = loadBar();
+  const word = () => elements.get("state").textContent;
+  await ui("busy", true);
+  await ui("status", "Thinking…");
+  await ui("writing", "plan");
+  assert.equal(word(), "Thinking");
+  await ui("writing", "annotate");
+  assert.equal(word(), "Drawing");
+  await ui("progress", { action: "annotate", index: 1 });
+  assert.equal(word(), "Drawing");
+  await ui("status", "Looking…");
+  assert.equal(word(), "Thinking");
 });
 test("Auto mode shows nothing on the bar", async () => {
   const { elements, ui } = loadBar({ prefs: { reviewMode: "auto" } });
