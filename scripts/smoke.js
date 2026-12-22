@@ -2008,13 +2008,15 @@ app
     ipcMain.removeHandler("permissions");
     let mic = "settings";
     let prompts = 0;
+    let input = "ready";
     ipcMain.handle("permissions", (_, action) => {
+      if (action === "input") throw Error("Test driver is down.");
       if (action === "mic") {
         prompts++;
         mic = "ready";
       }
       return {
-        input: "ready",
+        input,
         screen: "ready",
         mic,
         detail: "Test device",
@@ -2035,6 +2037,33 @@ app
     );
     assert.equal(prompts, 1);
     console.log("Microphone permission request and revocation refresh passed");
+    // One failed check says so on its own row and leaves the others alone.
+    input = "test";
+    mic = "ready";
+    await run("refreshPermissions()");
+    await check(
+      '$("inputState").dataset.state === "unknown" && $("inputHelp").hidden && $("inputProblem").hidden',
+    );
+    await run('$("inputPerm").click()');
+    await check(
+      '$("inputState").dataset.state === "problem" && $("inputProblem").textContent.startsWith("Test driver is down.") && !$("inputHelp").hidden && $("screenState").dataset.state === "ready" && $("micProblem").hidden && $("permissionStatus").textContent.includes("1 of 3")',
+    );
+    input = "ready";
+    await run("refreshPermissions()");
+    await check(
+      '$("inputProblem").hidden && $("permissionStatus").textContent === "Access is ready."',
+    );
+    await run(
+      '$("navStudio").dispatchEvent(new PointerEvent("pointerover", { bubbles: true }))',
+    );
+    await check(
+      '$("tooltip").matches(":popover-open") && $("tooltip").textContent.includes("its own window")',
+    );
+    await run('$("navStudio").dispatchEvent(new Event("wheel"))');
+    await check('!$("tooltip").matches(":popover-open")');
+    mic = "settings";
+    await run("refreshPermissions()");
+    console.log("Single access checks and tooltips passed");
     await run('setUiLanguage("ko-KR"); refreshVoice(); refreshPermissions()');
     await check(
       'document.documentElement.lang==="ko" && $("micPerm").textContent==="설정 ↗"',

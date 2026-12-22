@@ -1,0 +1,27 @@
+/* The tooltip (tips.js), in the opposite tone to the window. */
+#tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: 260px;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fg);
+  color: var(--bg);
+  font: 450 var(--text-13) / 1.4 var(--font-sans);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.14s ease-out;
+}
+#tooltip b {
+  display: block;
+  font-weight: 600;
+}
+@starting-style {
+  #tooltip:popover-open {
+    opacity: 0;
+  }
+}

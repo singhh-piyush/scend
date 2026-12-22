@@ -237,7 +237,7 @@ app
         `[
           getComputedStyle($("reviewMode")).color,
           getComputedStyle($("autoHint")).color,
-          getComputedStyle($("tabAccess"), "::after").backgroundColor,
+          getComputedStyle($("tabAccess").querySelector(".riskMark svg")).stroke,
           getComputedStyle($("homeReview")).color,
           $("autoHint").offsetHeight > 0,
           $("homeReview").textContent,

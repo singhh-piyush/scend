@@ -6,6 +6,8 @@ let catalog,
   running = false;
 const call = window.studio;
 const views = ["overview", "apps", "tools"];
+for (const [name, layer] of Object.entries(smallTide))
+  document.querySelector(".tide ." + name).setAttribute("d", layer.d);
 function status(text) {
   $("status").textContent = text;
 }
@@ -110,7 +112,7 @@ async function load(next) {
     $("connection").textContent = "Connected";
     $("connection").classList.add("online");
     $("version").textContent = "Cua Driver " + catalog.version;
-    $("tools").textContent = "Advanced tools · " + catalog.tools.length;
+    $("toolsName").textContent = "Advanced tools · " + catalog.tools.length;
     $("hint").textContent =
       (catalog.themeError ? "Cursor theme didn’t load. " : "") +
       ({

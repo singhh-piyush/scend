@@ -46,15 +46,25 @@ function summaries() {
       auto: "Auto mode",
     }[prefs.reviewMode],
   );
-  $("homeModel").textContent = model;
-  $("homeReview").textContent = level;
+  iconText($("homeModel"), "cloud", model);
+  $("homeModel").dataset.tip = tr("Change the model.");
+  iconText(
+    $("homeReview"),
+    { everything: "ask", risky: "shield", auto: "risk" }[prefs.reviewMode],
+    level,
+  );
+  $("homeReview").dataset.tip = tr(
+    prefs.reviewMode === "auto"
+      ? "Auto mode: Scend clicks, types and sends without asking."
+      : "Change when Scend asks.",
+  );
   $("shell").classList.toggle("auto", prefs.reviewMode === "auto");
   // Voice sends the screen as Live video or as screenshots. The bar keeps
   // only its state word, so this is where the mode is shown.
   const mode = screenMode(prefs);
   $("homeScreen").hidden = !prefs.configured;
-  $("homeScreen").textContent = tr(mode);
-  $("homeScreen").title = tr(
+  iconText($("homeScreen"), "eye", tr(mode));
+  $("homeScreen").dataset.tip = tr(
     mode === "Live screen"
       ? "About 1 screenshot a second"
       : "Screenshots when needed",
@@ -98,7 +108,19 @@ function renderTasks(entries, result) {
       .join(" · ");
     row.className = "taskRow";
     row.classList.toggle("complete", complete);
-    row.append(name, by, meta);
+    const kind = {
+      click: "click",
+      type: "keyboard",
+      press: "keyboard",
+      scroll: "scroll",
+      label: "label",
+      open: "window",
+      launch: "window",
+      copy_region: "picture",
+      line: "draw",
+      box: "draw",
+    }[step];
+    row.append(icon(kind || "steps"), name, by, meta);
     return row;
   });
   $("tasks").replaceChildren(...rows);
@@ -161,6 +183,9 @@ function updateSubmit() {
   $("micIcon").hidden = text;
   $("sendIcon").hidden = !text;
   $("submitTask").setAttribute("aria-label", tr(text ? "Run task" : "Speak"));
+  $("submitTask").dataset.tip = tr(
+    text ? "Or press Enter." : "Talk instead of typing.",
+  );
 }
 $("task").oninput = updateSubmit;
 $("ask").onsubmit = async (e) => {
@@ -191,7 +216,8 @@ $("homeReview").onclick = () => goTo("Access");
 document.onkeydown = (e) => {
   if (e.isComposing) return;
   if (e.ctrlKey && e.key.toLowerCase() === "q") scend.send("quit");
-  if (e.key === "Escape") {
+  // Escape in an open menu only closes the menu.
+  if (e.key === "Escape" && !document.querySelector("select:open")) {
     if (setupActive()) {
       if (!$("setupBack").hidden) $("setupBack").click();
     } else if (!$("settings").hidden) home();
