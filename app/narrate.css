@@ -47,6 +47,16 @@ body {
 .lines {
   position: relative;
 }
+/* An answer on its way from the bar to an empty spot. */
+.ball {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(128 128 128 / 0.28);
+  pointer-events: none;
+}
 .moves .ln > span {
   display: inline-block;
 }
