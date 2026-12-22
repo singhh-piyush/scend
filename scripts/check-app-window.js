@@ -37,6 +37,8 @@ fs.writeFileSync(
   }),
 );
 // Hosted Windows turns animations off, which would skip the ones checked here.
+// The pages ask Chromium, the main process asks Windows.
+app.commandLine.appendSwitch("force-prefers-no-reduced-motion");
 systemPreferences.getAnimationSettings = () => ({
   shouldRenderRichAnimation: true,
   scrollAnimationsEnabledBySystem: true,
