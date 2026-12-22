@@ -13,8 +13,10 @@
 - A mark is lighter: a thin outline without a fill, and a short arrow that stops at the edge of an icon instead of on top of it. Labels keep off what is on the screen when there is room, and have no arrow when they are right beside the thing. "Point at…" uses the same arrow.
 - Marks Scend adds by itself go when you ask the next thing, when it starts to click or type, or when their window closes.
 - A mark lands on the words it is about. When the model's box was a line or a few words off, Scend kept that box although it had read the right words close by. It now puts the mark on the words. If a mark lies on text and the model didn't say which words it means, Scend asks it once.
-- Labels you asked for on something in an app go when Scend scrolls, when it starts to click or type for a later request, or when it points at something new. Drawings stay until you close them.
+- Labels you asked for on something in an app go when Scend scrolls, when it starts to click or type for a later request, or when it points at something new. They also go when their window shows another tab or page (Windows). Drawings stay until you close them.
 - The answer under the bar goes when you ask the next thing. It used to stay through one more task, so it could look like an answer about the wrong thing.
+- A task that stops by itself says why under the bar. It only said "Stopped" there. Task logs also note what paused a task.
+- A tool call that names a driver session or a file path is still refused, but it no longer ends the whole task. The model is told and takes another way.
 - After you stop or pause a task, or after a while without one, the model still knows what the last task was. Ask "what were you doing" and it can say. This goes only to the service that had the task.
 - A mark no longer lands in the wrong place when the model gives its position in pixels.
 - Scend no longer holds a stroke because its own cursor is still arriving near it. On Windows it compares the target without the cursor. Anything else that changed there still holds the stroke.

@@ -78,9 +78,21 @@ test("reject nested session, file, foreground and scope overrides before approva
         new AbortController().signal,
         assert.fail,
       ),
-      /background actions|other sessions/,
+      /background actions|session names and file paths/,
     );
   }
+});
+test("a refused session name or file path lets the model take another way", async () => {
+  for (const args of [{ session: "other" }, { out_file: "C:/a.txt" }])
+    await assert.rejects(
+      modelTool(
+        { connect: async () => tools, call: assert.fail },
+        request({ ...valid, ...args }),
+        new AbortController().signal,
+        assert.fail,
+      ),
+      { code: "CALL_REJECTED" },
+    );
 });
 test("Stop during approval prevents native dispatch", async () => {
   const c = new AbortController();

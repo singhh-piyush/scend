@@ -2101,6 +2101,7 @@ function stop(message = "") {
           .join(" ") || "unknown");
   clearPaused();
   if (journal.active?.provider === "mcp") mcpStopped?.();
+  const working = !!journal.active;
   if (journal.active) homeResult = String(message || "");
   endTask(stopReason(message));
   studio.cancel();
@@ -2124,6 +2125,9 @@ function stop(message = "") {
   globalShortcut.unregister("Escape");
   ui("reset");
   status(message);
+  // A task that ends by itself says why. The bar only has room for "Stopped".
+  if (working && message && message !== tr("Stopped"))
+    showReply(message, true).catch(() => {});
 }
 function listeningTip() {
   if (targetWindow) return "Scend · Microphone and reviewed window controls";
@@ -2213,6 +2217,8 @@ function yieldTask(reason) {
   if (paused) return;
   const steps = journal.active?.steps || [];
   const previous = { goal: resumedGoal || goal, steps };
+  if (journal.active)
+    journal.active.reason = String(reason || "Paused · Esc").slice(0, 160);
   endTask("Paused");
   if (live) live.interrupt();
   else cancel();
@@ -2845,6 +2851,7 @@ const drawing = new Drawing({
     const rect = front.windowRect(id);
     return rect && toDip(rect);
   },
+  windowTitle: (id) => front.windowInfo(id)?.title,
   windowGone: (id) => front.windowInfo(id) === null,
   // The person's own words, without what Scend adds to them.
   request: () =>
@@ -2931,9 +2938,15 @@ async function narrate(step) {
 // answers still shows something. It stays, so a later request can change
 // it ("make it bigger"), until the model removes it or the person closes it.
 // A task that narrated already said what it had to.
-async function showReply(message) {
+async function showReply(message, always = false) {
   const text = clean(message, 360);
-  if (!text || narrated || pillAnchor.isDestroyed() || !bar.isVisible()) return;
+  if (
+    !text ||
+    (narrated && !always) ||
+    pillAnchor.isDestroyed() ||
+    !bar.isVisible()
+  )
+    return;
   const win = await narrationWindow();
   if (!win || busy) return;
   replyGoes = null;

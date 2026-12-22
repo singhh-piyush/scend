@@ -736,3 +736,18 @@ test("a place on words without saying which is sent back once", async () => {
   d.drawing.begin();
   await assert.rejects(d.run(mark("a")), /not drawn/);
 });
+
+test("a mark goes when its window shows another page or tab", async () => {
+  let title = "Futurama - Chrome";
+  const d = desktop({
+    controls: () => [control("Save", 100, 200)],
+    windowTitle: () => title,
+  });
+  await d.run({ kind: "arrow", id: "a", label: "Here", target: "Save" });
+  title = "(2) Futurama - Chrome";
+  d.drawing.look();
+  assert.equal(d.drawing.size, 1, "only a count of new messages");
+  title = "Words - Chrome";
+  d.drawing.look();
+  assert.equal(d.drawing.size, 0);
+});

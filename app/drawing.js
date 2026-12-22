@@ -48,6 +48,12 @@ function names(text) {
     );
   return [...new Set([full, short])].filter(Boolean);
 }
+// A window's title without what changes while the page stays: a count of new
+// messages, or a mark for unsaved work.
+const pageOf = (title) =>
+  String(title || "")
+    .replace(/^(?:\(\d+\+?\)|[*●•])\s*/u, "")
+    .trim();
 const beside = (area, b) =>
   b.x < area.x + area.w + 40 &&
   b.x + b.w > area.x - 40 &&
@@ -637,6 +643,7 @@ class Drawing {
       window,
       at: centre(rect),
       frame: this.desktop.windowRect(window),
+      page: pageOf(this.desktop.windowTitle?.(window)),
       covered: 0,
     };
     return {
@@ -945,6 +952,12 @@ class Drawing {
       const a = m.anchor;
       if (!a) continue;
       const frame = this.desktop.windowRect(a.window);
+      // Another tab or page: what the mark was about isn't there any more.
+      const page = a.page && pageOf(this.desktop.windowTitle?.(a.window));
+      if (page && page !== a.page) {
+        old.push(id);
+        continue;
+      }
       const stays = !loose(m);
       if (stays && !frame) {
         if (this.desktop.windowGone?.(a.window)) old.push(id);
