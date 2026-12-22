@@ -142,14 +142,22 @@ h1 {
   transition: top 0.45s var(--ease-out-expo);
 }
 /* Auto mode is marked wherever approvals show: here, on Home, in Control. */
-.auto #tabAccess::after {
-  content: "";
+.riskMark,
+.out {
+  display: flex;
   flex: none;
-  width: 8px;
-  height: 8px;
   margin-left: auto;
-  border-radius: 50%;
-  background: var(--quit);
+}
+#shell:not(.auto) .riskMark {
+  display: none;
+}
+.riskMark {
+  color: var(--quit);
+}
+.riskMark svg,
+.out svg {
+  width: 16px;
+  height: 16px;
 }
 .auto #homeReview {
   color: var(--quit);
@@ -310,6 +318,13 @@ h1 {
 .taskRow span {
   flex: none;
 }
+.taskRow svg {
+  flex: none;
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
 .taskRow small,
 .taskRow time {
   font-size: var(--text-13);
@@ -377,6 +392,12 @@ h1 {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+#chips svg {
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  vertical-align: -3px;
 }
 #chips button {
   border-radius: 16px;
@@ -491,7 +512,18 @@ h1 {
   opacity: 0.5;
   cursor: default;
 }
+#levels label > svg,
+#setupGroups svg {
+  flex: none;
+}
+#levels label > span {
+  flex: 1;
+}
+#levels [data-icon="risk"] > svg {
+  color: var(--quit);
+}
 #settings #levels input {
+  order: 1;
   flex: none;
   width: 16px;
   height: 16px;
@@ -554,10 +586,17 @@ h1 {
     padding: 0;
     height: 44px;
   }
-  .auto #tabAccess::after {
+  .riskMark,
+  .out {
     position: absolute;
-    top: 8px;
-    right: 8px;
+    top: 5px;
+    right: 3px;
+  }
+  .riskMark svg,
+  .out svg {
+    width: 12px;
+    height: 12px;
+    stroke-width: 2.4;
   }
   #setupProgress li {
     font-size: 0;

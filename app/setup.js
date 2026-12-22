@@ -188,7 +188,8 @@ async function goTo(name) {
 }
 for (const tab of [...Object.keys(pages), "Find"])
   $("tab" + tab).onclick = () => goTo(tab);
-$("navStudio").onclick = () => scend.invoke("studio").catch(fail);
+for (const id of ["navStudio", "studio", "inputHelp"])
+  $(id).onclick = () => scend.invoke("studio").catch(fail);
 
 // A hint waits behind its row's name. Hints about what is shared or risked
 // have no .tip and always show.
@@ -859,49 +860,118 @@ $("remove").onclick = () => {
 function isReady(name, state) {
   return state === "ready" || (state === "test" && tested.has(name));
 }
-let accessFailed = false;
+// What went wrong with each check, and the check that is running now.
+const accessNames = ["input", "screen", "mic"];
+const accessProblems = {};
+let checkingNow = null;
 async function refreshPermissions() {
+  const before = prefs.permissions || {};
   const p = await scend.invoke("permissions");
   prefs.permissions = p;
+  // Fixed in the system's own settings.
+  for (const name of accessNames)
+    if (
+      p[name] === "ready" ||
+      (before[name] === "settings" && p[name] !== before[name])
+    )
+      delete accessProblems[name];
+  showAccess();
+  buttons();
+}
+function accessState(name) {
+  const state = prefs.permissions[name];
+  if (checkingNow === name) return "checking";
+  if (
+    accessProblems[name] ||
+    ["settings", "restricted", "help"].includes(state)
+  )
+    return "problem";
+  return isReady(name, state) ? "ready" : "unknown";
+}
+// Every check is always listed, with its result and its own button.
+function showAccess() {
+  const p = prefs.permissions;
   $("inputName").textContent = tr("Desktop control");
-  $("inputDetail").textContent = tr(p.detail);
+  $("inputDetail").textContent = [tr("Clicks and types for you."), tr(p.detail)]
+    .filter(Boolean)
+    .join(" ");
   $("screenDetail").textContent = tr(
     p.screenDetail || "See what’s on your screen.",
   );
-  for (const name of ["input", "screen", "mic"]) {
-    const ready = isReady(name, p[name]);
+  const states = accessNames.map(accessState);
+  accessNames.forEach((name, i) => {
+    const state = states[i];
+    const mark = $(name + "State");
+    if (mark.dataset.state !== state) {
+      mark.dataset.state = state;
+      mark.replaceChildren(icon(state));
+    }
+    $(name + "Word").textContent = tr(
+      {
+        checking: "Checking…",
+        problem: p[name] === "settings" ? "Turned off" : "Needs attention",
+        ready: "Ready",
+        unknown: "Not checked yet",
+      }[state],
+    );
+    $(name + "Problem").textContent = accessProblems[name] || "";
+    $(name + "Problem").hidden = !accessProblems[name];
     const button = $(name + "Perm");
     button.disabled =
       checking || p[name] === "ready" || p[name] === "restricted";
-    button.textContent = ready
-      ? tr(p[name] === "test" ? "Test again" : "Ready")
-      : p[name] === "settings"
-        ? tr("Settings ↗")
-        : p[name] === "restricted"
-          ? tr("Restricted")
-          : p[name] === "help"
-            ? tr("Set up ↗")
-            : p[name] === "allow"
-              ? tr("Allow ↗")
-              : tr("Test");
-  }
-  const desktopReady = isReady("input", p.input) && isReady("screen", p.screen);
-  // One row until something needs the person.
-  const names = ["input", "screen", "mic"];
-  $("accessRows").hidden =
-    !accessFailed && names.every((name) => ["ready", "test"].includes(p[name]));
+    button.textContent = tr(
+      {
+        settings: "Settings ↗",
+        restricted: "Restricted",
+        help: "Set up ↗",
+        allow: "Allow ↗",
+        ready: "Ready",
+      }[p[name]] ||
+        (tested.has(name) || accessProblems[name] ? "Test again" : "Test"),
+    );
+  });
+  // Apps and tools shows whether the driver behind desktop control runs.
+  $("inputHelp").hidden = !accessProblems.input || !!prefs.gnome;
+  const count = (state) => states.filter((s) => s === state).length;
   $("permissionStatus").textContent = checking
     ? tr("Checking access…")
-    : $("accessRows").hidden && !desktopReady
-      ? tr("Not checked yet")
-      : desktopReady
+    : count("problem")
+      ? tr("Needs attention: {count} of {total}", {
+          count: count("problem"),
+          total: states.length,
+        })
+      : count("ready") === states.length
         ? tr("Access is ready.")
-        : isReady("input", p.input)
-          ? tr("Allow screen access.")
-          : isReady("screen", p.screen)
-            ? tr("Allow desktop control.")
-            : tr("Allow screen and desktop control.");
-  buttons();
+        : count("ready")
+          ? tr("{count} of {total} ready", {
+              count: count("ready"),
+              total: states.length,
+            })
+          : tr("Not checked yet");
+}
+// What to do about a failed check, in place of the system's own words where
+// those don't help.
+function accessAdvice(name, error) {
+  if (name === "mic") {
+    const known = {
+      NotFoundError: "No microphone found. Plug one in, then test again.",
+      NotReadableError:
+        "Another app may be using the microphone. Close it, then test again.",
+      NotAllowedError:
+        prefs.platform === "win32" &&
+        "Turn on the mic in Windows Settings, then come back.",
+    }[error.name];
+    if (known) return tr(known);
+  }
+  return [
+    tr(message(error)),
+    name === "input" &&
+      !prefs.gnome &&
+      tr("Restart Scend and test again. Apps and tools shows the connection."),
+    name === "screen" && !prefs.gnome && tr("Restart Scend, then test again."),
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 async function checkPermission(name) {
   if (prefs.permissions[name] === "help") {
@@ -944,12 +1014,7 @@ async function checkPermission(name) {
       e.name === "NotAllowedError"
     )
       await scend.invoke("permissions", name);
-    throw Error(
-      tr("{permission} access failed. {error}", {
-        permission: tr(name === "mic" ? "Microphone" : "Screen"),
-        error: message(e),
-      }),
-    );
+    throw e;
   }
 }
 async function checkAccess(names, recheck = false) {
@@ -959,67 +1024,66 @@ async function checkAccess(names, recheck = false) {
   warning();
   $("checkAll").disabled = true;
   for (const tab of Object.keys(pages)) $("tab" + tab).disabled = true;
-  const errors = [];
+  let failed;
   const checked = new Set();
   try {
     await refreshPermissions();
     for (const name of names) {
       if ($("settings").hidden) break;
       if (checked.has(name)) continue;
-      if (
-        isReady(name, prefs.permissions[name]) &&
-        !(recheck && prefs.permissions[name] === "test")
-      )
-        continue;
-      if (prefs.permissions[name] === "help" && names.length > 1) {
-        errors.push(
-          tr(
-            name === "input"
-              ? prefs.permissions.detail
-              : prefs.permissions.screenDetail,
-          ),
-        );
+      const state = prefs.permissions[name];
+      if (isReady(name, state) && !(recheck && state === "test")) continue;
+      // Its row already says what to set up. Only its own button opens help.
+      if (state === "help" && names.length > 1) continue;
+      delete accessProblems[name];
+      if (prefs.gnome && name !== "mic") {
+        checked.add("input").add("screen");
+        const other = name === "input" ? "screen" : "input";
+        delete accessProblems[other];
+        tested.delete(other);
+      }
+      if (state === "restricted") {
+        accessProblems[name] = tr("Your system blocks this.");
         continue;
       }
+      tested.delete(name);
+      checkingNow = name;
+      showAccess();
       try {
-        if (prefs.gnome && name !== "mic") checked.add("input").add("screen");
-        if (prefs.permissions[name] === "restricted") {
-          errors.push(tr("Your system blocks this."));
-          continue;
-        }
-        tested.delete(name);
-        if (prefs.gnome && name !== "mic")
-          tested.delete(name === "input" ? "screen" : "input");
         await checkPermission(name);
       } catch (e) {
-        errors.push(tr(message(e)));
+        accessProblems[name] = accessAdvice(name, e);
       }
     }
   } catch (e) {
-    errors.push(tr(message(e)));
+    failed = e;
   } finally {
     checking = false;
-    accessFailed = errors.length > 0;
+    checkingNow = null;
     $("checkAll").disabled = false;
     for (const tab of Object.keys(pages)) $("tab" + tab).disabled = false;
     buttons();
-    await refreshPermissions().catch((e) => errors.push(tr(message(e))));
+    await refreshPermissions().catch((e) => (failed ||= e));
   }
-  const ready = names.every((name) => isReady(name, prefs.permissions[name]));
   if (
-    !ready &&
     names.includes("mic") &&
     prefs.platform === "win32" &&
-    !errors.length
-  )
-    errors.push(tr("Turn on the mic in Windows Settings, then come back."));
-  if (errors.length) warning(errors.join(" "));
-  return ready && errors.length === 0;
+    prefs.permissions.mic === "settings"
+  ) {
+    accessProblems.mic = tr(
+      "Turn on the mic in Windows Settings, then come back.",
+    );
+    showAccess();
+  }
+  if (failed) warning(tr(message(failed)));
+  return (
+    !failed && names.every((name) => isReady(name, prefs.permissions[name]))
+  );
 }
-for (const name of ["input", "screen", "mic"]) {
+for (const name of accessNames) {
   $(name + "Perm").onclick = () => checkAccess([name], true);
 }
-$("checkAll").onclick = () => checkAccess(["input", "screen", "mic"], true);
+$("checkAll").onclick = () => checkAccess(accessNames, true);
 window.addEventListener("focus", () => {
   if (page === "Access" && !$("settings").hidden && !checking) {
     refreshPermissions().catch((e) => warning(tr(message(e))));
@@ -1027,6 +1091,7 @@ window.addEventListener("focus", () => {
 });
 navigator.mediaDevices?.addEventListener?.("devicechange", () => {
   tested.delete("mic");
+  delete accessProblems.mic;
   if (page === "Access" && !$("settings").hidden && !checking)
     refreshPermissions().catch((e) => warning(tr(message(e))));
 });
@@ -1042,6 +1107,7 @@ function closeSettings() {
 async function openSettings(saved, reconnect = false, initialPage = "Model") {
   prefs = saved || (await scend.invoke("settings"));
   tested.clear();
+  for (const name of accessNames) delete accessProblems[name];
   // Setup that was closed part way resumes at its saved step.
   first = !prefs.onboarded || Number.isInteger(prefs.setupStep);
   view("settings");
@@ -1067,7 +1133,6 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   showAccent();
   $("theme").value = prefs.theme || "dark";
   $("pointerMode").value = prefs.pointerMode;
-  accessFailed = false;
   $("appVersion").textContent = "Scend " + prefs.version;
   $("updateRow").hidden = !prefs.packaged || prefs.windowsStore;
   if (prefs.windowsStore) {
@@ -1133,8 +1198,17 @@ function showOptions() {
   for (const [key, field] of Object.entries(optionControls))
     $(key)[field] =
       field === "checked" ? !!prefs[key] : String(prefs[key] || 0);
-  $("autoHint").hidden = prefs.reviewMode !== "auto";
+  showLevel(prefs.reviewMode);
   showLimits(selected());
+}
+// Auto mode puts the risk mark on its own row too.
+function showLevel(level) {
+  const auto = level === "auto";
+  $("autoHint").hidden = !auto;
+  $("reviewMode")
+    .closest(".row")
+    .querySelector(".icon")
+    .replaceWith(icon(auto ? "risk" : "shield"));
 }
 let saving = Promise.resolve();
 function queueSave(name, values) {
@@ -1173,7 +1247,7 @@ for (const [key, field] of Object.entries(optionControls))
   $(key).onchange = () => {
     if (setupActive()) return;
     const value = $(key)[field];
-    if (key === "reviewMode") $("autoHint").hidden = value !== "auto";
+    if (key === "reviewMode") showLevel(value);
     if (key === "stepLimit") showLimits(selected());
     return saveOption({
       [key]: numbers.includes(key) ? +value : value,
@@ -1451,7 +1525,6 @@ $("automaticUpdates").onchange = async () => {
   }
 };
 
-$("studio").onclick = () => scend.invoke("studio").catch(fail);
 for (const key of [
   "speakReplies",
   "holdToTalk",

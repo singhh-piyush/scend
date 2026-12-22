@@ -5,7 +5,10 @@
 - The app window has a new look. A sidebar holds Home, a search for any setting, and six short sections: Model, Voice, Control, Look, Instructions and App. Rarely used settings wait behind More, and most hints open when you click a name.
 - Settings apply as you change them. Only a new connection waits for a button, **Use this connection**, because it decides who gets your screenshots.
 - Home has slow black and white water, and screens move smoothly into each other. When you send a task from the app, its window closes and the pill pops up with a light that runs once round its edge. All of it follows the system's reduced motion setting.
-- Auto mode is marked in red in the sidebar, on Home and next to Approvals.
+- Auto mode is marked with a red warning sign in the sidebar, on Home, next to Approvals and in setup.
+- Settings > Control lists every access check with its own result and **Test** button, and says what to do when one fails. **Check all** runs them together.
+- Settings, Home and Apps and tools have more icons, and tooltips explain buttons and settings. An arrow marks what opens in another window.
+- Escape in an open menu closes only the menu. It used to go back to Home as well.
 - The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
 - Scend tells talking from other sounds with a small speech model on your computer. A fan or typing no longer counts as talking, and a quiet voice is heard. It adds 1.2 MB and no download.
 - Scend waits 0.7 seconds before it takes a sentence as finished, so a short pause no longer cuts you off. Choose a shorter or longer pause and the sensitivity in Settings > Voice. Commands such as "scroll down" still run sooner.

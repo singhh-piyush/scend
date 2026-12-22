@@ -80,34 +80,48 @@ footer span + button {
   isolation: isolate;
   border: 1px solid var(--studio-hero-line);
 }
-.intro::after {
-  content: "";
+/* The Scend mark, as in the app's sidebar. */
+.tide {
   position: absolute;
   z-index: -1;
-  background: linear-gradient(
-    160deg,
-    var(--logo-start),
-    var(--logo-middle) 48%,
-    var(--logo-end)
-  );
-  width: 32%;
-  aspect-ratio: 1;
-  border-radius: var(--radius-round);
-  right: -2%;
-  top: 24%;
-  box-shadow: var(--shadow-hero-logo);
-  mask: linear-gradient(
-    black 49%,
-    transparent 49% 52%,
-    black 52% 59%,
-    transparent 59% 62%,
-    black 62% 67%,
-    transparent 67% 70%,
-    black 70% 74%,
-    transparent 74% 77%,
-    black 77% 80%,
-    transparent 80%
-  );
+  right: 32px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 168px;
+  aspect-ratio: 80.8 / 36.8;
+  border-radius: 999px;
+  overflow: hidden;
+}
+/* The ring covers the water's edge, so no line shows between them. */
+.tide::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 7px solid var(--ink);
+  border-radius: inherit;
+}
+.tide svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: var(--ink);
+}
+.tide .back {
+  opacity: 0.35;
+  animation: drift-back 8.4s linear infinite;
+}
+.tide .front {
+  animation: drift-front 5.6s linear infinite;
+}
+@keyframes drift-back {
+  to {
+    transform: translateX(-120px);
+  }
+}
+@keyframes drift-front {
+  to {
+    transform: translateX(96px);
+  }
 }
 .eyebrow {
   display: flex;
@@ -141,7 +155,7 @@ footer span + button {
   letter-spacing: -1.3px;
 }
 .intro p {
-  max-width: 66%;
+  max-width: 58%;
   font-size: var(--text-15);
   margin: 0;
   color: var(--studio-intro);
@@ -166,6 +180,21 @@ footer span + button {
 .options button:hover {
   border-color: var(--studio-option-hover-line);
   background: var(--studio-option-hover);
+}
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 .options svg {
   flex: none;
@@ -219,8 +248,12 @@ button:hover,
 button[aria-pressed="true"] {
   color: var(--accent);
 }
+nav button {
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
 nav button[aria-pressed="true"] {
-  box-shadow: 0 2px var(--studio-tab-line);
+  border-color: var(--studio-tab-line);
 }
 button:disabled {
   opacity: 0.55;
