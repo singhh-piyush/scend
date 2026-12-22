@@ -25,6 +25,16 @@ const { TaskRun, guide, unchecked } = require("./task-run");
 const { verdictTool } = require("./gemini-review");
 const turnTimeout = 90000;
 const reviewTimeout = 60000;
+// The check between rounds also says whether the task got closer.
+const roundSchema = {
+  ...verdictTool.parameters,
+  required: ["verdicts", "progress", "changed"],
+  properties: {
+    ...verdictTool.parameters.properties,
+    progress: { type: "boolean" },
+    changed: { type: "string" },
+  },
+};
 
 function command() {
   const win = process.platform === "win32";
@@ -425,7 +435,12 @@ class Subscription {
   }
   // The done-check: one turn in a thread of its own, on the same connection.
   // It has no tools and sees only the conditions and a fresh screenshot.
-  async askReviewer({ system, prompt }, url, g) {
+  async askReviewer(
+    { system, prompt },
+    url,
+    g,
+    schema = verdictTool.parameters,
+  ) {
     const { thread } = await this.server.request("thread/start", {
       model: this.modelId,
       modelProvider: "openai",
@@ -461,7 +476,7 @@ class Subscription {
           { type: "text", text: prompt, text_elements: [] },
         ],
         effort: "low",
-        outputSchema: strict(verdictTool.parameters),
+        outputSchema: strict(schema),
         ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
       });
       review.turnId = turn?.id;
@@ -484,7 +499,7 @@ class Subscription {
       const { last, total } = p.tokenUsage ?? {};
       if (last && (!total || total.totalTokens !== review.tokens)) {
         review.tokens = total?.totalTokens;
-        this.usage?.(last);
+        this.spent(last);
       }
     } else if (
       method === "item/completed" &&
@@ -497,6 +512,36 @@ class Subscription {
     else if (method === "turn/completed") {
       if (p.turn?.status === "completed") review.resolve(review.text);
       else review.reject(Error("Review failed"));
+    }
+  }
+  spent(last) {
+    if (this.run) this.run.tokens += last.totalTokens || 0;
+    this.usage?.(last);
+  }
+  // Another round of the automatic step limit, if the task got closer. The
+  // model waits for its tool result meanwhile.
+  async more(active) {
+    const { run, generation: g } = this;
+    const stopped = () => this.closed || this.current !== active;
+    active.pending = true;
+    this.deadline(active);
+    try {
+      return await run.more(
+        active.rounds,
+        async (request) => {
+          if (stopped()) throw Error("Stopped");
+          this.status(this.tr?.("Checking progress…") ?? "Checking progress…");
+          this.arm();
+          const url = await this.frame();
+          const view = await run.view(request, url);
+          if (!url || stopped()) throw Error("Stopped");
+          return this.askReviewer(view, view.frame, g, roundSchema);
+        },
+        stopped,
+      );
+    } finally {
+      active.pending = false;
+      if (!stopped()) this.deadline(active);
     }
   }
   // The model says it is done. Check that on a fresh screen before showing it.
@@ -575,7 +620,7 @@ class Subscription {
       const { last, total } = p.tokenUsage ?? {};
       if (last && (!total || total.totalTokens !== active.tokens)) {
         active.tokens = total?.totalTokens;
-        this.usage?.(last);
+        this.spent(last);
       }
       return;
     }
@@ -587,8 +632,11 @@ class Subscription {
       const plan = run && p.tool === planTool.name;
       if (!plan && !native.supports(this.tools, p.tool))
         throw Error("Paused. Ask to continue.");
-      if (++active.rounds > (run?.calls ?? 20))
-        throw Error(run ? budget(run.ensure()) : "Paused. Ask to continue.");
+      active.rounds++;
+      if (!run && active.rounds > 20) throw Error("Paused. Ask to continue.");
+      // Counted after the check below, which can allow more.
+      const over = () => run && (run.spent || active.rounds > run.calls);
+      if (plan && over()) throw Error(budget(run.ensure()));
       const reply = (text, success = true) =>
         this.server.send({
           id,
@@ -629,6 +677,9 @@ class Subscription {
         );
       }
       active.rejected = 0;
+      const next = run && (await this.more(active));
+      if (this.current !== active) return;
+      if (over()) throw Error(budget(run.ensure()));
       const held = run?.hold(planned);
       if (held) return reply(held, false);
       const key = run?.intent(planned, active.said);
@@ -669,6 +720,7 @@ class Subscription {
               !repeatForWait &&
               "Fresh screenshot is unchanged. Refer to the last image in this turn.",
             hint,
+            next,
             run?.note(),
           ]
             .filter(Boolean)

@@ -1207,8 +1207,8 @@ const optionControls = {
   reviewMode: "value",
   shareControls: "checked",
 };
-// Live connections and ChatGPT work in one round, so the caps don't apply.
-const oneRound = ["api", "gemini", "routerlive", "chatgpt"];
+// Live connections work in one round, so the caps don't apply.
+const oneRound = ["api", "gemini", "routerlive"];
 function showLimits(id) {
   $("agentLimits").hidden = localProviders.includes(id);
   $("autoLimits").hidden =

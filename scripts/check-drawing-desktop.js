@@ -17,13 +17,19 @@ const page = `<meta charset=utf-8><title>Scend check</title><style>
 body{margin:0;font:16px Segoe UI;background:#f4f6fa;color:#243353;height:100vh;overflow:hidden;user-select:none}
 button,div{position:absolute;box-sizing:border-box}button{font:inherit;padding:8px 18px}
 #box{left:60px;top:300px;width:90px;height:60px;background:#2f7ff0}
-#area{left:360px;top:270px;width:150px;height:120px;border:2px dashed #789}</style>
+#area{left:360px;top:270px;width:150px;height:120px;border:2px dashed #789}
+canvas{position:absolute;left:170px;top:270px}</style>
+<canvas id=pad width=180 height=170></canvas>
 <h1 style="margin:40px">Flight plan</h1><button style="left:40px;top:120px">Share</button>
 <button style="left:360px;top:120px">Launch</button><div id=area></div><div id=box></div>
 <script>let g;box.onmousedown=e=>g=[e.clientX-box.offsetLeft,e.clientY-box.offsetTop];
 onmousemove=e=>{if(g){box.style.left=e.clientX-g[0]+"px";box.style.top=e.clientY-g[1]+"px"}};
 onmouseup=()=>{if(!g)return;g=0;const a=box.getBoundingClientRect(),b=area.getBoundingClientRect();
-document.title=a.x+45>b.x&&a.x+45<b.right&&a.y+30>b.y&&a.y+30<b.bottom?"dropped":"missed"}</script>`;
+document.title=a.x+45>b.x&&a.x+45<b.right&&a.y+30>b.y&&a.y+30<b.bottom?"dropped":"missed"}
+// Strokes draw a one pixel line. In the lower part only a dot appears.
+const ink=pad.getContext("2d");let p;pad.onmousedown=e=>{p=[e.offsetX,e.offsetY];ink.fillRect(p[0],p[1],2,2)};
+pad.onmousemove=e=>{if(p&&e.buttons&&p[1]<110){ink.beginPath();ink.moveTo(...p);p=[e.offsetX,e.offsetY];ink.lineTo(...p);ink.stroke()}};
+pad.onmouseup=()=>p=0</script>`;
 
 // The window under test, in a process of its own. It also watches from the
 // outside: which windows are above it, and what a screen recorder may see.
@@ -140,7 +146,15 @@ async function runPage() {
         x: Math.round(((c.x + x - b.x) * 1000) / b.width),
         y: Math.round(((c.y + y - b.y) * 1000) / b.height),
       });
-      reply = { box: at(105, 330), area: at(435, 330) };
+      reply = {
+        box: at(105, 330),
+        area: at(435, 330),
+        lines: [
+          [at(190, 290), at(190, 350)],
+          [at(230, 350), at(310, 300)],
+        ],
+        dead: [at(200, 410), at(300, 410)],
+      };
     }
     process.send({ id: m.id, reply });
   });
@@ -455,6 +469,32 @@ async function run() {
     "Scend stays visible to recorders during a drag",
     !drag.seen.hidden,
     drag.seen.hidden + " of " + drag.seen.looks,
+  );
+
+  const across = ([from, to]) => ({
+    action: "drag",
+    ...from,
+    toX: to.x,
+    toY: to.y,
+  });
+  const thin = await task("thin", "draw two thin lines", [
+    ["plan", { conditions: ["Two lines"], todo: ["Draw the lines"] }],
+    ["desktop", { steps: places.lines.map(across) }],
+  ]);
+  report(
+    "thin lines are noticed",
+    thin.results.includes("The screen changed") &&
+      !/No visible change|skipped/.test(thin.results),
+    thin.results,
+  );
+  const lost = await task("lost", "draw where nothing can be drawn", [
+    ["plan", { conditions: ["A line"], todo: ["Draw the line"] }],
+    ["desktop", { steps: [across(places.dead)] }],
+  ]);
+  report(
+    "a stroke that leaves only a dot is not taken for a line",
+    lost.results.includes("No visible change"),
+    lost.results,
   );
   child.disconnect();
   server.close();

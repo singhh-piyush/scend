@@ -6,7 +6,9 @@ const {
   clickRect,
   differs,
   noise,
+  middle,
   samePatch,
+  strokeShows,
 } = require("../app/click-patch");
 const { Guard } = require("../app/controls/guard");
 
@@ -109,4 +111,123 @@ test("the area around a click stays on its display", () => {
   }
   assert.equal(samePatch(picture(), { ...picture(), width: W - 1 }), false);
   assert(ARROW > 2 * 45 * 45);
+});
+
+// A stroke on that screen, as [from, to] in pixels, and lines drawn on it.
+const stroke = ([x, y], [toX, toY]) => ({
+  action: "drag",
+  x: (x * 1000) / W,
+  y: (y * 1000) / H,
+  toX: (toX * 1000) / W,
+  toY: (toY * 1000) / H,
+});
+function line(image, [x, y], [toX, toY], share = 1) {
+  const n = Math.ceil(Math.hypot(toX - x, toY - y));
+  for (let i = 0; i <= n * share; i++) {
+    const col = Math.round(x + ((toX - x) * i) / n),
+      row = Math.round(y + ((toY - y) * i) / n);
+    image.data.fill(0, (row * W + col) * 4, (row * W + col) * 4 + 3);
+  }
+  return image;
+}
+const strokes = [
+  [
+    [240, 100],
+    [240, 165],
+  ], // a fence post
+  [
+    [300, 90],
+    [280, 90],
+  ], // a ray of the sun
+  [
+    [200, 120],
+    [222, 104],
+  ],
+  [
+    [20, 250],
+    [460, 20],
+  ], // longer than the area that is compared
+  [
+    [2, 2],
+    [30, 2],
+  ], // in the corner
+];
+const shows = (step, before, after) => {
+  const area = clickRect(middle(step), display);
+  return strokeShows(cut(before, area), cut(after, area), step, display);
+};
+
+test("a thin line along the stroke counts as drawn", () => {
+  for (const [from, to] of strokes) {
+    const step = stroke(from, to);
+    assert.equal(shows(step, picture(), line(picture(), from, to)), true);
+    // Drawn a pixel beside the path.
+    const beside = ([x, y]) => [x + 1, y + 1];
+    assert.equal(
+      shows(step, picture(), line(picture(), beside(from), beside(to))),
+      true,
+    );
+  }
+});
+
+test("a stroke that drew nothing, or only a dot, isn't confirmed", () => {
+  for (const [from, to] of strokes) {
+    const step = stroke(from, to);
+    assert.equal(shows(step, picture(), picture()), false);
+    // A line that was already there.
+    const drawn = () => line(picture(), from, to);
+    assert.equal(shows(step, drawn(), drawn()), false);
+    const dot = [Math.max(0, from[0] - 2), Math.max(0, from[1] - 2), 5, 5, 0];
+    assert.equal(shows(step, picture(), picture(dot)), false);
+    // The stroke stopped early.
+    assert.equal(shows(step, picture(), line(picture(), from, to, 0.4)), false);
+  }
+  // A line somewhere else in the same area.
+  const [from, to] = strokes[0];
+  const other = line(picture(), [260, 100], [260, 165]);
+  assert.equal(shows(stroke(from, to), picture(), other), false);
+  // Pictures of another size say nothing.
+  assert.equal(
+    strokeShows(picture(), picture(), stroke(from, to), display),
+    false,
+  );
+});
+
+test("after a stroke the guard looks along it without the arrow", async () => {
+  const [from, to] = strokes[0];
+  const step = stroke(from, to);
+  const drag = async ({ after, patches = true }) => {
+    let clean = picture();
+    const area = clickRect(middle(step), display);
+    const looked = [];
+    const guard = new Guard({
+      access: { run: async () => null, close() {} },
+      bounds: () => display,
+      read: async () => "frame",
+      clickPatch: async (at) => {
+        looked.push(clickRect(at, display));
+        return patches ? cut(clean, area) : null;
+      },
+      // What the screenshot check says about the two ends.
+      patchMatches: () => true,
+      screenChanged: () => false,
+      approve: async () => true,
+      delay: async () => {},
+    });
+    await guard.observe("frame");
+    await guard.recheck({ frame: "frame" }, step, { check: async () => {} });
+    clean = after;
+    const text = await guard.after(step, true, true);
+    for (const rect of looked) assert.deepEqual(rect, area);
+    return { unverified: guard.unverified, text };
+  };
+  const drew = await drag({ after: line(picture(), from, to) });
+  assert.equal(drew.unverified, false);
+  assert.doesNotMatch(drew.text, /skipped/);
+  const lost = await drag({ after: picture() });
+  assert.equal(lost.unverified, true);
+  assert.match(lost.text, /No visible change/);
+  // Where the arrow can't be left out, the check stays as it was.
+  const without = { after: line(picture(), from, to), patches: false };
+  assert.equal((await drag(without)).unverified, true);
 });

@@ -5,9 +5,9 @@ const stepChoices = [15, 30, 60, 100];
 const autoStepChoices = [60, 120, 240, 480];
 const autoTokenChoices = [1000000, 2000000, 4000000, 8000000, 16000000];
 const contextChoices = [32000, 64000, 128000, 256000];
-// One round. Live connections and ChatGPT stop after it.
+// One round. Live connections stop after it.
 const DEFAULT_STEPS = 30;
-// Automatic on hosted chat models: another round while a reviewer sees real
+// Automatic on hosted chat models and ChatGPT: another round while a reviewer sees real
 // progress, up to these totals unless others are chosen. A chosen step limit is
 // a hard stop.
 const AUTO_STEPS = 120,
