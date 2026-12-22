@@ -24,4 +24,22 @@
 
 - The task log now says which rule refused an action.
 - The automatic step limit goes on while a reviewer sees progress.
-- After this run, the repeat rules changed too: a drag is refused only when both ends match an earlier one, and clicks and keys can repeat once a later action has clearly worked. Not tried on screen yet.
+- After this run, the repeat rules changed too: a drag is refused only when both ends match an earlier one, and clicks and keys can repeat once a later action has clearly worked. The second run below used them.
+
+## Same task again, 22 December 2026, 03:23 to 03:35 UTC
+
+With the automatic step limit and the new repeat rules (6c97b72). **Not finished, but further.**
+
+|                                        | First run                      | After "continue"               |
+| -------------------------------------- | ------------------------------ | ------------------------------ |
+| Time                                   | 166 s                          | 576 s                          |
+| Tokens                                 | 1.2M                           | 3.8M                           |
+| Ended by                               | "No progress" after 30 actions | The test's own 5M token cap    |
+| Inputs held because the screen changed | 6                              | 15                             |
+| Drags refused as repeats               | 0                              | 3, all the same drag as before |
+
+- **Drawn:** a sun with all 8 rays, a strip of grass, two fence rails and three loose brown blocks. No house, windows or fence posts.
+- **Automatic step limit:** the first stop was right, because the canvas was blank. After "continue", two checks saw progress and allowed another round each.
+- **Repeat rules:** no click or toolbar call was refused.
+- **Now the main interruption:** 21 inputs were held because the screen had changed where they were aimed: 11 drags, 8 key presses and 2 clicks. The cause is still not confirmed.
+- **Not explained:** why the canvas was blank after the first 30 actions, although 4 drags had been sent. Undo was greyed out and redo was available, which fits the model undoing its own shapes.
