@@ -277,7 +277,9 @@ app
     await run(overlay, "glide.ms = 1e7");
     const ask = await run(
       desktop,
-      '(({ x, y, width, height }) => ({ x, y, width, height }))($("ask").getBoundingClientRect())',
+      `(({ x, y, width }) => ({
+        x, y, width, radius: parseFloat(getComputedStyle($("ask")).borderRadius),
+      }))($("ask").getBoundingClientRect())`,
     );
     const from = desktop.getContentBounds();
     let covered;
@@ -306,13 +308,16 @@ app
     assert(near(shot.at(middle, y), box), "Box " + shot.at(middle, y));
     while (left > 0 && ink(left)) left--;
     while (right < shot.width - 1 && ink(right)) right++;
+    // How far the rounded corner is in from the side, 8 px down.
+    const r = Math.max(8, ask.radius);
+    const inset = r - Math.sqrt(r * r - (r - 8) ** 2);
     const expected = [
-      (from.x + ask.x) * scale,
-      (from.x + ask.x + ask.width) * scale,
+      (from.x + ask.x + inset) * scale,
+      (from.x + ask.x + ask.width - inset) * scale,
     ];
     console.log("Box edges", [left, right], "typed at", expected);
-    assert(Math.abs(left - expected[0]) <= 4 * scale, "Left edge");
-    assert(Math.abs(right - expected[1]) <= 4 * scale, "Right edge");
+    assert(Math.abs(left - expected[0]) <= 2 * scale, "Left edge");
+    assert(Math.abs(right - expected[1]) <= 2 * scale, "Right edge");
     // Then it is gone and only the pill is left.
     await until("the landing", () =>
       run(overlay, '!document.getElementById("glide")'),
