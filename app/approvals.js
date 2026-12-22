@@ -3,9 +3,9 @@
 //   everything  every action that changes something asks
 //   risky       (default) only payments, sending, deleting and other costly
 //               or uncertain actions ask (controls/cost.js decides)
-//   auto        nothing asks
+//   auto        only terminal commands ask
 // Reading the screen or a window never asks.
-const { cost, named, looksSecret } = require("./controls/cost");
+const { cost, runsCommand, named, looksSecret } = require("./controls/cost");
 
 const levels = ["everything", "risky", "auto"];
 const defaultLevel = "risky";
@@ -53,9 +53,13 @@ const reads = (tool) => readTools.has(tool);
 // - `numbered`: a numbered selection (SECURITY.md promises a preview)
 // - `replay`: a saved sequence replayed outside the request that made it
 // - `external`: another app driving Scend through its MCP server
+// - `command`: a step that can run a command in a terminal
 // `recovery` (a retry after a failed or unconfirmed step) asks unless Auto.
-function asks(level, { kind = null, numbered, replay, external, recovery }) {
-  if (numbered || replay || external) return true;
+function asks(
+  level,
+  { kind = null, numbered, replay, external, command, recovery },
+) {
+  if (numbered || replay || external || command) return true;
   level = approvalLevel(level);
   if (level === "auto") return false;
   if (level === "everything" || recovery) return true;
@@ -132,6 +136,24 @@ function cuaKind(tool, args = {}, label) {
     order.find((k) => found.includes(k)) ||
     (found.includes("unknown") ? "unknown" : null)
   );
+}
+// Whether a native call can run a command in a terminal. `appOf` names the
+// app a call's arguments point at.
+function cuaRunsCommand(tool, args = {}, appOf) {
+  if (tool === "run_steps") {
+    const { steps, ...shared } = args;
+    return (Array.isArray(steps) ? steps : []).some(
+      (s) =>
+        s?.tool !== "run_steps" &&
+        cuaRunsCommand(s?.tool, { ...shared, ...s?.args }, appOf),
+    );
+  }
+  const step = ["type_text", "set_value"].includes(tool)
+    ? { action: "type", text: String(args.text ?? args.value ?? "") }
+    : ["press_key", "hotkey"].includes(tool)
+      ? { action: "press", text: chord(args.keys ?? args.key) }
+      : null;
+  return !!step && runsCommand(step, appOf(args));
 }
 
 // Plain words for keys: "primary+shift+s" → "Ctrl+Shift+S".
@@ -351,6 +373,7 @@ module.exports = {
   reads,
   asks,
   cuaKind,
+  cuaRunsCommand,
   describeStep,
   describeCua,
   stepLabel,

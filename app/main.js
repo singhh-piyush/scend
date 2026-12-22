@@ -135,6 +135,7 @@ const {
   availableLevel,
   approvalLevel,
   asks: approvalAsks,
+  cuaRunsCommand,
   stepLabel,
   reads: readTool,
 } = require("./approvals");
@@ -481,11 +482,15 @@ function showStep(entry) {
 }
 // Native tools, apps and websites ask by the approval level (approvals.js).
 // Reading a window never asks.
-function approvalNeeded(kind, { read = false, replay = false } = {}) {
+function approvalNeeded(
+  kind,
+  { read = false, replay = false, command = false } = {},
+) {
   if (read) return false;
   return approvalAsks(availableLevel(config.reviewMode), {
     kind,
     replay,
+    command,
     external: journal.active?.provider === "mcp",
     recovery: recovery.attempts > 0,
   });
@@ -831,6 +836,10 @@ function toolKeys(tool, args = {}) {
       close = true;
   }
   return { system, close, launch, keys };
+}
+// A native call that can run a command in a terminal asks at every level.
+function runsNative({ tool, args } = {}) {
+  return cuaRunsCommand(tool, args, (target) => toolWindow(target)?.app);
 }
 // A Cua tool names its window by id, process id or app name.
 function toolWindow(args = {}) {
@@ -3180,7 +3189,10 @@ async function executeBound(steps, batch, signal, target) {
     signal,
     async (text, info = {}) => {
       if (
-        approvalNeeded(info.kind ?? null, { read: info.read }) &&
+        approvalNeeded(info.kind ?? null, {
+          read: info.read,
+          command: runsNative(info),
+        }) &&
         !(await guard.approve({
           step: {
             action: "cua",
@@ -3451,6 +3463,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
           !approvalNeeded(info.kind ?? null, {
             read: info.read,
             replay: !!resolveStep,
+            command: runsNative(info),
           })
         )
           return;

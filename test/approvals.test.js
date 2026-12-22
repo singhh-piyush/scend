@@ -7,6 +7,7 @@ const {
   asks,
   reads,
   cuaKind,
+  cuaRunsCommand,
   describeStep,
   describeCua,
   stepLabel,
@@ -42,6 +43,31 @@ test("Auto mode never asks for the user’s own requests", () => {
     assert.equal(asks("auto", { kind }), false, String(kind));
   assert.equal(asks("auto", { kind: "pay", recovery: true }), false);
   assert.equal(asks("never", { kind: "pay" }), false);
+});
+
+test("a native call that can run a terminal command is found in any app reference", () => {
+  const appOf = ({ pid }) =>
+    ({ 1: { id: "WindowsTerminal.exe" }, 2: { id: "notepad.exe" } })[pid];
+  const runs = (tool, args) => cuaRunsCommand(tool, args, appOf);
+  assert.equal(runs("press_key", { pid: 1, key: "return" }), true);
+  assert.equal(runs("hotkey", { pid: 1, keys: ["ctrl", "v"] }), true);
+  assert.equal(runs("type_text", { pid: 1, text: "dir\n" }), true);
+  assert.equal(runs("type_text", { pid: 1, text: "dir" }), false);
+  assert.equal(runs("press_key", { pid: 2, key: "enter" }), false);
+  assert.equal(runs("press_key", { pid: 9, key: "enter" }), false);
+  const steps = [
+    { tool: "type_text", args: { text: "dir" } },
+    { tool: "press_key", args: { key: "enter" } },
+  ];
+  assert.equal(runs("run_steps", { pid: 1, steps }), true);
+  assert.equal(runs("run_steps", { pid: 2, steps }), false);
+  assert.equal(runs("get_window_state", { pid: 1 }), false);
+  assert.equal(runs("run_steps", {}), false);
+});
+
+test("terminal commands ask at every level", () => {
+  for (const level of levels)
+    assert.equal(asks(level, { kind: "delete", command: true }), true, level);
 });
 
 test("numbered selections, saved replays and other apps always ask", () => {

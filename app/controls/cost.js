@@ -223,6 +223,29 @@ function key(step, app, platform) {
   return editing.test(chord) || commands.test(chord) ? null : "unknown";
 }
 
+// Whether this step can run a command in a terminal. Every approval level asks
+// for these, Auto included. What the model calls the step doesn't matter.
+// Editors count too: their built-in terminal can't be told apart from a file.
+const shellHosts =
+  /^(?:explorer|searchhost|searchapp|searchui|startmenuexperiencehost)(?:\.exe)?$/i;
+// "cmd /c …" in File Explorer's address bar or in Start runs at once.
+const shellLine =
+  /^\s*"?(?:[^"\s]*\\)?(?:cmd|powershell|pwsh|wsl|bash|wt)(?:\.exe)?"?\s+\S/i;
+function runsCommand(step, app) {
+  if (!app?.id) return false;
+  const text = String(step.text ?? "");
+  if (step.action === "type")
+    return terminals.test(app.id)
+      ? /[\r\n]/.test(text)
+      : shellHosts.test(app.id) && shellLine.test(text);
+  if (step.action !== "press" || !terminals.test(app.id)) return false;
+  // Enter in any combination, its Ctrl+M and Ctrl+J forms, and a paste, which
+  // can hold a line break.
+  return /(?:^|\+)(?:enter|return)$|^(?:primary|ctrl)\+[jm]$|^(?:primary|ctrl)\+(?:shift\+)?v$|^shift\+insert$/i.test(
+    text.trim(),
+  );
+}
+
 // Returns why this step could cost something, or null if it couldn't.
 function cost(step, { item, app, field, platform = process.platform } = {}) {
   const found = [];
@@ -255,4 +278,4 @@ function needsHand(step, kind, item) {
     (step.action.includes("click") && !item)
   );
 }
-module.exports = { cost, effects, named, needsHand, looksSecret };
+module.exports = { cost, runsCommand, effects, named, needsHand, looksSecret };

@@ -407,6 +407,42 @@ test("recovery retries ask unless Auto mode is on", async () => {
     assert.equal(events.includes("ask"), ask, mode);
   }
 });
+test("a terminal command asks in Auto mode, whatever the model calls it", async () => {
+  for (const [app, step, ask] of [
+    ["powershell.exe", { action: "press", text: "enter" }, true],
+    ["cmd.exe", { action: "press", text: "enter", effect: "none" }, true],
+    ["cmd.exe", { action: "press", text: "enter", effect: "delete" }, true],
+    ["WindowsTerminal.exe", { action: "press", text: "primary+v" }, true],
+    ["WindowsTerminal.exe", { action: "press", text: "ctrl+m" }, true],
+    ["pwsh.exe", { action: "type", text: "dir\n" }, true],
+    ["Code.exe", { action: "press", text: "enter" }, true],
+    ["explorer.exe", { action: "type", text: "cmd /c del a.txt" }, true],
+    ["pwsh.exe", { action: "type", text: "dir" }, false],
+    ["pwsh.exe", { action: "press", text: "up" }, false],
+    ["explorer.exe", { action: "press", text: "enter" }, false],
+    ["explorer.exe", { action: "type", text: "cmd notes" }, true],
+    ["notepad.exe", { action: "type", text: "cmd /c dir\n" }, false],
+    ["notepad.exe", { action: "press", text: "enter" }, false],
+    [null, { action: "press", text: "enter" }, false],
+  ]) {
+    const name = app + " " + JSON.stringify(step);
+    let kind;
+    const { guard, events } = setup({
+      reviewMode: () => "auto",
+      allow: (proposal) => {
+        kind = proposal.kind;
+        return false;
+      },
+    });
+    guard.front = () => app && { id: app };
+    await guard.observe("before");
+    const sent = guard.before(step, noop);
+    if (ask) await assert.rejects(sent, /cancelled/, name);
+    else await sent;
+    assert.equal(events.includes("ask"), ask, name);
+    if (ask) assert.ok(kind, name);
+  }
+});
 test("reducing model prompts never waives sensitive workflow approvals", async () => {
   for (const step of [
     click,
