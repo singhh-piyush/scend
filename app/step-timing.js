@@ -36,12 +36,14 @@ class StepTiming {
     if (p) p[name] = (p[name] || 0) + ms;
   }
   async time(name, fn) {
-    if (!this.step) return fn();
+    const { step } = this;
+    if (!step) return fn();
     const t = performance.now();
     try {
       return await fn();
     } finally {
-      this.add(name, performance.now() - t);
+      // A launch can still be answering when a later step has begun.
+      if (this.step === step) this.add(name, performance.now() - t);
     }
   }
   note(fields) {
