@@ -54,6 +54,7 @@ const {
 } = require("./whisper-install");
 const {
   nativeStep,
+  PaintStroke,
   launch,
   modelTool,
   guide,
@@ -758,6 +759,7 @@ async function stayInTask(
   await delay(85);
   await check(true);
 }
+const paintStroke = new PaintStroke();
 // The window a desktop step lands in: under the pointer for a click, scroll
 // or drag; in front for typing and keys. { hwnd, app, title, close }, where
 // close indicates a hit on the window’s Close button. A null app means unknown.
@@ -3663,6 +3665,10 @@ async function execute(steps, localOnly, resolveStep, batch) {
       globalShortcut.isRegistered("Escape");
     if (escape) globalShortcut.unregister("Escape");
     let delivery;
+    const canvas =
+      process.platform === "win32" && (a === "drag" || a.includes("click"))
+        ? stepWindow(s, bounds)
+        : null;
     const release = a === "drag" ? holdOnTop() : null;
     try {
       delivery = await nativeStep(
@@ -3673,7 +3679,9 @@ async function execute(steps, localOnly, resolveStep, batch) {
         signal,
         stable,
         before.item,
+        paintStroke.lost(s, canvas),
       );
+      paintStroke.sent(s, canvas);
     } catch (error) {
       if (
         error.code === "CUA_NO_MOUSE_INPUT" &&
