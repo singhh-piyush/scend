@@ -1098,7 +1098,18 @@ const guard = new Guard({
   },
   screenChanged,
   strokeDrawn: (...pictures) => withoutArrow() && strokeDrawn(...pictures),
-  showLabel: mark,
+  // The same arrow the model draws, so it stops at the control's edge.
+  showLabel: async (s, { left: x, top: y, w, h }) => {
+    const step = {
+      action: "annotate",
+      marks: [{ kind: "arrow", label: s.text, target: { x, y, w, h } }],
+    };
+    try {
+      await drawing.apply(step);
+    } catch (error) {
+      if (error.message !== "Cancelled") mark(s);
+    }
+  },
   read: (fresh = false) => media("frame", fresh ? "next" : undefined),
   approve: async (proposal) => {
     if (benchRun) {

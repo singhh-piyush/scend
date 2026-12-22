@@ -5,6 +5,7 @@
 (() => {
   const MARGIN = 8; // from the screen's edges
   const GAP = 8; // between two pieces of text
+  const APART = 24; // px from which words get an arrow or a line
 
   const overlap = (a, b, gap = 0) =>
     a.x < b.x + b.width + gap &&
@@ -175,7 +176,27 @@
       ["above", right, above],
       ["below", left, below],
       ["above", left, above],
-    ].map(([side, x, y]) => ({ side, x, y, ...size }));
+    ].map(([side, x, y], i) => ({
+      side,
+      x,
+      y,
+      ...size,
+      rank: i,
+      corner: i > 3,
+    }));
+  }
+  // Under or over a wide target, in line with one of its ends.
+  function ends(size, target, d) {
+    if (target.width < size.width + 16) return [];
+    const end = target.x + target.width - size.width;
+    const below = target.y + target.height + d,
+      above = target.y - size.height - d;
+    return [
+      ["below", end, below],
+      ["below", target.x, below],
+      ["above", end, above],
+      ["above", target.x, above],
+    ].map(([side, x, y]) => ({ side, x, y, ...size, rank: 4 }));
   }
   // How much of what is on the screen a box covers, 0 to 1, and how much of it
   // a line to the target crosses. map: see busy() in glyph.js.
@@ -231,15 +252,20 @@
     const solid = [...obstacles.filter(Boolean), target];
     let best = null;
     [near, far, ...(map ? [far + 60] : [])].forEach((d, ring) =>
-      spots(size, target, d).forEach((r, i) => {
+      [
+        ...spots(size, target, d),
+        ...(map ? ends(size, target, d) : []),
+      ].forEach((r) => {
         if (!inside(r, screen)) return;
         if (solid.some((o) => o !== target && overlap(r, o, GAP))) return;
         const cost =
           ring * 30 +
-          i * 4 +
+          r.rank * 4 +
           (SIDES.includes(side) && r.side !== side ? 200 : 0) +
           light.reduce((sum, o) => sum + shared(r, o) / 100, 0) +
-          (map ? 150 * covers(map, r) + 40 * crosses(map, r, target) : 0);
+          // Without an arrow, words off its corner could be about a neighbour.
+          (map && ring === 0 && r.corner && near < APART ? 60 : 0) +
+          (map ? 500 * covers(map, r) + 120 * crosses(map, r, target) : 0);
         if (!best || cost < best.cost) best = { r, cost };
       }),
     );

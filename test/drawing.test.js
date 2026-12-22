@@ -463,6 +463,66 @@ test("a sketch put on a picture stays there and goes with it", async () => {
   );
 });
 
+test("what Scend pointed at by itself goes with the next request", async () => {
+  let request = "what do i write in this box?";
+  const d = desktop({ request: () => request });
+  const arrow = { kind: "arrow", label: "Here", target: { x: 300, y: 300 } };
+  const ids = () => [...d.drawing.marks.marks.keys()];
+  await d.run({ ...arrow, id: "mine" });
+  d.drawing.begin();
+  assert.deepEqual(ids(), []);
+  request = "point at the save button";
+  await d.run({ ...arrow, id: "asked" });
+  d.drawing.begin();
+  // Changing it doesn't make it Scend's own.
+  request = "a bit lower";
+  await d.run({ ...arrow, id: "asked", color: "red" });
+  await d.run({ ...arrow, id: "mine" });
+  // Also when Scend starts to click or type.
+  d.drawing.acting();
+  assert.deepEqual(ids(), ["asked"]);
+});
+
+test("pixels given for an empty field are put right by its frame", async () => {
+  // A 312 by 38 field at 94,252, only its outline drawn.
+  const d = desktop({
+    shotSize: () => ({ width: 1440, height: 810 }),
+    pixels: async (r) => {
+      const width = Math.round(r.w * 2),
+        height = Math.round(r.h);
+      const data = Buffer.alloc(width * height * 4, 250);
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const px = x + Math.round(r.x * 2) - 94,
+            py = y + Math.round(r.y) - 252;
+          const inside = px >= 0 && py >= 0 && px < 312 && py < 38;
+          if (inside && (!px || !py || px === 311 || py === 37))
+            data.fill(170, (y * width + x) * 4, (y * width + x) * 4 + 4);
+        }
+      return { width, height, data };
+    },
+  });
+  const pixels = { box: [68, 204, 292, 235] };
+  await d.run({ kind: "highlight", label: "Flat here", target: pixels });
+  const { x, y } = d.drawn()[0].box;
+  assert.ok(Math.abs(x - 94) < 3 && Math.abs(y - 252) < 3, x + "," + y);
+  const right = { box: [47, 252, 203, 290] };
+  await d.run({ kind: "highlight", label: "Flat here", target: right });
+  assert.equal(d.drawn()[1].box.x, 94);
+});
+
+test("a correct box on an empty field is not moved to words elsewhere", async () => {
+  // Read as pixels, the box would lie on the heading at 40,320.
+  const heading = Array.from({ length: 6 }, (_, i) => [80 + i * 20, 320]);
+  const d = desktop({
+    ...icons(...heading),
+    shotSize: () => ({ width: 1440, height: 810 }),
+  });
+  const born = { box: [47, 252, 203, 290] };
+  await d.run({ kind: "highlight", label: "Missing", target: born });
+  assert.deepEqual(d.drawn()[0].box, { x: 94, y: 252, width: 312, height: 38 });
+});
+
 // A picture with one 16 by 16 icon at `box`, white on grey.
 const icons = (...boxes) => ({
   pixels: async (r) => {

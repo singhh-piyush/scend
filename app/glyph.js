@@ -105,4 +105,42 @@ function busy({ data, width, height }, step) {
   return { cols, rows, cells };
 }
 
-module.exports = { busy, glyph };
+// How many sides of a box have a line or an edge running along them, as a
+// field or a button does. `reach`: how far off the box may be, in pixels.
+function framed({ width, height, data }, box, reach) {
+  const light = (x, y) => {
+    const i = (y * width + x) * 4;
+    return (data[i] + data[i + 1] * 2 + data[i + 2]) / 4;
+  };
+  const x0 = Math.round(box.x),
+    y0 = Math.round(box.y),
+    x1 = Math.round(box.x + box.width),
+    y1 = Math.round(box.y + box.height);
+  const side = (at, from, to, flat) => {
+    // Corners may be round.
+    const trim = (to - from) * 0.1;
+    for (let p = at - reach; p <= at + reach; p++) {
+      if (p < 1 || p + 1 >= (flat ? height : width)) continue;
+      let n = 0,
+        edge = 0;
+      for (let q = Math.round(from + trim); q <= to - trim; q += 2) {
+        if (q < 0 || q >= (flat ? width : height)) continue;
+        n++;
+        const [a, b] = flat
+          ? [light(q, p - 1), light(q, p + 1)]
+          : [light(p - 1, q), light(p + 1, q)];
+        const c = flat ? light(q, p) : light(p, q);
+        if (Math.max(Math.abs(c - a), Math.abs(c - b)) > 10) edge++;
+      }
+      if (n > 3 && edge >= n * 0.85) return 1;
+    }
+    return 0;
+  };
+  return (
+    side(y0, x0, x1, true) +
+    side(y1, x0, x1, true) +
+    side(x0, y0, y1, false) +
+    side(x1, y0, y1, false)
+  );
+}
+module.exports = { busy, framed, glyph };

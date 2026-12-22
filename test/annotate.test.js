@@ -337,3 +337,12 @@ test("one annotate call becomes one valid step with all its marks", () => {
     [{ text: "Save" }, { x: 10, y: 20 }],
   );
 });
+
+test("Scend points in blue unless the mark means something else", () => {
+  const at = { x: 1, y: 1, w: 9, h: 9 };
+  const arrow = { kind: "arrow" };
+  assert.equal(paint(arrow, null, at).ink, ink("blue"));
+  assert.equal(paint({ ...arrow, color: "red" }, null, at).ink, ink("red"));
+  // On a picture Scend drew, the name of a part keeps the plain ink.
+  assert.notEqual(paint(arrow, null, at, "house").ink, ink("blue"));
+});

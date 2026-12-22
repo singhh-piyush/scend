@@ -62,7 +62,7 @@ async function draw() {
   console.log(path.relative(".", fixture("win-form")), image.getSize());
   app.quit();
 }
-module.exports = { formBox };
+module.exports = { formBox, html };
 if (
   process.argv.some((a) => path.resolve(a) === __filename) &&
   process.versions.electron &&

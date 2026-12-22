@@ -10,13 +10,14 @@ const {
   PICTURES,
   POINTING,
   asksToClear,
+  asksToMark,
   check,
   choose,
   findWords,
   loose,
   paint,
 } = require("./annotate");
-const { busy, glyph } = require("./glyph");
+const { busy, framed, glyph } = require("./glyph");
 const { edgeToward } = require("./place");
 
 const FOLLOW = 250; // ms between looks at the windows marks belong to
@@ -115,11 +116,11 @@ class Drawing {
     this.desktop.broadcast({ op: "remove", ids });
     this.desktop.changed();
   }
-  // A new request, or Stop. A drawing still being placed is dropped; what is
-  // on screen stays.
+  // A new request, or Stop. A drawing still being placed is dropped. What the
+  // person asked for stays.
   begin() {
     this.turn++;
-    this.marks.begin();
+    this.gone(this.marks.begin());
   }
   cancel() {
     this.turn++;
@@ -140,6 +141,12 @@ class Drawing {
   clear() {
     this.turn++;
     this.gone(this.marks.clear());
+  }
+  // A mark nobody asked for. Changing one they did ask for keeps it theirs.
+  unasked(id) {
+    const old = this.marks.marks.get(id);
+    const request = this.desktop.request?.();
+    return !!request && !asksToMark(request) && !(old && !old.own);
   }
   // Drawings go when the person asks, not when the model wants a clean
   // start. Without such words in the request the model is told once; the
@@ -322,6 +329,10 @@ class Drawing {
     const seen = await this.read(look, wanted, t, true);
     if (seen.some((b) => beside(area, b))) return 2;
     const rect = this.toScreen(t);
+    // In an area, such as a field, any word would pass for an icon. Its own
+    // frame counts there. The name above it may be in the box.
+    if (Math.max(rect.width, rect.height) > 80)
+      return (await this.sides(rect)) >= 3 ? 1 : 0;
     const icon = await this.iconAt(centre(rect));
     if (!icon) return 0;
     if (!t.w) return 1;
@@ -349,6 +360,37 @@ class Drawing {
         return { cell: CELL, ...busy(image, CELL * unit) };
       })
       .catch(() => null));
+  }
+  async sides(rect) {
+    const from = {
+      x: rect.x - 12,
+      y: rect.y - 12,
+      width: rect.width + 24,
+      height: rect.height + 24,
+    };
+    const at = this.toModel(from);
+    const region = {
+      x: Math.max(0, at.x),
+      y: Math.max(0, at.y),
+    };
+    region.w = Math.min(1000, at.x + at.w) - region.x;
+    region.h = Math.min(1000, at.y + at.h) - region.y;
+    const image = await Promise.resolve(this.desktop.pixels?.(region)).catch(
+      () => null,
+    );
+    if (!image) return 0;
+    const seen = this.toScreen(region),
+      unit = image.width / seen.width;
+    return framed(
+      image,
+      {
+        x: (rect.x - seen.x) * unit,
+        y: (rect.y - seen.y) * unit,
+        width: rect.width * unit,
+        height: rect.height * unit,
+      },
+      Math.round(6 * unit),
+    );
   }
   async iconAt(c) {
     const area = this.desktop.shared().bounds;
@@ -475,7 +517,12 @@ class Drawing {
       still: m.still,
       over: m.over,
       box: local(rect),
-      paint: paint(m, here ? this.desktop.grid() : null, this.toModel(rect)),
+      paint: paint(
+        m,
+        here ? this.desktop.grid() : null,
+        this.toModel(rect),
+        part,
+      ),
     };
     if (m.points)
       view.points = m.points.map((p) => {
@@ -579,6 +626,7 @@ class Drawing {
             display: ready.display.id,
             anchor: ready.anchor,
             part: ready.part,
+            own: POINTING.has(m.kind) && !ready.part && this.unasked(m.id),
             place: ready.place,
           }),
         );

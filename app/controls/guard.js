@@ -230,13 +230,11 @@ class Guard {
       signal.aborted
     )
       return false;
-    this.showLabel({
-      action: "label",
-      text: target.label,
-      x: item.x,
-      y: item.y,
-    });
-    return true;
+    await this.showLabel(
+      { action: "label", text: target.label, x: item.x, y: item.y },
+      item,
+    );
+    return !signal.aborted;
   }
   // Capture and accessibility belong to one observation. Begin both before
   // waiting on either, and discard a read spanning a window transition.
