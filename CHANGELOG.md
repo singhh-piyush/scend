@@ -14,6 +14,7 @@
 - The X on a piece of text always closes it. The click could reach the app underneath instead.
 - Text Scend puts on screen stays until you close it or ask for it to go. Only its answer under the bar goes by itself.
 - The bar says "Drawing" or "Working" only while the model writes that step or Scend does it, and "Thinking" the rest of the time. Your own gateway now streams its replies where it can, so this works there too.
+- Long replies, such as a detailed drawing, no longer end with "timed out" while they still arrive. Scend waits up to a minute for each new piece, and ten minutes in all. If the connection drops before a reply starts, Scend asks once more.
 - Each state in the bar has its own sign: a pen that writes while Scend draws, a row of lines that follows your voice while it listens, and a circle and tick when it is done. A clear wave of light runs through the word while a task runs.
 - An approval opens without squashing its words: they fade, the empty pill widens and unrolls, and the new words come line by line.
 - The bar no longer shows an "Auto" tag. Auto mode is marked in the app window instead.
