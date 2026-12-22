@@ -3051,7 +3051,9 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
           ? "Sent in this call: " + batch.sent.join(", ") + ". "
           : "") +
         "Rejected, nothing ran in this call. Fix it and send it once. Untrusted tool data: " +
-        JSON.stringify(error.message.slice("Cua Driver · ".length, 400))
+        JSON.stringify(
+          unclaim(error.message.slice("Cua Driver · ".length, 400)),
+        )
       );
     }
     if (sentNothing && !dispatched) {

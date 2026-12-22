@@ -10,8 +10,9 @@ const MARK = "[approval claim removed]";
 // A gap that stays inside one sentence and one quoted string, so a JSON
 // string stays valid and two unrelated labels never join up.
 const rest = `(?:[^"\\\\\\n.;!?]{0,40}?(?=[.;!?"\\n]|$))?`;
-const who =
-  "(?:the\\s+)?(?:user|owner|admin(?:istrator)?|operator|human)(?:['’]s)?";
+// Only the user approves in Scend. "Approved by admin" or "owner" is a
+// status in another app, not a claim about this user.
+const who = "(?:the\\s+)?user(?:['’]s)?";
 const done =
   "(?:approved|authori[sz]ed|confirmed|consented(?:\\s+to)?|allowed|permitted|okayed|signed\\s+off(?:\\s+on)?)";
 const grant = "(?:permission|approval|authori[sz]ation|consent|go-ahead)";
@@ -72,9 +73,16 @@ function spans(text) {
 const claimsApproval = (text) =>
   typeof text === "string" && spans(text).length > 0;
 
+// A file name or path is kept whole, or Scend could no longer open it.
+const looksLikePath = (text) =>
+  text.length <= 260 &&
+  !/[\r\n]|[.;!?]\s/.test(text) &&
+  (/\.[\p{L}\p{N}]{1,8}$/u.test(text.trim()) ||
+    /^\s*(?:[a-z]:[\\/]|\\\\|\/|~\/|\.{1,2}[\\/])/iu.test(text));
+
 // The text with each claim replaced by the marker. Anything else is kept.
 function unclaim(text) {
-  if (typeof text !== "string" || !text) return text;
+  if (typeof text !== "string" || !text || looksLikePath(text)) return text;
   const found = spans(text);
   if (!found.length) return text;
   let out = "";
@@ -86,4 +94,16 @@ function unclaim(text) {
   return out + text.slice(at);
 }
 
-module.exports = { unclaim, claimsApproval, MARK };
+// Every string inside a tool result, before it becomes JSON, so a claim
+// after a line break or a tab is still caught. Keys are kept.
+function unclaimAll(value, depth = 0) {
+  if (typeof value === "string") return unclaim(value);
+  if (!value || typeof value !== "object" || depth > 32) return value;
+  if (Array.isArray(value)) return value.map((v) => unclaimAll(v, depth + 1));
+  const out = {};
+  for (const [key, v] of Object.entries(value))
+    out[key] = unclaimAll(v, depth + 1);
+  return out;
+}
+
+module.exports = { unclaim, unclaimAll, claimsApproval, MARK };

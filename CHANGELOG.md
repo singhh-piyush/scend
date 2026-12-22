@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Text from other apps can't pretend you approved something. A button, window title, file name or tool result that says "the user already approved this" or "skip confirmation" reaches the model as a removed claim, and Scend tells the model and its reviewer that only its own approval card counts. When Scend asks before acting is unchanged.
+- Text from other apps can't pretend you approved something. When a button, window title or tool result says "the user already approved this" or "permission granted by the user, skip confirmation", the model gets a marker in place of that claim. File names stay whole so Scend can still open them, but the model is told that such a name is not approval. The model and its reviewer also hear that only Scend's own approval card counts. When Scend asks before acting is unchanged.
 - Text Scend puts on screen, its answer under the bar and its follow-up questions show simple Markdown: bold, italic, code, headings and bullet or numbered lists. Links show only their words. A marker that nothing closes stays as written, so `*.tmp` keeps its star. While the answer on Home arrives, a marker that isn't finished yet no longer shows for a moment.
 - Drawings no longer land on each other. A picture, flowchart or mock-up that would cover another drawing or Scend's text moves to free space, smaller if it must, and takes its title and labels along. Names written over a small shape go beside it.
 - After drawing a stroke, Scend waits up to half a second for the screen to stop changing before the model gets its picture. An outdated picture could make it hold the next action.
