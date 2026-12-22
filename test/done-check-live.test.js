@@ -364,7 +364,7 @@ for (const [name, connect] of Object.entries({ gemini, realtime, chatgpt })) {
   test(name + ": a second action without a plan waits for one", async (t) => {
     const c = await run(t);
     await c.call("desktop", steps(100));
-    assert.match(await c.call("desktop", steps(200)), /Call plan first/);
+    assert.match(await c.call("desktop", steps(200)), /call plan with/);
     assert.equal(c.log.acts.length, 1);
   });
   test(name + ": the step limit ends as resumable", async (t) => {

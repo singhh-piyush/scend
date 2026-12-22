@@ -1,0 +1,235 @@
+// How the on-screen text and the bar look on a real Windows desktop. Scend
+// runs with an empty profile and a stand-in model on 127.0.0.1. It writes
+// one text block and finishes; then the text's arrival and each sign in the
+// bar are held still and photographed. It opens windows but sends no input.
+//   node scripts/start.js scripts/check-look-desktop.js <output-folder>
+const { app, BrowserWindow, desktopCapturer, screen } = require("electron");
+const fs = require("node:fs"),
+  http = require("node:http"),
+  os = require("node:os"),
+  path = require("node:path");
+const { setTimeout: wait } = require("node:timers/promises");
+const args = process.argv.slice(2);
+// Hosted Windows turns animations off, which would skip the ones checked here.
+app.commandLine.appendSwitch("force-prefers-no-reduced-motion");
+const windows = process.platform === "win32";
+const note = "Three things left:\nName the file\nPick a folder\nSave";
+
+async function run() {
+  const output = path.resolve(args[0] || path.join(os.tmpdir(), "scend-look"));
+  fs.mkdirSync(output, { recursive: true });
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "scend-look-"));
+  let failed = false;
+  const report = (name, ok, detail = "") => {
+    failed ||= !ok;
+    console.log(
+      (ok ? "PASS " : "FAIL ") + name + (detail ? " · " + detail : ""),
+    );
+  };
+
+  let shown = "nothing";
+  const calls = [
+    ["plan", { conditions: ["The list is on screen"], todo: ["Write it"] }],
+    // Asks for a far wider block than the words need.
+    ["narrate", { op: "show", id: "note", text: note, x: 80, y: 300, w: 700 }],
+  ];
+  const server = http.createServer(async (request, response) => {
+    let text = "";
+    for await (const chunk of request) text += chunk;
+    const body = JSON.parse(text || "{}");
+    // What Scend answered to the text it was asked to show.
+    const told = body.messages?.findLast((m) => m.role === "tool")?.content;
+    if (told) shown = JSON.stringify(told);
+    let message = { role: "assistant", content: "Finished." };
+    if (!body.tools)
+      message.content = JSON.stringify({
+        verdicts: [{ met: true, evidence: "stand-in" }],
+      });
+    else if (calls.length) {
+      const [name, input] = calls.shift();
+      message = {
+        role: "assistant",
+        tool_calls: [
+          {
+            id: "call-" + calls.length,
+            type: "function",
+            function: { name, arguments: JSON.stringify(input) },
+          },
+        ],
+      };
+    }
+    response.setHeader("Content-Type", "application/json");
+    response.end(
+      JSON.stringify({
+        choices: [
+          {
+            finish_reason: message.tool_calls ? "tool_calls" : "stop",
+            message,
+          },
+        ],
+      }),
+    );
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const root = "http://127.0.0.1:" + server.address().port + "/v1";
+  process.env.SCEND_CUSTOM_API_KEY = "stand-in";
+  process.env.SCEND_CUSTOM_BASE_URL = root;
+  const profile = path.join(data, "scend");
+  fs.mkdirSync(profile);
+  fs.writeFileSync(
+    path.join(profile, "preferences.json"),
+    JSON.stringify({
+      provider: "custom",
+      customBaseUrl: root,
+      models: { custom: "stand-in" },
+      onboarded: true,
+      captureBar: true,
+      automaticUpdates: false,
+    }),
+  );
+  app.setPath("userData", profile);
+  const { submit, startBench } = require("../app/main");
+  await app.whenReady();
+  await wait(4000);
+  const bench = startBench();
+  bench.allow = () => false;
+
+  const pageOf = (file) =>
+    BrowserWindow.getAllWindows().find(
+      (w) => !w.isDestroyed() && w.webContents.getURL().endsWith(file),
+    );
+  const picture = async (name) => {
+    const display = screen.getPrimaryDisplay();
+    const sources = await desktopCapturer.getSources({
+      types: ["screen"],
+      thumbnailSize: display.size,
+    });
+    const source =
+      sources.find((s) => s.display_id === String(display.id)) || sources[0];
+    fs.writeFileSync(
+      path.join(output, name + ".png"),
+      source.thumbnail.toPNG(),
+    );
+  };
+  const home = pageOf("desktop.html");
+  home?.hide();
+  const bar = pageOf("bar.html");
+  const inBar = (js) => bar.webContents.executeJavaScript(js);
+  bar.showInactive();
+
+  const answer = new Promise((resolve) => bench.events.once("answer", resolve));
+  submit(null, "write what is left on the screen");
+  const said = await Promise.race([
+    answer,
+    wait(30000).then(() => "timed out"),
+  ]);
+  report("the task finishes", said === "Finished.", String(said));
+  console.log("The model is told: " + shown.slice(0, 600));
+
+  // The sign in the round mark, and that it is the only one showing.
+  const sign = () =>
+    inBar(`(() => {
+      const seen = (q) => {
+        const s = getComputedStyle(document.querySelector(".water > " + q));
+        return Number(s.opacity) > 0.9;
+      };
+      return JSON.stringify([bar.dataset.state, bar.classList.contains("visible"),
+        ["svg:first-child", ".voice", ".tick", ".dot"].filter(seen)]);
+    })()`);
+  const signs = {
+    "svg:first-child": "the wave",
+    ".voice": "level bars",
+    ".tick": "a tick",
+    ".dot": "a dot",
+  };
+  const states = [
+    ["done", 'finished({state:"Finished"});', ".tick"],
+    ["listening", 'outcome="";voice=audioReady=true;', ".voice"],
+    ["paused", "voice=audioReady=false;paused=true;", ".dot"],
+    ["thinking", "paused=false;busy=true;", "svg:first-child"],
+  ];
+  for (const [state, set, want] of states) {
+    // A task that ends in an answer skips the tick, so ask the bar for it.
+    // Done leaves after a moment: hold it for the picture.
+    await inBar(`${set}clearTimeout(doneTimer);invoked=true;refresh()`);
+    await wait(900);
+    const [now, visible, shown] = JSON.parse(await sign());
+    await picture("bar-" + state);
+    report(
+      `${state} shows ${signs[want]}`,
+      now === state && visible && shown.length === 1 && shown[0] === want,
+      `${now}, ${shown.map((s) => signs[s]).join(" and ")}`,
+    );
+  }
+  // With nothing running, the pill is a box to type in: no Stop.
+  await inBar('busy=false;outcome="";focusInput()');
+  await wait(900);
+  const [resting] = JSON.parse(await sign());
+  await picture("bar-input");
+  report("nothing running leaves the box to type in", resting === "input");
+
+  // Where the system can't keep the text out of captures, none is shown.
+  if (windows) {
+    const layer = pageOf("narrate.html");
+    const inLayer = (js) => layer.webContents.executeJavaScript(js);
+    const measure = () =>
+      inLayer(`JSON.stringify([...document.querySelectorAll(".block")].map((el) => {
+        const box = el.querySelector(".ink").getBoundingClientRect();
+        const lines = [...el.querySelectorAll(".ln")].map((l) => l.getBoundingClientRect());
+        return { width: box.width, text: Math.max(...lines.map((l) => l.width)),
+          pad: parseFloat(getComputedStyle(el).paddingLeft), lines: lines.length };
+      }))`);
+    report("the text is on screen", !!layer?.isVisible());
+    // Scend's answer hangs under the bar as a block of its own.
+    const blocks = JSON.parse(await measure());
+    await picture("text");
+    report(
+      "the background is only as wide as the words",
+      blocks.some((b) => b.lines === 4) &&
+        blocks.every((b) => Math.abs(b.width - b.text - 2 * b.pad) <= 2),
+      JSON.stringify(blocks),
+    );
+    // Its box contrasts with what is behind it: the copy keeps that tone.
+    const tone = await inLayer(
+      '[...document.querySelectorAll(".block")].find((el) => el.querySelectorAll(".ln").length === 4)?.dataset.tone',
+    );
+    // The same block again, held at moments of its arrival and exit.
+    const hold = async (at, name) => {
+      await inLayer(
+        `document.getAnimations().forEach((a) => { a.pause(); a.currentTime = ${at}; }); new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => 1)`,
+      );
+      await wait(150);
+      await picture(name);
+    };
+    layer.webContents.send("narrate", { op: "clear" });
+    await wait(600);
+    layer.webContents.send("narrate", {
+      op: "set",
+      id: "again",
+      text: note,
+      x: 80,
+      y: 300,
+      tone,
+    });
+    await wait(60);
+    for (const at of [110, 260, 420, 700]) await hold(at, "arrive-" + at);
+    await inLayer("document.getAnimations().forEach((a) => a.finish())");
+    layer.webContents.send("narrate", { op: "remove", id: "again" });
+    await wait(30);
+    for (const at of [160, 290]) await hold(at, "leave-" + at);
+    await inLayer("document.getAnimations().forEach((a) => a.finish())");
+    await wait(200);
+    await picture("gone");
+    report("the text leaves nothing behind", (await measure()) === "[]");
+  }
+  server.close();
+  app.exit(failed ? 1 : 0);
+}
+
+const stop = (error) => {
+  console.error("FAIL " + (error?.stack || error));
+  app.exit(1);
+};
+process.on("uncaughtException", stop);
+setTimeout(() => stop("Timed out"), 120000).unref();
+run().catch(stop);

@@ -43,6 +43,7 @@ if (waylandOnly && !wayland) {
 const fs = require("node:fs");
 const path = require("node:path");
 const { Cua, cursorTheme } = require("./cua");
+const { cursorAccent } = require("./cursor-theme");
 const {
   Whisper,
   supported: whisperSupported,
@@ -101,7 +102,7 @@ const { Drawing, legacy } = require("./drawing");
 const { CleanShot } = require("./clean-shot");
 const { composite } = require("./annotate");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
 const {
   Visibility,
   watchActiveWindow,
@@ -1229,6 +1230,9 @@ setupHandler("driverSetting", async (event, key, value) => {
     (key === "geminiVoice" && replyVoices.gemini.includes(value)) ||
     (key === "apiVoice" && replyVoices.api.includes(value)) ||
     (key === "cuaTheme" && ["scend", "default"].includes(value)) ||
+    (key === "cursorAccent" &&
+      typeof value === "string" &&
+      cursorAccent(value) === value) ||
     (key === "theme" && themes.includes(value))
   ))
     throw Error("Invalid preference");
@@ -1243,7 +1247,7 @@ setupHandler("driverSetting", async (event, key, value) => {
   if (key === "theme") {
     applyTheme(nativeTheme, value);
     desktop.updateTheme();
-  } else if (key !== "cuaTheme") stop();
+  } else if (!["cuaTheme", "cursorAccent"].includes(key)) stop();
   else if (cua.ready) await cua.cursor();
 });
 setupHandler("pointerMode", (_, mode) => {
@@ -1299,6 +1303,7 @@ function settings() {
     captureBar: config.captureBar === true,
     showCursor: config.showCursor !== false,
     cuaTheme: cursorTheme(config.cuaTheme),
+    cursorAccent: cursorAccent(config.cursorAccent),
     speakReplies: config.speakReplies !== false,
     readers: config.readers || {},
     systemVoice: config.systemVoice || "",
@@ -1741,9 +1746,79 @@ function excludeFromCapture(win) {
 function clearOverlay() {
   clearTimeout(clearMarks);
   if (overlay && !overlay.isDestroyed()) {
-    overlay.hide();
+    if (!glide) overlay.hide();
+    else glide.marks = false;
     overlay.webContents.send("clear");
   }
+}
+// A task sent from the app: its box flies from the app window to the pill,
+// drawn by the overlay because the pill's own window doesn't reach that far.
+// Windows only, where the overlay stays out of Scend's screenshots.
+let glide;
+async function beginGlide(box, text) {
+  const display = primary();
+  if (
+    process.platform !== "win32" ||
+    !overlay ||
+    overlay.isDestroyed() ||
+    !(overlay.isContentProtected() || recordable()) ||
+    !box ||
+    !["x", "y", "width", "height"].every((k) => Number.isFinite(box[k])) ||
+    desktop.reducedMotion()
+  )
+    return;
+  const app = desktop.frame();
+  if (screen.getDisplayMatching(app).id !== display.id) return;
+  // The task never waits long for a picture or a frame.
+  const shot = await Promise.race([
+    desktop.picture().catch(() => null),
+    delay(120, null),
+  ]);
+  endGlide();
+  const { x, y } = display.bounds;
+  const local = (r) => ({ ...r, x: r.x - x, y: r.y - y });
+  const target = () => local(pillAnchor.getBounds());
+  const marks = overlay.isVisible();
+  const follow = () => overlay.webContents.send("glide", { to: target() });
+  const flight = (glide = { marks, timers: [], follow });
+  pillAnchor.on("resize", follow);
+  ui("glide", true);
+  if (!marks) overlay.setBounds(display.bounds);
+  overlay.showInactive();
+  // The last reply may still be on screen. The box passes in front of it.
+  overlay.moveTop();
+  const shown = once(ipcMain, "glideShown", {
+    signal: AbortSignal.timeout(150),
+  }).catch(() => {});
+  overlay.webContents.send("glide", {
+    from: local({
+      x: app.x + box.x * app.zoom,
+      y: app.y + box.y * app.zoom,
+      width: box.width * app.zoom,
+      height: box.height * app.zoom,
+    }),
+    to: target(),
+    app: local(app),
+    shot,
+    text: text.trim().slice(0, 300),
+  });
+  await shown;
+  // The pill fades in over the last, slowest part of the flight.
+  flight.timers.push(
+    setTimeout(() => ui("glide", false), 780),
+    setTimeout(endGlide, 940),
+  );
+}
+function endGlide() {
+  if (!glide) return;
+  const { marks, timers, follow } = glide;
+  glide = null;
+  timers.forEach(clearTimeout);
+  pillAnchor.off("resize", follow);
+  ui("glide", false);
+  if (overlay.isDestroyed()) return;
+  overlay.webContents.send("glide", null);
+  if (!marks) overlay.hide();
 }
 let narration;
 function silenceReader() {
@@ -2087,7 +2162,7 @@ async function mediaNow(kind, arg) {
   }
 }
 // "Show Scend in recordings" (Windows, the captureBar option): the bar,
-// narration and cursor labels show in other screen recorders and are kept
+// narration and screen marks show in other screen recorders and are kept
 // out of capture only while Scend takes its own screenshot. The approval
 // card is never part of this: it stays protected. Returns whether it
 // protected anything. A voice session streams the screen, so its windows
@@ -2186,42 +2261,6 @@ async function readMedia(kind, arg) {
         setImmediate(() => narrateSeen(nativeImage.createFromDataURL(value)));
     });
     ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
-  });
-}
-// A short label next to the agent cursor ("Click Save", "Typing"). Only
-// where the overlay is kept out of screen captures (Windows 10 2004+), so
-// the label never reaches the model or the before/after pixel checks.
-let overlayPrivate = false;
-function cursorLabel(step, item, point) {
-  const verb = {
-    click: "Click",
-    double_click: "Double-click",
-    right_click: "Right-click",
-    drag: "Drag",
-    type: "Typing",
-  }[step.action];
-  if (
-    !verb ||
-    !point ||
-    !overlayPrivate ||
-    config.showCursor === false ||
-    numbers.active ||
-    !overlay ||
-    overlay.isDestroyed()
-  )
-    return;
-  const area = shared().bounds;
-  // Typed text is never shown: it can be a password.
-  const name =
-    step.action !== "type" && item?.name
-      ? [...String(item.name).replace(/\s+/g, " ").trim()].slice(0, 40).join("")
-      : "";
-  mark({
-    action: "cursor",
-    x: Math.round(((point.x - area.x) / area.width) * 1000),
-    y: Math.round(((point.y - area.y) / area.height) * 1000),
-    text: name ? tr(verb) + " " + name : tr(verb),
-    typing: step.action === "type",
   });
 }
 // Narration blocks (app/narrate.js). Their own click-through window, shown
@@ -2569,23 +2608,16 @@ function withScreenText(input) {
     .filter(Boolean)
     .join("\n\n");
 }
-// Marks stay 7 s. A cursor label leaves after 1.8 s, so the overlay goes
-// with it unless other marks are still showing.
-let marksUntil = 0;
+// Marks stay 7 s after the last one.
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
-  const shown = overlay.isVisible();
-  if (!shown) overlay.setBounds(shared().bounds);
+  if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
+  if (glide) glide.marks = true;
   overlay.showInactive();
   overlay.webContents.send("mark", s);
   clearTimeout(clearMarks);
   if (s.action === "numbers") return;
-  const now = Date.now();
-  marksUntil = Math.max(
-    now + (s.action === "cursor" ? 2000 : 7000),
-    shown ? marksUntil : 0,
-  );
-  clearMarks = setTimeout(clearOverlay, marksUntil - now);
+  clearMarks = setTimeout(clearOverlay, 7000);
 }
 const browserContext = (check) =>
   process.platform === "win32"
@@ -2617,6 +2649,10 @@ if (timing.on) {
   guard.access.run = (...args) => timing.time("uia", () => read(...args));
 }
 let executing;
+// The last call sent nothing (app not found, no window yet, call rejected).
+// The screen needs no new look, but later calls of the same reply assumed it
+// had worked, so typing could land in another app.
+let nothingRan = false;
 async function act(steps, localOnly = false) {
   validate(steps);
   return runBatch(steps, localOnly);
@@ -2640,6 +2676,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     return "Simulation ended. No actions applied.";
   }
   const token = (executing = epoch);
+  nothingRan = false;
   const batch = { entry: null, sent: [], inputs: [] };
   const signal = guard.signal,
     task = journal.active,
@@ -2715,6 +2752,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       if (batch.entry) batch.entry.state = "Rejected";
       recovery.spend("invalid-call");
       if (batch.inputs.length) guard.requireObservation();
+      nothingRan = true;
       return (
         (batch.sent.length
           ? "Sent in this call: " + batch.sent.join(", ") + ". "
@@ -2724,6 +2762,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       );
     }
     if (sentNothing && !dispatched) {
+      nothingRan = true;
       if (error.code === "INVALID_BATCH_TARGET") {
         recovery.spend("invalid-call");
         return error.message;
@@ -3154,12 +3193,14 @@ async function execute(steps, localOnly, resolveStep, batch) {
         await surface(opened, topBefore, changed, signal);
       launchedNow(s.text, changed);
       if (!localOnly && changed()) return guard.focusChanged(s);
-      if (!localOnly && noWindow(opened))
+      if (!localOnly && noWindow(opened)) {
+        nothingRan = true;
         return (
           "No window for " +
           s.text +
           " appeared yet. Nothing else ran. A packaged app can take a few seconds: wait once, then call list_windows to look for it. If it is not there, stop and tell the user. Do not act in other apps."
         );
+      }
       continue;
     }
     const before = localOnly
@@ -3309,16 +3350,6 @@ async function execute(steps, localOnly, resolveStep, batch) {
     signal.throwIfAborted();
     if (pointerInput || a === "move") last = await cursor();
     signal.throwIfAborted();
-    cursorLabel(
-      s,
-      before.item,
-      s.x == null
-        ? last
-        : {
-            x: bounds.x + (bounds.width * (a === "drag" ? s.toX : s.x)) / 1000,
-            y: bounds.y + (bounds.height * (a === "drag" ? s.toY : s.y)) / 1000,
-          },
-    );
     if (
       localOnly &&
       a.includes("click") &&
@@ -3395,7 +3426,7 @@ function connect() {
       os: process.platform,
       displays: screen.getAllDisplays?.().length,
     },
-    needsScreen: () => guard.resultPending,
+    needsScreen: () => guard.resultPending || nothingRan,
     model: modelSettings(config, providerEnv)[mode],
     ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
@@ -3564,7 +3595,7 @@ ipcMain.on("openDesktop", (event, view, draft) => {
 ipcMain.on("desktopReady", (event) => {
   if (desktop.owns(event)) desktop.loaded();
 });
-setupHandler("startTask", async (event, request) => {
+setupHandler("startTask", async (event, request, box) => {
   if (
     !desktop.focused() ||
     typeof request !== "string" ||
@@ -3581,8 +3612,14 @@ setupHandler("startTask", async (event, request) => {
   }
   // Hide before activating the bar, so focus and input can return to
   // the user's previous application through the normal release path.
+  if (request.trim()) await beginGlide(box, request).catch(() => endGlide());
   desktop.hide(true);
   await show();
+  if (glide) {
+    // The pill, still clear, sits above the box so it can fade in over it.
+    bar.moveTop();
+    glide.follow();
+  }
   if (request.trim()) await submit(null, request);
   else ui("startMic");
   return true;
@@ -4427,8 +4464,11 @@ else
       () => barHit?.screenRects() ?? [bar.getBounds()],
       process.platform === "win32" ? excludeFromCapture : undefined,
     );
-    overlayPrivate = excludeFromCapture(overlay);
-    if (overlayPrivate && process.platform === "win32" && config.captureBar)
+    if (
+      excludeFromCapture(overlay) &&
+      process.platform === "win32" &&
+      config.captureBar
+    )
       overlay.setContentProtection(false);
     if (waylandOnly)
       bar.on("blur", () => {
@@ -4442,6 +4482,7 @@ else
       screen,
       method: hitMethod(process.platform, x11, region),
       region,
+      left: () => ui("pointerLeft"),
     });
     position();
     bar.webContents.on("did-finish-load", position);
