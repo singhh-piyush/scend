@@ -2649,6 +2649,10 @@ if (timing.on) {
   guard.access.run = (...args) => timing.time("uia", () => read(...args));
 }
 let executing;
+// The last call sent nothing (app not found, no window yet, call rejected).
+// The screen needs no new look, but later calls of the same reply assumed it
+// had worked, so typing could land in another app.
+let nothingRan = false;
 async function act(steps, localOnly = false) {
   validate(steps);
   return runBatch(steps, localOnly);
@@ -2672,6 +2676,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     return "Simulation ended. No actions applied.";
   }
   const token = (executing = epoch);
+  nothingRan = false;
   const batch = { entry: null, sent: [], inputs: [] };
   const signal = guard.signal,
     task = journal.active,
@@ -2747,6 +2752,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       if (batch.entry) batch.entry.state = "Rejected";
       recovery.spend("invalid-call");
       if (batch.inputs.length) guard.requireObservation();
+      nothingRan = true;
       return (
         (batch.sent.length
           ? "Sent in this call: " + batch.sent.join(", ") + ". "
@@ -2756,6 +2762,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       );
     }
     if (sentNothing && !dispatched) {
+      nothingRan = true;
       if (error.code === "INVALID_BATCH_TARGET") {
         recovery.spend("invalid-call");
         return error.message;
@@ -3186,12 +3193,14 @@ async function execute(steps, localOnly, resolveStep, batch) {
         await surface(opened, topBefore, changed, signal);
       launchedNow(s.text, changed);
       if (!localOnly && changed()) return guard.focusChanged(s);
-      if (!localOnly && noWindow(opened))
+      if (!localOnly && noWindow(opened)) {
+        nothingRan = true;
         return (
           "No window for " +
           s.text +
           " appeared yet. Nothing else ran. A packaged app can take a few seconds: wait once, then call list_windows to look for it. If it is not there, stop and tell the user. Do not act in other apps."
         );
+      }
       continue;
     }
     const before = localOnly
@@ -3417,7 +3426,7 @@ function connect() {
       os: process.platform,
       displays: screen.getAllDisplays?.().length,
     },
-    needsScreen: () => guard.resultPending,
+    needsScreen: () => guard.resultPending || nothingRan,
     model: modelSettings(config, providerEnv)[mode],
     ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
