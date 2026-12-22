@@ -1,0 +1,31 @@
+name: Close probe
+on:
+  push:
+    branches: [claude/project-thread-z0fij7]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        with: [try-next, alone]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - if: matrix.with == 'try-next'
+        run: |
+          git config user.name ci
+          git config user.email ci@localhost
+          git merge --no-edit origin/claude/try-next
+      - run: npm ci
+      - run: node scripts/start.js scripts/check-close-desktop.js close-1
+      - if: always()
+        run: node scripts/start.js scripts/check-close-desktop.js close-15 --scale=1.5
