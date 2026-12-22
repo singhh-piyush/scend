@@ -101,6 +101,19 @@ function target(value, what = "target") {
     if (!text) throw Error(`${what} text is empty.`);
     out.text = text;
   }
+  // The edges of an area. Models mix up a corner and a middle in x,y,w,h.
+  if (t.box != null) {
+    const [left, top, right, bottom] = Array.isArray(t.box)
+      ? t.box.map(Number)
+      : [t.box.left, t.box.top, t.box.right, t.box.bottom];
+    if (
+      ![left, top, right, bottom].every((v) => finite(v, 0, 1000)) ||
+      right <= left ||
+      bottom <= top
+    )
+      throw Error(`${what} box is [left, top, right, bottom], 0 to 1000.`);
+    t = { ...t, x: left, y: top, w: right - left, h: bottom - top };
+  }
   if (t.x != null || t.y != null) {
     if (!finite(t.x, 0, 1000) || !finite(t.y, 0, 1000))
       throw Error(`${what} x and y are 0 to 1000.`);
@@ -422,11 +435,16 @@ function check(step) {
 
 // --- Colour ---------------------------------------------------------------
 
+// Scend points in blue. The model picks another colour when the mark means
+// something else, such as red for a problem.
+const POINTER = "blue";
+
 // The colours a mark is drawn with. Lines get a thin edge in the opposite
 // tone, so they show on any background.
-function paint(m, grid, area) {
+function paint(m, grid, area, part) {
   const shade = tone(grid, area);
-  const hex = ink(m.color, shade);
+  const plain = POINTING.has(m.kind) && !part ? POINTER : undefined;
+  const hex = ink(m.color || plain, shade);
   if (m.kind === "text") {
     const box = m.color ? textTone(hex, shade) : shade;
     return {
@@ -569,14 +587,17 @@ class Annotations {
     for (const id of ids) this.marks.delete(id);
     return ids;
   }
-  // A new request. What is on screen stays: only the person takes it away.
+  // A new request. What the person asked for stays: only they take it away.
+  // What Scend pointed at by itself belonged to the last answer.
   begin() {
     this.requests++;
+    return this.drop((m) => m.own);
   }
   // Scend is about to click, type or scroll. A bare "look here" is old news
-  // then. Pictures, words and the pointers on a picture stay.
+  // then, and so is what Scend pointed at by itself. Pictures, words and the
+  // pointers on a picture stay.
   acting() {
-    return this.drop(loose);
+    return this.drop((m) => m.own || loose(m));
   }
   // The picture a place is on, newest first. `box` is in thousandths.
   under(box, display) {
@@ -709,6 +730,15 @@ const asksToClear = (text) =>
   /清除|清空|清掉|删|刪|擦|去掉|移除|拿掉|隐藏|隱藏|지워|지우|삭제|제거|없애|치워|숨겨/u.test(
     text,
   );
+// Whether the person's own words ask for a mark. Those stay; what Scend
+// points at by itself while it answers goes with the next request.
+const asksToMark = (text) =>
+  /\b(?:point(?:s|ing|er)?|show(?:s|ing)?|mark(?:s|ed|ing)?|highlight\w*|circle\w*|arrows?|(?:box|frame|rectangle) around|label\w*|annotat\w*|draw\w*|sketch\w*|underlin\w*|outlin\w*|montre\w*|pointe\w*|entoure\w*|surligne\w*|fl[eè]ches?|dessine\w*|[eé]tiquet\w*)\b/iu.test(
+    text,
+  ) ||
+  /指出|指给|指給|标出|標出|标记|標記|标注|標註|圈|箭头|箭頭|高亮|画|畫|显示|顯示|가리|표시|화살표|강조|동그라미|그려|보여/u.test(
+    text,
+  );
 // "Clear the drawings" and its common forms, alone. Scend does these itself,
 // without a model, while something is drawn. "Remove the labels" is not one
 // of them: the picture must stay.
@@ -731,11 +761,20 @@ const clearsScreen = (text) => {
   );
 };
 
-const place = { type: "number", minimum: 0, maximum: 1000 };
+const across = {
+  type: "number",
+  minimum: 0,
+  maximum: 1000,
+  description: "Thousandths of the screen's width, never pixels.",
+};
+const down = {
+  ...across,
+  description: "Thousandths of the screen's height, never pixels.",
+};
 const about = {
   type: "object",
   description:
-    "What it is about. Best: text, the exact words on the button, link or label. Or element, an element_token from get_window_state. Or x,y, with w,h for an area. Add x,y to text when the words appear more than once.",
+    "What it is about. Give box, the edges of the button, icon, field, row or picture, and text too when it has words on it or a name such as Undo. Or element, an element_token from get_window_state. x,y is for an empty place, and x,y,w,h for the place of a sketch, diagram or mockup.",
   properties: {
     text: { type: "string" },
     element: { type: "string" },
@@ -744,10 +783,18 @@ const about = {
       description:
         "For a part of a picture you drew: the picture's id. x and y are then 0 to 100 in the picture's own frame, as in its strokes.",
     },
-    x: place,
-    y: place,
-    w: place,
-    h: place,
+    box: {
+      type: "array",
+      items: { type: "number" },
+      minItems: 4,
+      maxItems: 4,
+      description:
+        "[left, top, right, bottom], each in thousandths of the screen, never pixels.",
+    },
+    x: across,
+    y: down,
+    w: across,
+    h: down,
   },
 };
 const pairs = {
@@ -758,11 +805,18 @@ const annotateTool = {
   type: "function",
   name: "annotate",
   description:
-    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks where something is, asks you to show, point, circle, mark or draw, or when a mark makes your answer clearer. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Nothing may overlap by accident: give each picture its own part of the screen, away from what is already drawn there and from what the user is looking at. A picture that would cover another drawing or text moves to free space, smaller if it must, and the result says so. Marks never appear in your screenshots, and that is normal: the result says where each one landed. Everything stays on screen until the user closes it or asks you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
+    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks you to show, point, circle, mark or draw, and on your own as your instructions say. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Nothing may overlap by accident: give each picture its own part of the screen, away from what is already drawn there and from what the user is looking at. A picture that would cover another drawing or text moves to free space, smaller if it must, and the result says so. Marks never appear in your screenshots, and that is normal: the result says where each one landed. What the user asked for stays on screen until they close it or ask you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
   parameters: {
     type: "object",
-    required: ["marks", "done"],
+    required: ["unit", "marks", "done"],
     properties: {
+      // Written first, it keeps models from giving pixels.
+      unit: {
+        type: "string",
+        enum: ["thousandths"],
+        description:
+          "The unit of every position below: 0 is the left or top edge of the screen, 500 its middle, 1000 the right or bottom edge. Work it out from the picture's size. Never pixels.",
+      },
       marks: {
         type: "array",
         minItems: 1,
@@ -793,7 +847,10 @@ const annotateTool = {
             },
             color: {
               type: "string",
-              description: COLORS.join(", ") + " or #RRGGBB.",
+              description:
+                "You choose it. On something in an app it has a meaning: blue points something out (the default), red is wrong, missing or dangerous, orange needs care, green is right or done. Say the same in the label, such as Missing, since not everyone sees the colour. Use another only when the user names one, or to tell several things apart. In a picture use any: " +
+                COLORS.join(", ") +
+                " or #RRGGBB.",
             },
             text: { type: "string" },
             size: { type: "number", description: "Text size, 12 to 72." },
@@ -961,5 +1018,6 @@ module.exports = {
   PICTURES,
   POINTING,
   asksToClear,
+  asksToMark,
   clearsScreen,
 };

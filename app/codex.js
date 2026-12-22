@@ -695,6 +695,9 @@ class Subscription {
       }
       if (this.current !== active) return;
       if (key) run.acted(key, planned, result);
+      // Its answer, when the model adds nothing after it.
+      const mark = planned.at(-1);
+      active.shown = mark?.done && mark.drawn ? mark.say : "";
       this.arm();
       const imageUrl = await this.frame();
       if (this.current !== active) return;
@@ -760,6 +763,7 @@ class Subscription {
       this.deadline(null);
       if (p.turn?.status !== "completed")
         throw Error(p.turn?.error?.message || "ChatGPT request interrupted.");
+      if (!active.reply.trim()) active.reply = active.shown || "";
       if (active.reply.trim() && this.run?.needsReview(active.reply))
         return this.review(active.reply, this.generation);
       this.endRun();
