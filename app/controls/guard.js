@@ -872,6 +872,18 @@ class Guard {
       frame = await next();
       same = await unchanged(frame);
     }
+    // The line is there, but not in this screenshot: the agent cursor is still
+    // on its way to the end of the stroke. As the baseline it would hold the
+    // next stroke, so wait as long as for a stroke that doesn't show yet.
+    else if (
+      step.action === "drag" &&
+      untouched &&
+      !same &&
+      this.patchMatches(observation.frame, frame, step)
+    ) {
+      await this.delay(120, undefined, { signal });
+      frame = await next();
+    }
     // The model looks next. Right after a stroke Windows and the app are
     // still redrawing, and a picture from then no longer matches a moment
     // later, so the next input would be held. Strokes inside one call keep

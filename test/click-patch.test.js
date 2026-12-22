@@ -271,3 +271,29 @@ test("without a separate picture the screenshots decide, if they leave the arrow
   assert.equal(await after("before", drawn), true);
   assert.equal(asked.length, 1);
 });
+
+test("strokes in one call wait for the cursor before the next baseline", async () => {
+  const step = stroke(...strokes[0]);
+  let clean = picture(),
+    now = "before";
+  const guard = new Guard({
+    access: { run: async () => null, close() {} },
+    bounds: () => display,
+    read: async () => now,
+    clickPatch: async () => cut(clean, strokeRect(step, display)),
+    patchMatches: (a, b) => a === b,
+    screenChanged: () => false,
+    approve: async () => true,
+    // The cursor arrives in the screenshots a moment after the line is drawn.
+    delay: async () => {
+      if (clean !== blank) now = "arrived";
+    },
+  });
+  const blank = clean;
+  await guard.observe("before");
+  await guard.recheck({ frame: "before" }, step, { check: async () => {} });
+  clean = line(picture(), ...strokes[0]);
+  await guard.after(step, true, true);
+  assert.equal(guard.unverified, false);
+  assert.equal(guard.observation.frame, "arrived");
+});
