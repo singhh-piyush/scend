@@ -499,11 +499,14 @@ async function run() {
     toY: to.y,
   });
   // More rounds where the agent cursor is in the screenshots: it is a matter
-  // of timing there.
+  // of timing there. One stroke per call, because the cursor arriving near the
+  // next target can hold a second one, and the model then plans again.
   for (const lines of linesOnly ? places.lines : places.lines.slice(0, 1)) {
     const thin = await task("thin", "draw two thin lines", [
       ["plan", { conditions: ["Two lines"], todo: ["Draw the lines"] }],
-      ["desktop", { steps: lines.map(across) }],
+      ...(linesOnly
+        ? lines.map((line) => ["desktop", { steps: [across(line)] }])
+        : [["desktop", { steps: lines.map(across) }]]),
     ]);
     report(
       "thin lines are noticed",
