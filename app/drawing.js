@@ -193,13 +193,16 @@ class Drawing {
   async read(look, wanted, hint, close = false) {
     const regions = close ? [] : [{ x: 0, y: 0, w: 1000, h: 1000 }];
     if (hint?.x != null) {
-      const x = Math.max(0, hint.x + (hint.w || 0) / 2 - 170),
-        y = Math.max(0, hint.y + (hint.h || 0) / 2 - 130);
+      // All of a wide row: its words can be at one end.
+      const w = Math.max(340, (hint.w || 0) + 40),
+        h = Math.max(260, (hint.h || 0) + 40);
+      const x = Math.max(0, hint.x + (hint.w || 0) / 2 - w / 2),
+        y = Math.max(0, hint.y + (hint.h || 0) / 2 - h / 2);
       regions.unshift({
         x,
         y,
-        w: Math.min(340, 1000 - x),
-        h: Math.min(260, 1000 - y),
+        w: Math.min(w, 1000 - x),
+        h: Math.min(h, 1000 - y),
       });
     }
     look.words ??= new Map();
@@ -284,8 +287,6 @@ class Drawing {
     return { rect: this.toScreen(hint), exact: true, note };
   }
 
-  // The icon at a bare point, so an arrow stops at its edge instead of on top
-  // of it. The point itself when there is none.
   // Models sometimes give pixels of the picture they saw instead of
   // thousandths. Looks at both places and takes the pixels only when what the
   // mark is about is there, and not at the first place.
@@ -331,6 +332,8 @@ class Drawing {
       ? 1
       : 0;
   }
+  // The icon at a bare point, so an arrow stops at its edge instead of on top
+  // of it. The point itself when there is none.
   async icon(found) {
     const rect = await this.iconAt(centre(found.rect));
     return rect ? { ...found, exact: false, rect } : found;

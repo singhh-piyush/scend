@@ -514,6 +514,32 @@ test("pixels given for thousandths are put right when only they fit", async () =
   assert.equal(named.drawn()[0].box.x, 856);
 });
 
+test("words at the end of a wide row keep it where it was given", async () => {
+  // 1440 x 1000 pixels: read as pixels, the row would also be on the words.
+  const d = desktop({
+    shotSize: () => ({ width: 1440, height: 1000 }),
+    words: async (r) => ({
+      // The words are at 340,500, seen only when that place is read.
+      words:
+        r.x <= 340 && r.x + r.w >= 420
+          ? [
+              word(
+                "Lamp",
+                ((340 - r.x) * 1000) / r.w,
+                ((500 - r.y) * 1000) / r.h,
+              ),
+            ]
+          : [],
+      width: 1000,
+      height: 1000,
+    }),
+  });
+  const row = { text: "Lamp", box: [330, 490, 990, 550] };
+  await d.run({ kind: "highlight", target: row });
+  assert.equal(d.drawn()[0].box.x, 660);
+  assert.equal(d.drawn()[0].box.width, 1320);
+});
+
 test("the name above a field does not take the frame from the field", async () => {
   const d = desktop({
     words: async () => ({

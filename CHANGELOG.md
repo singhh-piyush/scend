@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scend points at things without being told to. Ask where something goes in a form, or what a button does, and it highlights the field or points at the button while it answers. Plain chat, sums and written text get no marks.
+- Arrows stop at the edge of an icon instead of on top of it, labels keep off what is already on the screen when there is room, and a mark no longer lands in the wrong place when the model gives its position in pixels.
 - Scend no longer holds a stroke because its own cursor is still arriving near it. On Windows it compares the target without the cursor. Anything else that changed there still holds the stroke.
 - In Paint, picking a tool that is already selected no longer drops the strokes after it.
 - The model knows that Paint keeps a new shape selected, so drawing a door inside a house no longer moves the house.

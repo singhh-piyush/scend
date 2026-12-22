@@ -225,3 +225,23 @@ test("words in a shape, under a line or drawn twice stay", () => {
   const texts = [title, { ...title, x: 132, y: 132 }];
   assert.deepEqual(apart(texts, [sign, line]), texts);
 });
+
+test("a label keeps off what is on the screen when it can", () => {
+  const screen = { x: 0, y: 0, width: 400, height: 400 };
+  const target = { x: 180, y: 180, width: 40, height: 40 };
+  const size = { width: 60, height: 20 };
+  // With nothing there it goes to the right.
+  assert.ok(beside(size, target, { screen }).x >= 220);
+  // Everything right of the target is drawn on.
+  const cell = 8,
+    cols = 50,
+    rows = 50;
+  const cells = Uint8Array.from({ length: cols * rows }, (_, i) =>
+    (i % cols) * cell >= 224 ? 1 : 0,
+  );
+  const kept = beside(size, target, {
+    screen,
+    map: { cell, cols, rows, cells },
+  });
+  assert.ok(kept.x + kept.width <= 224);
+});

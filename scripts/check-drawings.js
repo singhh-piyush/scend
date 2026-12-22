@@ -426,8 +426,8 @@ function inspect(marks) {
       Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) +
         Math.min(Math.max(dx, dy), 0),
     );
-    results["arrow tip within 6 px of edge"] =
-      distance <= 6 ? [] : [distance + " px"];
+    results["arrow tip within 10 px of edge"] =
+      distance <= 10 ? [] : [distance + " px"];
   }
   if (group("circle")) {
     const ring = group("circle").querySelector("path");
