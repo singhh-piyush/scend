@@ -35,6 +35,8 @@ class Spring {
 
 // Integrate velocity, never restart a loop. SVG units match the bar crop.
 // The repeating crest pattern is exactly one shift wide on each layer.
+// Nothing moves while the task waits for the person.
+const still = (state) => state === "paused" || state === "asking";
 class TideMotion {
   time = 0;
   level = 0;
@@ -67,6 +69,7 @@ class TideMotion {
         front = 1.8;
         break;
       case "paused":
+      case "asking":
         speed = 0;
         lift = -17;
         break;
@@ -88,7 +91,7 @@ class TideMotion {
     this.rate += (speed - this.rate) * mix;
     this.sweep += (front - this.sweep) * mix;
     this.level += (lift - this.level) * mix;
-    if (state === "paused" && this.rate < 0.001) {
+    if (still(state) && this.rate < 0.001) {
       this.rate = 0;
       this.level = lift;
     }
@@ -322,7 +325,7 @@ function barMotion(bar, send) {
     if (
       !settled ||
       bar.getAnimations().length ||
-      (moving && (state !== "paused" || tide.rate))
+      (moving && (!still(state) || tide.rate))
     )
       queue();
   }

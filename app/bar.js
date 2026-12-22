@@ -46,6 +46,8 @@ const motion = barMotion(bar, scend.send);
 let modelTitle = "";
 let reviewing = false,
   paused = false,
+  // A follow-up question folded back into the bar.
+  asking = false,
   invoked = false,
   outcome = "",
   message = "",
@@ -159,6 +161,7 @@ function refresh() {
     paused,
     outcome,
     notice,
+    asking,
   });
   $("go").hidden = !text && !!prefs?.wayland;
   $("go").classList.toggle(
@@ -184,6 +187,7 @@ function refresh() {
     working: tr("Working"),
     drawing: tr("Drawing"),
     paused: tr("Paused"),
+    asking: tr("Waiting for you"),
     done: wording?.done || tr("Done"),
     result: outcome && tr(outcomeLabel(outcome)),
     notice,
@@ -330,6 +334,7 @@ function reset() {
   playback.stop();
   release();
   closeMic();
+  questionMic = asking = false;
   voice = busy = hearing = released = false;
   muted = false;
   clearPreview();
@@ -360,6 +365,10 @@ async function openMic() {
   for (const track of mic.getAudioTracks()) track.enabled = !muted;
   function audioFailed() {
     if (v !== micVersion) return;
+    if (questionMic) {
+      closeQuestionMic();
+      return scend.send("question", "deaf");
+    }
     scend.send("stop", "microphone");
     reset();
   }
@@ -495,7 +504,39 @@ async function beginVoice(automatic = false) {
   }
 }
 
+// The microphone, for the answer to a follow-up question only. It never
+// starts a voice session, and a failure never ends the task.
+let questionMic = false,
+  voiceBefore = false;
+async function openQuestionMic() {
+  // After the shortcut was held to talk, voice is on but the mic is closed.
+  if (questionMic || stream) return;
+  questionMic = true;
+  voiceBefore = voice;
+  const requested = version;
+  try {
+    await startVoice();
+  } catch {
+    if (requested !== version || !questionMic) return;
+    closeQuestionMic();
+    scend.send("question", "deaf");
+  }
+}
+function closeQuestionMic() {
+  if (!questionMic) return;
+  questionMic = false;
+  version++;
+  closeMic();
+  voice = voiceBefore;
+  muted = false;
+  refresh();
+}
 $("stop").onclick = () => scend.send("stop");
+// A folded question opens again from anywhere on the bar.
+bar.addEventListener("click", (event) => {
+  if (asking && event.isTrusted && !event.target.closest("#stop"))
+    scend.send("question", "open");
+});
 // Right-click the bar for Stop, Settings and Quit.
 bar.addEventListener("contextmenu", (event) => {
   event.preventDefault();
@@ -786,6 +827,14 @@ scend.on("ui", async (name, data, token) => {
       }
       busy = data;
       refresh();
+      break;
+    case "asking":
+      asking = !!data;
+      refresh();
+      break;
+    case "questionMic":
+      if (data) await openQuestionMic();
+      else closeQuestionMic();
       break;
     case "paused":
       paused = !!data;

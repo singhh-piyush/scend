@@ -57,7 +57,7 @@ const serve = (handler) =>
       const parts = [];
       for await (const part of req) parts.push(part);
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify(handler(req.url, Buffer.concat(parts))));
+      res.end(JSON.stringify(await handler(req.url, Buffer.concat(parts))));
     });
     server.listen(0, "127.0.0.1", () => resolve(server.address().port));
   });
@@ -92,8 +92,10 @@ globalShortcut.register = (keys, fn) => {
       return { text: "What did he say?" };
     }),
   );
-  const port = await serve((_, body) => {
+  const port = await serve(async (_, body) => {
     requests.push(body.toString());
+    // An instant reply can come and go between two looks at the bar.
+    await wait(300);
     return {
       choices: [
         {

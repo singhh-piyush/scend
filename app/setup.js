@@ -1183,6 +1183,7 @@ const optionControls = {
   autoTokens: "value",
   contextWindow: "value",
   voiceApproval: "checked",
+  questions: "value",
   reviewMode: "value",
   shareControls: "checked",
 };
@@ -1237,6 +1238,7 @@ function saveOption(changes) {
     contextWindow: prefs.contextWindow,
     preferences: prefs.preferences,
     voiceApproval: prefs.voiceApproval,
+    questions: prefs.questions,
     reviewMode: prefs.reviewMode,
     shareControls: prefs.shareControls,
     memory: prefs.memories?.[prefs.provider] || "",
@@ -1375,6 +1377,7 @@ function formPrefs(autoListen) {
     contextWindow: Number($("contextWindow").value),
     reviewMode: $("reviewMode").value,
     voiceApproval: $("voiceApproval").checked,
+    questions: $("questions").value,
     shareControls: !$("controlOptions").hidden && $("shareControls").checked,
     autoListen,
   };

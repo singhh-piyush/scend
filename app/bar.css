@@ -314,7 +314,10 @@ button.tag {
 }
 /* One sign at a time in the mark's place: Tide while Scend thinks or acts, a
    pen while it draws, a microphone while it listens, bars while it speaks, a
-   tick when done, a dot when paused. */
+   tick when done, a dot when paused or waiting for an answer. */
+#bar[data-state="asking"] {
+  cursor: pointer;
+}
 .water > :is(svg, span) {
   position: absolute;
   inset: 0;
@@ -327,7 +330,8 @@ button.tag {
     [data-state="drawing"],
     [data-state="listening"],
     [data-state="done"],
-    [data-state="paused"]
+    [data-state="paused"],
+    [data-state="asking"]
   )
   .water
   > :first-child {
@@ -338,7 +342,7 @@ button.tag {
 #bar[data-state="listening"]:not([data-sign="speaks"]) .hears,
 #bar[data-state="listening"][data-sign="speaks"] .voice,
 #bar[data-state="done"] .tick,
-#bar[data-state="paused"] .dot {
+#bar:is([data-state="paused"], [data-state="asking"]) .dot {
   opacity: 1;
   scale: 1;
 }

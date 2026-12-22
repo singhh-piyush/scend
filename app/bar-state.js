@@ -8,7 +8,9 @@ function barState({
   paused,
   outcome,
   notice,
+  asking,
 }) {
+  if (asking) return "asking";
   if (paused && !busy) return "paused";
   // Talking starts a turn at once. Show that Scend hears you, not that it
   // thinks, until you stop.
@@ -42,9 +44,9 @@ function outcomeLabel(outcome) {
 }
 
 // What the model is writing, from the tool it calls: the state to show while
-// its words arrive. Its own plan is still thinking.
+// its words arrive. Its own plan or a question for you is still thinking.
 function writingStep(tool) {
-  return typeof tool === "string" && tool && tool !== "plan"
+  return typeof tool === "string" && tool && !["plan", "ask"].includes(tool)
     ? { action: tool }
     : null;
 }

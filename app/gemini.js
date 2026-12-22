@@ -815,7 +815,7 @@ class Gemini {
             ? "This action already ran. The duplicate was skipped. Stop and wait for a new request."
             : await this.act(input);
         if (this.turn !== turn) return;
-        if (key) run.acted(key);
+        if (key) run.acted(key, input, output);
         // Separate tool calls in a single event were planned on one frame.
         // Never let one spill into a new window or an unverified result.
         if (

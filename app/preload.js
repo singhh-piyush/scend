@@ -26,6 +26,7 @@ contextBridge.exposeInMainWorld("scend", {
         "annotate:hover",
         "annotate:close",
         "layer:placed",
+        "question",
       ].includes(name)
     )
       ipc.send(name, ...args);

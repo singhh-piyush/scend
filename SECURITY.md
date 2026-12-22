@@ -8,6 +8,8 @@ Scend acts with the permissions of the account running it. Start with **Ask for 
 
 Review the target and preview before allowing an action. The approval card runs in a separate window. It checks that the card is visible and the decision comes from its own trusted interface. Agent input is blocked while a decision is pending and during the handoff. Approval applies to the action shown. Some operations always require review, including MCP actions, numbered clicks, and sensitive steps in saved workflows. A reviewed native sequence can include multiple actions and return accessibility text to the connected model.
 
+A follow-up question from the model is not an approval. The answer is passed on as text and cannot allow an action. The model writes the question and its two answers, so read them as you would any text from it, and never type a password there.
+
 Moving the pointer or pressing a key can pause work. During an active task, Esc pauses and a second press within about 1.5 seconds stops it. **Stop** in the bar or tray ends the session, cancels pending work, and cannot undo an action already delivered. Check the result in the target app before retrying an action that may have succeeded.
 
 ## What is sent

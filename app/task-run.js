@@ -16,6 +16,7 @@ const readOnly = (batch) =>
   readTools.has(toolName(batch[0]));
 // Drawing or writing on the screen changes nothing in any app, and the user
 // sees it at once. It needs no plan and no done-check, so it stays quick.
+// Neither does a question for the user.
 const shows = new Set([
   "annotate",
   ...require("./narrate").ACTIONS,
@@ -23,6 +24,7 @@ const shows = new Set([
   "box",
   "line",
   "wait",
+  "ask",
 ]);
 const pointing = (batch) =>
   Array.isArray(batch) &&
@@ -132,7 +134,8 @@ class TaskRun {
     if (!read) {
       this.steps++;
       if (pointing(steps)) this.pointed++;
-      this.last = steps;
+      // A question says nothing about whether the last mark is up.
+      if (steps[0]?.action !== "ask") this.last = steps;
       state.steps++;
     }
     state.note(persistence.describe(steps, stepName), note);
@@ -141,7 +144,8 @@ class TaskRun {
       read,
     });
   }
-  acted(key) {
+  acted(key, steps, result) {
+    this.state?.hear(steps, result);
     this.store?.event(this.state?.id, "action_done", { key });
     if (this.state) this.store?.save(this.state);
   }

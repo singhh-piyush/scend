@@ -325,6 +325,7 @@ function stepLabel(step, app, translate) {
     const target = host || String(step.text || "").trim();
     return target ? tr("Open {app}", { app: target }) : tr("Open an app");
   }
+  if (a === "ask") return tr("Waiting for you");
   if (a === "record") return tr("Record the screen");
   if (a === "copy_region") return tr("Copy part of the screen");
   return where("Working", "Working in {app}");

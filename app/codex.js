@@ -631,7 +631,7 @@ class Subscription {
         throw e;
       }
       if (this.current !== active) return;
-      if (key) run.acted(key);
+      if (key) run.acted(key, planned, result);
       this.arm();
       const imageUrl = await this.frame();
       if (this.current !== active) return;

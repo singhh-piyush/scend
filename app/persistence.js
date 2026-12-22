@@ -9,6 +9,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const { answerIn } = require("./question");
 
 const MAX_CONDITIONS = 6,
   MAX_TODO = 8,
@@ -160,7 +161,7 @@ const drags = (step) =>
   (step?.action === "cua" && /"tool"\s*:\s*"drag"/.test(String(step.text)));
 // Steps that send no input leave the last shape as it was.
 const passive = (step) =>
-  /^(?:wait|label|box|line|move|narrate\w*)$/.test(step?.action) ||
+  /^(?:wait|label|box|line|move|ask|narrate\w*)$/.test(step?.action) ||
   (step?.action === "cua" &&
     /"tool"\s*:\s*"(?:get_|list_|verify_)/.test(String(step.text)));
 
@@ -239,6 +240,22 @@ class TaskState {
           evidence: "",
         },
       ];
+  }
+  // The answer to a follow-up question belongs to the request, for the
+  // reviewer and for a later "continue".
+  hear(steps, result) {
+    if (steps?.[0]?.action !== "ask") return;
+    const said = answerIn(result);
+    if (!said) return;
+    this.goal = clip(
+      this.goal +
+        " (Asked “" +
+        steps[0].question +
+        "”, the user answered “" +
+        said +
+        "”.)",
+      2600,
+    );
   }
   note(tool, text) {
     this.ledger.push({ tool, note: clip(text, 160) });

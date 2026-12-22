@@ -54,6 +54,12 @@ jobs:
       - name: Exercise Electron on the native desktop
         if: runner.os != 'Linux'
         run: npm run smoke
+      - name: Answer a follow-up question on a virtual X11 desktop
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node scripts/start.js scripts/check-question.js
+      - name: Answer a follow-up question on hosted Windows
+        if: runner.os == 'Windows'
+        run: node scripts/start.js scripts/check-question.js
       - name: Look at the app window on hosted Windows at 100, 125 and 150 %
         if: runner.os == 'Windows'
         run: |
