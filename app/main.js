@@ -62,6 +62,13 @@ const {
   guide,
   elementFrame,
 } = require("./cua-actions");
+const {
+  line,
+  isEnter,
+  stoppedNote,
+  elsewhere,
+  elsewhereNote,
+} = require("./typing");
 const { setTimeout: delay } = require("node:timers/promises");
 const {
   languageCatalog,
@@ -763,6 +770,9 @@ async function stayInTask(
   await check(true);
 }
 const paintStroke = new PaintStroke();
+// The line Scend is typing, until it presses Enter or does something else:
+// { text, window, bar }. bar: it is in the app's own field, not in a page.
+let typedLine = null;
 // The window a desktop step lands in: under the pointer for a click, scroll
 // or drag; in front for typing and keys. { hwnd, app, title, close }, where
 // close indicates a hit on the window’s Close button. A null app means unknown.
@@ -903,6 +913,7 @@ function endTask(state) {
       status: state,
     });
   journal.end(state);
+  typedLine = null;
   ui("progress", null);
   recovery = new Recovery();
   if (goal) ui("editable", false);
@@ -3311,7 +3322,10 @@ async function execute(steps, localOnly, resolveStep, batch) {
     showStep(entry);
     const dispatch = () => {
       signal.throwIfAborted();
-      if (!QUIET.has(s.action) && !nativeRead) drawing.acting();
+      if (!QUIET.has(s.action) && !nativeRead) {
+        drawing.acting();
+        typedLine = null;
+      }
       batch.inputs.push(s);
       journal.dispatch(entry);
       showStep(entry);
@@ -3723,6 +3737,27 @@ async function execute(steps, localOnly, resolveStep, batch) {
         ? stepWindow(s, bounds)
         : null;
     const release = a === "drag" ? holdOnTop() : null;
+    const earlier = typedLine?.window === focus ? typedLine : null;
+    let bar = false;
+    const typing =
+      process.platform === "win32" && ["type", "press"].includes(a)
+        ? {
+            last: earlier?.text,
+            between: async () => {
+              await check();
+              return (
+                !changed() ||
+                sameForeground(() => driver.active(), focus, signal)
+              );
+            },
+            completed: async (text) => {
+              const state = await guard.access.run("completion", { text });
+              signal.throwIfAborted();
+              if (state) bar = state.bar;
+              return state?.completed;
+            },
+          }
+        : null;
     try {
       delivery = await nativeStep(
         cua,
@@ -3733,12 +3768,13 @@ async function execute(steps, localOnly, resolveStep, batch) {
         stable,
         before.item,
         paintStroke.lost(s, canvas),
+        typing,
       );
       paintStroke.sent(s, canvas);
     } catch (error) {
       if (
-        error.code === "CUA_NO_MOUSE_INPUT" &&
-        pointerInput &&
+        ((error.code === "CUA_NO_MOUSE_INPUT" && pointerInput) ||
+          error.code === "CUA_ENTER_NOT_SENT") &&
         entry.state === "Dispatching"
       ) {
         batch.inputs.pop();
@@ -3753,6 +3789,15 @@ async function execute(steps, localOnly, resolveStep, batch) {
     signal.throwIfAborted();
     if (pointerInput || a === "move") last = await cursor();
     signal.throwIfAborted();
+    if (Number.isInteger(delivery?.typed)) {
+      if (localOnly) throw Error("Paused · The target changed while typing.");
+      guard.invalidate();
+      return stoppedNote(delivery);
+    }
+    const typedNow = a === "type" ? line(s.text) : null;
+    const written = (earlier?.text ?? "") + (typedNow?.text ?? "");
+    if (typedNow && !typedNow.enter)
+      typedLine = { text: written, window: focus, bar };
     if (
       localOnly &&
       a.includes("click") &&
@@ -3765,6 +3810,13 @@ async function execute(steps, localOnly, resolveStep, batch) {
     await verify();
     signal.throwIfAborted();
     if (!localOnly && changed()) return guard.focusChanged(s);
+    // The model may not notice that the browser opened another page.
+    if (!localOnly && typing && (isEnter(s) || typedNow?.enter) && bar) {
+      const shown = await guard.access.run("address");
+      signal.throwIfAborted();
+      if (elsewhere(written, shown))
+        result = [result, elsewhereNote].filter(Boolean).join(" ");
+    }
     if (guard.unverified) break;
   }
   return result;

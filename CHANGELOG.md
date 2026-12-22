@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Choose how much the model thinks before each step, in Settings > Model > More > **Reasoning**. It shows only the levels the model takes, and each model keeps its own. Automatic works as before: low on ChatGPT, the model's own default elsewhere. The final check of a result is not affected. Less thinking is faster but can cause more mistakes.
+- Choose how much the model thinks before each step, in Settings > Model > More > **Reasoning**. It shows only the levels the model takes, and each model keeps its own. Automatic works as before: low on ChatGPT, the model's own default elsewhere. The final check of a result is not affected. Less thinking shortens each reply but can cause more mistakes, so a task may not end sooner.
+- Scend types a full path into an Open or Save window. The list of suggestions Windows opens there stopped it partway and ended the task. If typing does stop because another window came up, the model hears how much was typed and can go on.
+- An address typed in Chrome, Edge or another browser opens as it was typed. The browser could complete it with a page from its history, so www.youtube.com opened a video watched before. Scend now deletes what the browser added before it presses Enter. If the browser still ends up somewhere else, the model is told to check the page. Windows only.
 - The agent cursor is a little smaller and rounder, with a thicker border. Its travel time follows the distance, so short moves no longer look slow, and on Windows the ripple of a click shows when the arrow lands instead of before. Clicks still don't wait for the arrow. When Scend sends several clicks at once, their ripples can still be slightly early.
 - Scend points at things without being told to. Ask where something goes in a form, or what a button does, and it marks the place while it answers. Plain chat, sums and written text get no marks.
 - Marks have a colour with a meaning, picked by Scend: blue points something out, red is wrong or missing, orange needs care, green is right. The label says the same in words.
