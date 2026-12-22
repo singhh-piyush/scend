@@ -413,19 +413,29 @@ const korean = {
   Female: "여성",
   Male: "남성",
   "Whisper ready": "Whisper 준비됨",
-  "Downloads from GitHub and Hugging Face, then runs on this computer.":
-    "GitHub와 Hugging Face에서 내려받아 이 컴퓨터에서 실행합니다.",
   "Downloading… {percent}%": "다운로드 중… {percent}%",
   Download: "다운로드",
-  "Whisper model": "Whisper 모델",
+  "Speech recognition": "음성 인식",
+  "Smallest download. Misses the most words.":
+    "다운로드가 가장 작습니다. 놓치는 단어가 가장 많습니다.",
+  "Hears more than Base, but is the slowest.":
+    "Base보다 더 잘 알아듣지만 가장 느립니다.",
+  "Hears best and is the fastest. 25 European languages. Uses 1 GB of memory.":
+    "가장 잘 알아듣고 가장 빠릅니다. 영어를 포함한 유럽 언어 25개를 지원합니다. 메모리를 1 GB 사용합니다.",
+  "In use. Runs on this computer.": "사용 중입니다. 이 컴퓨터에서 실행됩니다.",
+  "Parakeet ready": "Parakeet 준비됨",
+  "Parakeet doesn’t know {language}. Choose a Whisper model under Voice.":
+    "Parakeet는 {language}을(를) 알아듣지 못합니다. 음성에서 Whisper 모델을 선택하세요.",
+  "Parakeet doesn’t know this language. Choose a Whisper model in Settings > Voice, or type instead.":
+    "Parakeet는 이 언어를 알아듣지 못합니다. 설정 > 음성에서 Whisper 모델을 선택하거나 입력하세요.",
   "Voice needs Whisper on this computer.":
     "음성을 쓰려면 이 컴퓨터에 Whisper가 필요합니다.",
   "The download didn’t match its checksum. Nothing was installed.":
     "다운로드한 파일의 체크섬이 맞지 않습니다. 아무것도 설치하지 않았습니다.",
   "Download failed. Check your connection and try again.":
     "다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
-  "Whisper didn’t start. Try again.":
-    "Whisper가 시작되지 않았습니다. 다시 시도하세요.",
+  "Speech recognition didn’t start. Try again.":
+    "음성 인식이 시작되지 않았습니다. 다시 시도하세요.",
   "Whisper ready. Press the mic to talk.":
     "Whisper 준비됨. 마이크를 눌러 말하세요.",
   "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
@@ -1275,17 +1285,25 @@ const simplifiedChinese = {
   Female: "女声",
   Male: "男声",
   "Whisper ready": "Whisper 已就绪",
-  "Downloads from GitHub and Hugging Face, then runs on this computer.":
-    "从 GitHub 和 Hugging Face 下载，然后在本机运行。",
   "Downloading… {percent}%": "正在下载… {percent}%",
   Download: "下载",
-  "Whisper model": "Whisper 模型",
+  "Speech recognition": "语音识别",
+  "Smallest download. Misses the most words.": "下载最小，但漏听的词最多。",
+  "Hears more than Base, but is the slowest.": "比 Base 听得更准，但速度最慢。",
+  "Hears best and is the fastest. 25 European languages. Uses 1 GB of memory.":
+    "听得最准，速度最快。支持包括英语在内的 25 种欧洲语言。占用 1 GB 内存。",
+  "In use. Runs on this computer.": "正在使用。在本机运行。",
+  "Parakeet ready": "Parakeet 已就绪",
+  "Parakeet doesn’t know {language}. Choose a Whisper model under Voice.":
+    "Parakeet 不支持{language}。请在“语音”中选择 Whisper 模型。",
+  "Parakeet doesn’t know this language. Choose a Whisper model in Settings > Voice, or type instead.":
+    "Parakeet 不支持这种语言。请在“设置”>“语音”中选择 Whisper 模型，或改为打字。",
   "Voice needs Whisper on this computer.": "语音需要本机上的 Whisper。",
   "The download didn’t match its checksum. Nothing was installed.":
     "下载的文件与校验和不符，未安装任何内容。",
   "Download failed. Check your connection and try again.":
     "下载失败。请检查网络连接后重试。",
-  "Whisper didn’t start. Try again.": "Whisper 未能启动。请重试。",
+  "Speech recognition didn’t start. Try again.": "语音识别未能启动。请重试。",
   "Whisper ready. Press the mic to talk.": "Whisper 已就绪。按麦克风开始说话。",
   "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
     "本机 whisper-server（{url}）响应超时。请等待模型加载完成后再刷新。",
@@ -2176,17 +2194,25 @@ const traditionalChinese = {
   Female: "女聲",
   Male: "男聲",
   "Whisper ready": "Whisper 已就緒",
-  "Downloads from GitHub and Hugging Face, then runs on this computer.":
-    "從 GitHub 和 Hugging Face 下載，然後在本機執行。",
   "Downloading… {percent}%": "正在下載… {percent}%",
   Download: "下載",
-  "Whisper model": "Whisper 模型",
+  "Speech recognition": "語音辨識",
+  "Smallest download. Misses the most words.": "下載最小，但漏聽的字最多。",
+  "Hears more than Base, but is the slowest.": "比 Base 聽得更準，但速度最慢。",
+  "Hears best and is the fastest. 25 European languages. Uses 1 GB of memory.":
+    "聽得最準，速度最快。支援包括英語在內的 25 種歐洲語言。使用 1 GB 記憶體。",
+  "In use. Runs on this computer.": "使用中。在本機執行。",
+  "Parakeet ready": "Parakeet 已就緒",
+  "Parakeet doesn’t know {language}. Choose a Whisper model under Voice.":
+    "Parakeet 不支援{language}。請在「語音」中選擇 Whisper 模型。",
+  "Parakeet doesn’t know this language. Choose a Whisper model in Settings > Voice, or type instead.":
+    "Parakeet 不支援此語言。請在「設定」>「語音」中選擇 Whisper 模型，或改用打字。",
   "Voice needs Whisper on this computer.": "語音需要本機上的 Whisper。",
   "The download didn’t match its checksum. Nothing was installed.":
     "下載的檔案與校驗和不符，未安裝任何內容。",
   "Download failed. Check your connection and try again.":
     "下載失敗。請檢查網路連線後重試。",
-  "Whisper didn’t start. Try again.": "Whisper 未能啟動。請重試。",
+  "Speech recognition didn’t start. Try again.": "語音辨識未能啟動。請重試。",
   "Whisper ready. Press the mic to talk.": "Whisper 已就緒。按麥克風開始說話。",
   "whisper-server at {url} timed out. Wait for the model to load, then refresh.":
     "本機 whisper-server（{url}）回應逾時。請等模型載入完成後再重新整理。",

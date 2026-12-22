@@ -31,6 +31,7 @@
     "test:gemini": "node scripts/check-gemini.js",
     "test:local": "node scripts/start.js scripts/check-local.js",
     "test:voice": "node scripts/start.js scripts/check-voice.js",
+    "test:speech": "node scripts/start.js scripts/check-speech.js",
     "test:scroll": "node scripts/start.js scripts/check-scroll.js",
     "results": "node scripts/results.js",
     "assets": "node scripts/assets.js",

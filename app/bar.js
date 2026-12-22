@@ -368,8 +368,15 @@ async function startVoice(automatic) {
 }
 async function openMic() {
   const v = ++micVersion;
+  // Noise suppression also takes sounds out of a voice that is far from the
+  // mic, and speech models then hear other words.
   const mic = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    audio: {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: false,
+      autoGainControl: true,
+    },
   });
   if (v !== micVersion) {
     mic.getTracks().forEach((t) => t.stop());

@@ -4,6 +4,8 @@ Scend is based on OpenDive by elreco, which forked Opensky by Saad Kamal.
 
 The natural voice is Phonon by Gradium. Its model and voices are under the Apache License 2.0, and its engine, [phonon-tts](https://github.com/gradium-ai/xn-ptts), under MIT or Apache 2.0.
 
+The speech model Parakeet is [parakeet-tdt-0.6b-v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) by NVIDIA, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Scend downloads a [version converted to ONNX and 8-bit numbers](https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8) by the [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) project, and runs it with sherpa-onnx (Apache License 2.0) and ONNX Runtime (MIT).
+
 ## Notices from retired translated guides
 
 ### bg.md
