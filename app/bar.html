@@ -76,7 +76,6 @@
             <!-- While a task runs: the mark, one state word and Stop. -->
             <div id="details" class="row">
               <span id="state" role="status" dir="auto"></span>
-              <span id="autoTag" class="tag" hidden>Auto</span>
               <span id="whisperHelp" hidden
                 ><button id="whisperGuide">Setup guide ↗</button
                 ><button id="whisperCheck">Refresh</button></span
@@ -117,6 +116,11 @@
           </button>
         </div>
       </div>
+      <button id="close" type="button" title="Close" aria-label="Close">
+        <svg viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M2 2l6 6M8 2l-6 6" />
+        </svg>
+      </button>
     </main>
     <script src="i18n.js"></script>
     <script src="speaker.js"></script>

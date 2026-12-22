@@ -36,7 +36,21 @@
   --desktop-line: light-dark(#e9e9e9, #1a1a1a);
   --desktop-field: light-dark(#fafafa, #121212);
   --quit: light-dark(#b92323, #ff5a52);
+  /* The app window: a ground, an inset panel (--desktop) and cards on it. */
+  --desktop-ground: light-dark(#ededed, #141414);
+  --desktop-here: light-dark(#ffffff, #1e1e1e);
+  --desktop-card: light-dark(#f6f6f6, #1b1b1b);
+  --desktop-pill: light-dark(#e2e2e2, #2b2b2b);
+  --desktop-pill-hover: light-dark(#d6d6d6, #363636);
+  --desktop-switch: light-dark(#a8a8a8, #4a4a4a);
+  --desktop-knob: light-dark(#ffffff, #ffffff);
+  /* Home's water, back to front, and what floats in it. */
+  --water-1: light-dark(#f4f4f4, #141414);
+  --water-2: light-dark(#ebebeb, #1c1c1c);
+  --water-3: light-dark(#dfdfdf, #272727);
+  --on-water: light-dark(#4a4a4a, #c9c9c9);
   --text-26: 26px;
+  --text-28: 28px;
 
   /* Motion */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -80,6 +94,15 @@
   --mark-white: light-dark(#ffffff, #ffffff);
   --mark-black: light-dark(#0a0a0a, #0a0a0a);
   --mark-dim: light-dark(#00000080, #00000080);
+  /* The agent cursor's glow (app/cursor-theme.js). The same in both themes. */
+  --cursor-pink: light-dark(#ec4899, #ec4899);
+  --cursor-red: light-dark(#ef4444, #ef4444);
+  --cursor-orange: light-dark(#f97316, #f97316);
+  --cursor-yellow: light-dark(#eab308, #eab308);
+  --cursor-green: light-dark(#22c55e, #22c55e);
+  --cursor-cyan: light-dark(#06b6d4, #06b6d4);
+  --cursor-blue: light-dark(#3b82f6, #3b82f6);
+  --cursor-violet: light-dark(#8b5cf6, #8b5cf6);
   --pointer-halo: light-dark(#ffffff99, #ffffff99);
   --pointer-wash: light-dark(#0a0a0a14, #0a0a0a14);
 

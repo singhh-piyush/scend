@@ -969,8 +969,9 @@ test("a drag needs approval and an observed effect before announcing success", a
 test("adaptive settling waits for two identical changed frames and honours Stop", async () => {
   const { guard } = setup({ screen: ["first", "second", "second"] });
   const waits = [];
-  guard.delay = async (ms) => waits.push(ms);
   await guard.observe("before");
+  await guard.observation.map;
+  guard.delay = async (ms) => waits.push(ms);
   await guard.settle(550);
   assert.deepEqual(waits, [24, 42, 64]);
   guard.delay = async () => guard.reset();
@@ -1145,4 +1146,69 @@ test("focus is only hinted with sharing enabled on the same window and never inc
   const waiting = guard.observe("old", true);
   focus = 2;
   assert.equal(await waiting, "");
+});
+
+test("a field that takes focus just after the image is still found before typing", async () => {
+  const keyboard = { id: "name", x: 120, y: 80, width: 480, height: 40 };
+  const type = { action: "type", text: "report" };
+  const open = async (screen) => {
+    const { guard } = setup({ snapshot: () => view(), screen });
+    let wake;
+    guard.delay = (ms) =>
+      ms === 450 ? new Promise((resolve) => (wake = resolve)) : noop();
+    let front = 1n,
+      reads = 0;
+    guard.active = () => front;
+    guard.access.adapter.keyboard = () => (reads++, { keyboard });
+    // Another part of the dialog moves; the field itself looks the same.
+    guard.patchMatches = (a, b, step, area) => a === b || area?.height === 0.05;
+    await guard.observe("image");
+    await guard.observation.map;
+    return {
+      guard,
+      wake: () => wake(),
+      reads: () => reads,
+      switchTo: (id) => (front = id),
+    };
+  };
+  // Read while the model thinks.
+  let t = await open(["dialog settled"]);
+  t.wake();
+  await new Promise(setImmediate);
+  assert.equal(t.reads(), 1);
+  let before = await t.guard.before(type, noop, { preflight: true });
+  assert.deepEqual(before.keyboard, keyboard);
+  await t.guard.checkKeyboard(before, type, noop);
+
+  // A command that comes sooner doesn't wait for it.
+  t = await open(["dialog settled"]);
+  before = await t.guard.before(type, noop, { preflight: true });
+  assert.deepEqual(before.keyboard, keyboard);
+
+  // If another field has the focus by then, nothing is typed.
+  t = await open(["dialog settled"]);
+  t.wake();
+  await new Promise(setImmediate);
+  before = await t.guard.before(type, noop, { preflight: true });
+  t.guard.access.adapter.keyboard = () => ({
+    keyboard: { ...keyboard, id: "other" },
+  });
+  await assert.rejects(
+    t.guard.checkKeyboard(before, type, noop),
+    /Keyboard focus changed/,
+  );
+
+  // Another window in front is never read.
+  t = await open(["dialog settled"]);
+  t.switchTo(2n);
+  t.wake();
+  await new Promise(setImmediate);
+  assert.equal(t.reads(), 0);
+
+  // A click needs no field, and never meets a read in progress.
+  t = await open(["image"]);
+  await t.guard.before(click, noop, { checkAtDispatch: true });
+  t.wake();
+  await new Promise(setImmediate);
+  assert.equal(t.reads(), 0);
 });

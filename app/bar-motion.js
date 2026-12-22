@@ -1,17 +1,36 @@
-// Solve x for the shared
-// cubic-bezier(.16, 1, .3, 1) curve, then evaluate y.
-function ease(x) {
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  let low = 0,
-    high = 1;
-  for (let i = 0; i < 12; i++) {
-    const t = (low + high) / 2;
-    const at = t * (0.48 + t * (-0.06 + 0.58 * t));
-    if (at < x) low = t;
-    else high = t;
+// The bar's size follows its target like a weight on a spring. It keeps its
+// speed when the target moves again, so typing fast never makes it jerk.
+class Spring {
+  static pull = 340;
+  static drag = 31;
+  speed = { width: 0, height: 0 };
+  stop() {
+    this.speed = { width: 0, height: 0 };
   }
-  return 1 - (1 - (low + high) / 2) ** 3;
+  // Moves `size` toward `target`; returns whether it has arrived.
+  step(size, target, ms) {
+    let left = Math.min(64, Math.max(0, ms)) / 1000;
+    while (left > 0) {
+      const dt = Math.min(left, 0.004);
+      left -= dt;
+      for (const side of ["width", "height"]) {
+        const force =
+          (target[side] - size[side]) * Spring.pull -
+          this.speed[side] * Spring.drag;
+        this.speed[side] += force * dt;
+        size[side] += this.speed[side] * dt;
+      }
+    }
+    for (const side of ["width", "height"])
+      if (
+        Math.abs(target[side] - size[side]) > 0.1 ||
+        Math.abs(this.speed[side]) > 4
+      )
+        return false;
+    Object.assign(size, target);
+    this.stop();
+    return true;
+  }
 }
 
 // Integrate velocity, never restart a loop. SVG units match the bar crop.
@@ -94,7 +113,9 @@ function barMotion(bar, send) {
   const stage = bar.parentElement,
     form = bar.querySelector("#command"),
     details = bar.querySelector("#details"),
-    activity = bar.querySelector("#activity");
+    go = bar.querySelector("#go"),
+    activity = bar.querySelector("#activity"),
+    close = stage.querySelector("#close");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const tide = new TideMotion();
   const paths = [".back", ".mid", ".front"].map((name) =>
@@ -129,10 +150,13 @@ function barMotion(bar, send) {
     level = 0;
   let frame,
     target,
-    start,
     size,
-    started,
+    spring = new Spring(),
+    moved = 0,
     area,
+    closable = false,
+    hot = false,
+    away,
     visible = false,
     covered = false;
   function queue() {
@@ -145,8 +169,6 @@ function barMotion(bar, send) {
     const width = Math.ceil(row.width),
       height = Math.ceil(row.height);
     if (target?.width === width && target.height === height) return;
-    start = visible ? size : null;
-    started = performance.now();
     target = { width, height };
     queue();
   }
@@ -170,28 +192,23 @@ function barMotion(bar, send) {
   function draw(now) {
     frame = null;
     if (!anchor || !target) return;
-    const t =
-      !start || reduced.matches || !visible ? 1 : ease((now - started) / 360);
-    size =
-      t === 1
-        ? target
-        : {
-            width: start.width + (target.width - start.width) * t,
-            height: start.height + (target.height - start.height) * t,
-          };
+    const jump = !size || reduced.matches || !visible;
+    if (jump) {
+      size = { ...target };
+      spring.stop();
+    }
+    const settled = jump || spring.step(size, target, moved ? now - moved : 16);
+    moved = settled ? 0 : now;
     if (
-      start ||
+      !settled ||
       bar.style.width !== size.width + "px" ||
       bar.style.height !== size.height + "px"
     ) {
-      // Move the submit circle with the right edge into Stop. The row
-      // retains its intrinsic width when it is being measured.
-      const inset = Math.max(0, (form.offsetWidth - size.width) / 2);
-      form.style.setProperty("--inset", inset + "px");
       bar.style.width = size.width + "px";
       bar.style.height = size.height + "px";
-      if (t === 1) start = null;
     }
+    // The submit circle keeps to the right edge, and moves with it into Stop.
+    go.style.setProperty("--edge", size.width - form.offsetWidth + "px");
     // Use the same frame for input and the review anchor. Native window
     // coordinates are DIPs. OS scale is already accounted for by Electron.
     const r = bar.getBoundingClientRect(),
@@ -202,13 +219,26 @@ function barMotion(bar, send) {
       width: r.width * z,
       height: r.height * z,
     };
+    // The close button sits on the top right corner, inside the window.
+    const corner = { x: r.right - 13, y: Math.max(0, r.top - 9) };
+    close.style.translate = `${corner.x}px ${corner.y}px`;
+    const rects = [rect];
+    if (close.classList.contains("shown"))
+      rects.push({
+        x: corner.x * z,
+        y: corner.y * z,
+        width: 22 * z,
+        height: 22 * z,
+      });
     const key =
       visible && !covered
-        ? JSON.stringify(Object.values(rect).map((v) => Math.round(v * 10)))
+        ? JSON.stringify(
+            rects.flatMap(Object.values).map((v) => Math.round(v * 10)),
+          )
         : "";
     if (key !== area) {
       area = key;
-      send("resize", key ? [rect] : [], 17 * z);
+      send("resize", key ? rects : [], 17 * z);
     }
     const moving = visible && state !== "input" && !reduced.matches;
     if (moving)
@@ -231,19 +261,21 @@ function barMotion(bar, send) {
       );
     }
     if (
-      t < 1 ||
+      !settled ||
       bar.getAnimations().length ||
       (moving && (state !== "paused" || tide.rate))
     )
       queue();
   }
-  function update(next, show, review) {
+  function update(next, show, review, canClose = false) {
     const input = next === "input";
     if (next !== state) changed = performance.now();
-    if (!visible && show) start = null;
+    if (!visible && show) size = null;
     state = bar.dataset.state = next;
     visible = show;
     covered = review;
+    closable = canClose && show && !review;
+    showClose();
     form.inert = !input || !show || review;
     activity.inert = input || !show || review;
     bar.classList.toggle("visible", show);
@@ -339,8 +371,37 @@ function barMotion(bar, send) {
       bar.getAnimations({ subtree: true }).forEach((a) => a.cancel());
     queue();
   });
+  // The pointer over the bar or its close button. Leaving waits a moment,
+  // so crossing from one to the other keeps the button.
+  function hover(on, wait = 0) {
+    clearTimeout(away);
+    if (!on && wait) {
+      away = setTimeout(hover, wait, false);
+      return;
+    }
+    hot = on;
+    showClose();
+    queue();
+  }
+  function showClose() {
+    close.classList.toggle(
+      "shown",
+      closable && (hot || close.matches(":focus-visible")),
+    );
+    close.inert = !closable;
+  }
+  for (const el of [bar, close]) {
+    el.addEventListener("pointerenter", () => hover(true));
+    el.addEventListener("pointerleave", () => hover(false, 160));
+  }
+  for (const event of ["focus", "blur"])
+    close.addEventListener(event, () => {
+      showClose();
+      queue();
+    });
   return {
     update,
+    hover,
     label,
     anchor(data) {
       anchor = data;
@@ -351,4 +412,4 @@ function barMotion(bar, send) {
     },
   };
 }
-if (typeof module !== "undefined") module.exports = { ease, TideMotion };
+if (typeof module !== "undefined") module.exports = { Spring, TideMotion };

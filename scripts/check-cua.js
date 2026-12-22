@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const { setTimeout: wait } = require("node:timers/promises");
 const { Cua } = require("../app/cua");
+const { themeId } = require("../app/cursor-theme");
 const root =
   process.argv[2] ||
   path.join(__dirname, "../vendor", process.platform + "-" + process.arch);
@@ -64,10 +65,11 @@ async function test() {
   let cursor;
   for (let i = 0; i < 20; i++) {
     cursor = await state();
-    if (cursor.theme?.id === "app.scend.cursor") break;
+    if (cursor.theme?.id === themeId()) break;
     await wait(100);
   }
-  assert.equal(cursor.theme?.id, "app.scend.cursor");
+  assert.equal(cursor.theme?.id, themeId());
+  assert.equal(cursor.badge?.show_session_label, false);
   console.log("Native theme, permissions and command catalog passed.");
   const apps = await client.apps();
   console.log("Launchable apps", apps.length);
