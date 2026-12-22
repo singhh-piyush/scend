@@ -202,7 +202,11 @@ function unpack(result, name) {
         { code: "CUA_FOCUS_UNCONFIRMED" },
       );
     }
-    throw Error("Cua Driver · " + text.slice(0, 600));
+    // Input stopped partway: the first part may have arrived (typing.js).
+    throw Object.assign(
+      Error("Cua Driver · " + text.slice(0, 600)),
+      /^input interrupted: /.test(text) && { code: "CUA_INPUT_INTERRUPTED" },
+    );
   }
   if (result.structuredContent) return result.structuredContent;
   const text = result.content

@@ -209,6 +209,40 @@ test("Windows reports an empty field as yes or no, and nothing else", async () =
   }
 });
 
+test("Windows reports a completion as yes or no and an address as text", async () => {
+  for (const [reply, expected] of [
+    [
+      { window, controls: [], completed: true, bar: true },
+      { completed: true, bar: true },
+    ],
+    [
+      { window, controls: [], completed: "yes" },
+      { completed: false, bar: false },
+    ],
+    [{ controls: [], completed: true }, null],
+  ]) {
+    const child = bridge();
+    const result = child.adapter.completion({ text: "é".repeat(300) });
+    // The helper reads its input in the console's code page.
+    assert.match(child.lines[0], /^[\x20-\x7e]+$/);
+    assert.equal(JSON.parse(child.lines[0]).typed, "é".repeat(200));
+    child.send(reply);
+    assert.deepEqual(await result, expected);
+  }
+  assert.equal(await bridge().adapter.completion({ text: "" }), null);
+  for (const [reply, expected] of [
+    [{ window, controls: [], address: "example.com" }, "example.com"],
+    [{ window, controls: [], address: null }, null],
+    [{ controls: [], address: "example.com" }, null],
+  ]) {
+    const child = bridge();
+    const result = child.adapter.address();
+    assert.equal(JSON.parse(child.lines[0]).address, true);
+    child.send(reply);
+    assert.equal(await result, expected);
+  }
+});
+
 test("Windows replaces a helper that exits or stops answering", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { adapter, started } = helpers();

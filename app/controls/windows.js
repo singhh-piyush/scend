@@ -30,6 +30,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Text;
 
 public sealed class ControlInfo {
   public string id, role, name;
@@ -56,7 +57,8 @@ public sealed class ActiveWindow {
   struct Pixel { public int x, y; }
 
   public string window;
-  public bool blank;
+  public bool blank, completed, bar;
+  public string address;
   public KeyboardTarget keyboard;
   public List<ControlInfo> controls = new List<ControlInfo>();
   readonly IntPtr handle;
@@ -176,6 +178,72 @@ public sealed class ActiveWindow {
     } catch (ElementNotAvailableException) { }
       catch (InvalidOperationException) { }
       catch (COMException) { }
+  }
+
+  // Whether the app added text after what Scend typed and selected it, as a
+  // browser does when it completes an address. Reports only yes or no, and
+  // whether the field belongs to the app itself, not to a page shown in it.
+  public void ReadCompletion(string typed) {
+    try {
+      var field = AutomationElement.FocusedElement;
+      if (field == null || String.IsNullOrEmpty(typed)) return;
+      var info = field.Current;
+      if (info.ControlType != ControlType.Edit || !info.IsEnabled || info.IsOffscreen || info.IsPassword ||
+          !info.HasKeyboardFocus || info.ProcessId <= 0 || info.ProcessId == self) return;
+      bool page = false, inside = false;
+      var node = field;
+      for (int i=0; node != null && i<40 && !inside; i++) {
+        if (node.Current.ControlType == ControlType.Document) page = true;
+        inside = Automation.Compare(node,root);
+        node = TreeWalker.RawViewWalker.GetParent(node);
+      }
+      if (!inside) return;
+      bar = !page;
+      object text, value;
+      if (!field.TryGetCurrentPattern(TextPattern.Pattern, out text) ||
+          !field.TryGetCurrentPattern(ValuePattern.Pattern, out value)) return;
+      if (((ValuePattern)value).Current.IsReadOnly) return;
+      TextPatternRange[] ranges = ((TextPattern)text).GetSelection();
+      if (ranges == null || ranges.Length != 1) return;
+      string added = ranges[0].GetText(4096);
+      if (String.IsNullOrEmpty(added)) return;
+      string all = ((ValuePattern)value).Current.Value;
+      completed = all.EndsWith(added, StringComparison.Ordinal) &&
+        all.Substring(0, all.Length - added.Length).EndsWith(typed, StringComparison.OrdinalIgnoreCase);
+    } catch (ElementNotAvailableException) { }
+      catch (InvalidOperationException) { }
+      catch (COMException) { }
+  }
+
+  // The address bar of Chromium browsers and Firefox. Web pages are skipped,
+  // so a page can't pose as one.
+  public void ReadAddress() {
+    try {
+      timer.Restart();
+      FindAddress(root, 0);
+    } catch (ElementNotAvailableException) { }
+      catch (InvalidOperationException) { }
+      catch (COMException) { }
+  }
+
+  bool FindAddress(AutomationElement parent, int depth) {
+    if (depth >= 24) return false;
+    var node = walker.GetFirstChild(parent);
+    while (node != null && remaining-- > 0 && timer.ElapsedMilliseconds < 400) {
+      var info = node.Current;
+      if (info.ControlType == ControlType.Edit &&
+          (info.ClassName == "OmniboxViewViews" || info.AutomationId == "urlbar-input")) {
+        object value;
+        if (node.TryGetCurrentPattern(ValuePattern.Pattern, out value)) {
+          string text = ((ValuePattern)value).Current.Value;
+          address = text.Length > 2048 ? text.Substring(0, 2048) : text;
+        }
+        return true;
+      }
+      if (info.ControlType != ControlType.Document && FindAddress(node, depth + 1)) return true;
+      node = walker.GetNextSibling(node);
+    }
+    return false;
   }
 
   bool Allowed(AutomationElement element) {
@@ -313,6 +381,10 @@ while ($true) {
       if ($same) { $view.Probe($request.x, $request.y) }
     } elseif ($request.blank) {
       $view.ReadBlank()
+    } elseif ($request.typed) {
+      $view.ReadCompletion($request.typed)
+    } elseif ($request.address) {
+      $view.ReadAddress()
     } else {
       $view.ReadKeyboardTarget()
       if (!$request.keyboard) { $view.Walk() }
@@ -510,12 +582,18 @@ function createAdapter(start = process.platform === "win32" && spawn) {
   }
 
   function run(method, options) {
-    const { window, control, signal } = options ?? {};
+    const { window, control, text, signal } = options ?? {};
     const reading = method !== "matches";
     const failure = reading ? null : false;
     if (!start || signal?.aborted) return Promise.resolve(failure);
     const request = { id: ++last, self: process.pid };
-    if (method === "keyboard" || method === "blank") request[method] = true;
+    if (["keyboard", "blank", "address"].includes(method))
+      request[method] = true;
+    // The end of the text is enough to recognise it.
+    if (method === "completion") {
+      if (typeof text !== "string" || !text) return Promise.resolve(null);
+      request.typed = text.slice(-200);
+    }
     let expected;
     if (!reading) {
       expected = item(control);
@@ -547,6 +625,21 @@ function createAdapter(start = process.platform === "win32" && spawn) {
             if (!reply) return finish(failure);
             if (method === "blank")
               return finish(token(reply.window) && reply.blank === true);
+            if (method === "completion")
+              return finish(
+                token(reply.window)
+                  ? {
+                      completed: reply.completed === true,
+                      bar: reply.bar === true,
+                    }
+                  : null,
+              );
+            if (method === "address")
+              return finish(
+                token(reply.window) && typeof reply.address === "string"
+                  ? reply.address
+                  : null,
+              );
             finish(
               reading
                 ? snapshotData(reply)
@@ -562,7 +655,13 @@ function createAdapter(start = process.platform === "win32" && spawn) {
         clearTimeout(current.idle);
         current.idle = setTimeout(() => drop(current), IDLE);
         current.idle.unref?.();
-        current.child.stdin.write(JSON.stringify(request) + "\n");
+        // The helper reads the console's code page, so send only ASCII.
+        current.child.stdin.write(
+          JSON.stringify(request).replace(
+            /[^\x20-\x7e]/g,
+            (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+          ) + "\n",
+        );
       } catch {
         if (helper) drop(helper);
         cancel();
@@ -573,6 +672,8 @@ function createAdapter(start = process.platform === "win32" && spawn) {
     snapshot: (options) => run("snapshot", options),
     keyboard: (options) => run("keyboard", options),
     blank: (options) => run("blank", options),
+    completion: (options) => run("completion", options),
+    address: (options) => run("address", options),
     matches: (options) => run("matches", options),
   };
 }

@@ -333,6 +333,30 @@ test("Windows click errors distinguish preflight from dispatch without retrying 
   }
 });
 
+test("an interrupted input is told apart from other refusals", async () => {
+  const { Cua } = require("../app/cua");
+  for (const [text, code] of [
+    [
+      "input interrupted: desktop changed after target validation",
+      "CUA_INPUT_INTERRUPTED",
+    ],
+    ["The window says input interrupted: test", undefined],
+  ]) {
+    const c = new Cua(".");
+    c.tools = new Map([["type_text", { inputSchema: {} }]]);
+    c.client = {
+      callTool: async () => ({
+        isError: true,
+        content: [{ type: "text", text }],
+      }),
+    };
+    await assert.rejects(
+      c.request("type_text", { text: "hello" }),
+      (e) => e.code === code && e.message === "Cua Driver · " + text,
+    );
+  }
+});
+
 test("Cua binds a verified center button to a local window snapshot and never falls back after input", async () => {
   const nativeWindow = { pid: 123, window_id: 456 };
   const item = {
