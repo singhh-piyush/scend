@@ -6,6 +6,8 @@ const {
   instant,
   validate,
   modelSteps,
+  rejection,
+  REJECTIONS,
   tool,
 } = require("./commands");
 const { pointTarget } = require("./controls/map");
@@ -226,7 +228,7 @@ class LocalVision {
               },
               ...this.history,
             ]);
-      let rejected = false,
+      let rejected = 0,
         acted = false,
         retry;
       for (let i = 0; i < 20; i++) {
@@ -311,15 +313,14 @@ class LocalVision {
           checked = repeated(modelSteps(steps));
         } catch (e) {
           // Small local models often misname an app or a key. Nothing ran yet,
-          // so say why once and let the model correct the batch.
-          if (rejected) throw e;
-          rejected = true;
+          // so say why and let the model correct the batch.
+          if (++rejected > REJECTIONS) throw e;
           retry =
-            "Scend rejected those steps before running them: " +
-            e.message +
-            ". Nothing changed on screen. Reply again for the same request and follow the schema exactly.";
+            rejection(e) +
+            " Nothing changed on screen. Reply again for the same request and follow the schema exactly.";
           continue;
         }
+        rejected = 0;
         const result = await this.act(checked);
         if (signal.aborted) return;
         acted = true;

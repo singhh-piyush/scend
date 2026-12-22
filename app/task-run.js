@@ -202,7 +202,7 @@ class TaskRun {
       state.status = "awaiting_user";
       return { message: answer, unchecked: true, outcome: "Check result" };
     }
-    if (state.retries++ >= persistence.RETRIES) {
+    if (!state.mayRetry()) {
       state.status = "failed";
       return { message: persistence.notDone(state), outcome: "Not done" };
     }

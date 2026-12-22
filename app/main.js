@@ -2080,6 +2080,8 @@ function finish(message, replyProvider, outcome) {
         ? "Click sent. Check the new window."
         : "Check the new window before continuing.",
     );
+  // The done check looked at the screen and says what is missing.
+  else if (outcome === "Not done") message = String(message || "");
   else if (guard.unverifiedClick)
     message = tr("No visible change near the click. Check the result.");
   else if (guard.unverified)
@@ -2105,7 +2107,9 @@ function finish(message, replyProvider, outcome) {
   lastAnswer = String(message || "");
   if (journal.active) homeResult = lastAnswer;
   benchRun?.emit("answer", message);
-  endTask(verified ? outcome || "Finished" : "Check result");
+  endTask(
+    verified || outcome === "Not done" ? outcome || "Finished" : "Check result",
+  );
   guard.reset(numbers.active);
   visibility?.restore();
   if (talk && !talk.held) endVoice();

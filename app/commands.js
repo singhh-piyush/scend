@@ -381,85 +381,117 @@ function narrateSteps(args) {
   const { op: _, ...rest } = args;
   return [{ ...rest, action }];
 }
+// A model may correct a call that broke a rule this many times in a row.
+// Nothing ran, and the same checks apply to the corrected call.
+const REJECTIONS = 2;
+// What the model is told. Of the step, only its numbers are quoted.
+function rejection(error) {
+  return (
+    "Rejected, nothing ran: " +
+    String(error?.message).replace(/\.$/, "") +
+    (error?.at ? " (" + error.at + ")" : "") +
+    ". Correct it and send one valid tool call."
+  );
+}
+function where(step, index) {
+  const given = ["x", "y", "w", "h", "toX", "toY"]
+    .filter((key) => step[key] != null)
+    .map((key) =>
+      typeof step[key] === "number"
+        ? key + " " + step[key]
+        : key + " is not a number",
+    );
+  return (
+    ["step " + (index + 1), step.action, ...given].join(", ") +
+    "; positions need both x and y, from 0 to 1000 across the screen"
+  );
+}
 function validate(steps) {
   if (!Array.isArray(steps) || !steps.length || steps.length > maxSteps)
     throw Error(`Expected 1–${maxSteps} actions`);
-  for (const s of steps) {
-    if (!s || !known.includes(s.action)) throw Error("Unsupported action");
-    require("./narrate").check(s);
-    require("./annotate").check(s);
-    require("./question").check(s, steps.length);
-    const { action: a, x, y, w, h } = s;
-    if (
-      ["open", "type", "press", "label", "launch", "cua"].includes(a) &&
-      (typeof s.text !== "string" ||
-        !s.text ||
-        s.text.length > (a === "cua" ? 32000 : 5000))
-    )
-      throw Error("Invalid text");
-    if (a === "visit") {
-      const site = website(s.text);
-      if (!site)
-        throw Object.assign(
-          Error("Use a website homepage with a valid public HTTPS address."),
-          { code: "INVALID_DESTINATION" },
-        );
-      s.text = site.text;
+  for (const [index, step] of steps.entries()) {
+    try {
+      validateStep(step, steps);
+    } catch (error) {
+      if (/^Invalid (?:position|region|drag)/.test(error.message))
+        error.at = where(step, index);
+      throw error;
     }
-    if (a === "cua") {
-      if (steps.length !== 1) throw Error("Use one native tool at a time");
-      require("./cua-actions").parseTool(s.text);
-    }
-    if (
-      a === "launch" &&
-      (!/^[\p{L}\p{N}][\p{L}\p{N} .()+&_-]{0,95}$/u.test(s.text) ||
-        /\.exe$/i.test(s.text) ||
-        s.text.includes("&&"))
-    )
-      throw Object.assign(Error("Use an installed app name"), {
-        code: "INVALID_DESTINATION",
-      });
-    if (a === "open") {
-      const name = appName(s.text);
-      if (!appNames.includes(name)) throw Error("Unsupported app");
-      s.text = name;
-    }
-    if (a === "press") {
-      s.text = normalizeShortcut(s.text);
-      if (!chordOnly.test(s.text)) throw Error("Unsupported shortcut");
-    }
-    if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
-      throw Error("Invalid scroll amount");
-    if (
-      a === "record" &&
-      (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)
-    )
-      throw Error("Record 1–15 seconds");
-    if (
-      ["move", "drag", "label", "line", "box", "copy_region"].includes(a) ||
-      x != null ||
-      y != null
-    ) {
-      if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
-        throw Error("Invalid position");
-    }
-    if (
-      a === "drag" &&
-      (![s.toX, s.toY].every(
-        (n) => Number.isFinite(n) && n >= 0 && n <= 1000,
-      ) ||
-        (x === s.toX && y === s.toY))
-    )
-      throw Error("Invalid drag destination");
-    if (
-      ["box", "line", "copy_region"].includes(a) &&
-      (![w, h].every((n) => Number.isFinite(n) && n > 0) ||
-        x + w > 1000 ||
-        y + h > 1000)
-    )
-      throw Error("Invalid region");
   }
   return steps;
+}
+function validateStep(s, steps) {
+  if (!s || !known.includes(s.action)) throw Error("Unsupported action");
+  require("./narrate").check(s);
+  require("./annotate").check(s);
+  require("./question").check(s, steps.length);
+  const { action: a, x, y, w, h } = s;
+  if (
+    ["open", "type", "press", "label", "launch", "cua"].includes(a) &&
+    (typeof s.text !== "string" ||
+      !s.text ||
+      s.text.length > (a === "cua" ? 32000 : 5000))
+  )
+    throw Error("Invalid text");
+  if (a === "visit") {
+    const site = website(s.text);
+    if (!site)
+      throw Object.assign(
+        Error("Use a website homepage with a valid public HTTPS address."),
+        { code: "INVALID_DESTINATION" },
+      );
+    s.text = site.text;
+  }
+  if (a === "cua") {
+    if (steps.length !== 1) throw Error("Use one native tool at a time");
+    require("./cua-actions").parseTool(s.text);
+  }
+  if (
+    a === "launch" &&
+    (!/^[\p{L}\p{N}][\p{L}\p{N} .()+&_-]{0,95}$/u.test(s.text) ||
+      /\.exe$/i.test(s.text) ||
+      s.text.includes("&&"))
+  )
+    throw Object.assign(Error("Use an installed app name"), {
+      code: "INVALID_DESTINATION",
+    });
+  if (a === "open") {
+    const name = appName(s.text);
+    if (!appNames.includes(name)) throw Error("Unsupported app");
+    s.text = name;
+  }
+  if (a === "press") {
+    s.text = normalizeShortcut(s.text);
+    if (!chordOnly.test(s.text)) throw Error("Unsupported shortcut");
+  }
+  if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
+    throw Error("Invalid scroll amount");
+  if (
+    a === "record" &&
+    (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)
+  )
+    throw Error("Record 1–15 seconds");
+  if (
+    ["move", "drag", "label", "line", "box", "copy_region"].includes(a) ||
+    x != null ||
+    y != null
+  ) {
+    if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
+      throw Error("Invalid position");
+  }
+  if (
+    a === "drag" &&
+    (![s.toX, s.toY].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000) ||
+      (x === s.toX && y === s.toY))
+  )
+    throw Error("Invalid drag destination");
+  if (
+    ["box", "line", "copy_region"].includes(a) &&
+    (![w, h].every((n) => Number.isFinite(n) && n > 0) ||
+      x + w > 1000 ||
+      y + h > 1000)
+  )
+    throw Error("Invalid region");
 }
 // Model adapters sometimes use open or launch for a web destination.
 // Keep the command validator for saved workflows and local aliases strict.
@@ -489,6 +521,8 @@ function instant(text, language) {
 module.exports = {
   instant,
   modelSteps,
+  rejection,
+  REJECTIONS,
   chineseCommands,
   spoken,
   trimSentence,

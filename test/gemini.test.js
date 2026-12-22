@@ -334,9 +334,19 @@ test("an invalid later call prevents the entire group from running", async (t) =
     },
   });
   await flush();
+  await bot.screen.reading;
+  await flush();
   assert.deepEqual(actions, []);
-  assert.match(errors[0], /Unsupported action/);
-  assert.equal(ws.readyState, 3);
+  assert.deepEqual(errors, []);
+  const { functionResponses } = ws.sent.findLast(
+    (m) => m.toolResponse,
+  ).toolResponse;
+  assert.deepEqual(
+    functionResponses.map((r) => r.id),
+    [call.id, "two"],
+  );
+  for (const { response } of functionResponses)
+    assert.match(response.output, /nothing ran: Unsupported action/);
 });
 test("Windows typing pauses spare the live deadline only during input", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });

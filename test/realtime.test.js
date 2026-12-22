@@ -228,7 +228,7 @@ test("malformed function_call arguments surface a clean tool error", async () =>
   const { client, ws } = setup();
   ws.open();
   await client.ask("Hi");
-  await assert.rejects(
+  const broken = (id) =>
     client.receive({
       type: "response.done",
       response: {
@@ -239,13 +239,15 @@ test("malformed function_call arguments surface a clean tool error", async () =>
             type: "function_call",
             name: "desktop",
             arguments: "null",
-            call_id: "c1",
+            call_id: id,
           },
         ],
       },
-    }),
-    /Expected 1–8 actions/,
-  );
+    });
+  // The model may correct it twice, then the task ends with the reason.
+  await broken("c1");
+  await broken("c2");
+  await assert.rejects(broken("c3"), /Expected 1–8 actions/);
 });
 
 test("an invalid later tool cannot leak its arguments or run a partial batch", async () => {

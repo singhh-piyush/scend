@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A step that breaks a rule, such as a click with a position off the screen, no longer ends the task with "Invalid position". Nothing runs, the model hears what was wrong, and it can correct itself twice in a row. This now works on every connection.
+- When the model says it is done too early, Scend sends it back to work. Two times was the limit for a whole task. Now the count starts again after work that changed the screen, up to six times in a task.
+- A task that ends as "Not done" says what is missing. "No visible change. Check the result." could hide that.
 - Colours show how things went. A finished task or a passed access check has a green tick, amber means it needs you, and red means it failed. **Check all** turns green when every check passed.
 - The version and update check in Settings > App has its own card with the GitHub logo.
 - Home is a launch screen instead of a chat box. **Launch Scend** closes the window and opens the bar, where you type or talk. Above it are your last 30 tasks, also from before a restart. Open one to see its steps, how long each took and what it cost, if the provider says. The newest one also shows Scend's full answer until you quit.
