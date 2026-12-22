@@ -306,6 +306,7 @@ class ChatCompletions {
           // Asking the model to say it again would cost a request.
           const claim = state?.steps ? loneFinish(message) : null;
           if (claim) {
+            timing.note({ finish: "alone" });
             state.setPlan(claim);
             message.content = claim.finish.trim();
             delete message.tool_calls;
@@ -406,6 +407,8 @@ class ChatCompletions {
           const calls = allCalls.filter(
             (c) => !state || c?.function?.name !== "plan",
           );
+          if (finish)
+            timing.note({ finish: calls.length ? "acting" : "early" });
           const replies = (reply) =>
             allCalls.map((call) => ({
               role: "tool",
