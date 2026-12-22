@@ -231,6 +231,12 @@ async function nativeStep(
   )
     throw Error("Desktop drag unavailable on this driver.");
   await cua.cursor();
+  const click = step.action.includes("click");
+  // Read while the rest is prepared, so the input doesn't wait for it.
+  const from =
+    click || ["drag", "scroll"].includes(step.action)
+      ? cua.arrowAt?.(signal)
+      : null;
   const button = await buttonInput(cua, step, item, signal);
   const size =
     button || ["type", "press"].includes(step.action)
@@ -254,6 +260,12 @@ async function nativeStep(
           y: Math.min(0.999999, step.y / 1000),
         };
   const [name, args] = button || makeInput(step, pos, size);
+  const box = button && item.target.control;
+  const to = box
+    ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    : { x: args.from_x ?? args.x, y: args.from_y ?? args.y };
+  // Before the last check: the input must follow that at once.
+  const lands = from ? await cua.pace(from, to, click) : null;
   await check(Boolean(button));
   signal?.throwIfAborted();
   if (step.action === "scroll" && !step.dy) return;
@@ -262,7 +274,16 @@ async function nativeStep(
       await cua.call("click", pathClick(args), signal);
       signal?.throwIfAborted();
     }
-    return await cua.call(name, args, signal);
+    const ripple =
+      click && lands != null
+        ? cua.ripple?.(pos ?? { x: step.x / 1000, y: step.y / 1000 }, lands)
+        : null;
+    try {
+      return await cua.call(name, args, signal);
+    } catch (error) {
+      ripple?.();
+      throw error;
+    }
   } catch (error) {
     signal?.throwIfAborted();
     // Keys or text whose window lost focus around the input (a Save dialog
@@ -681,6 +702,7 @@ async function modelTool(cua, step, signal, review, onBatch) {
   signal.throwIfAborted();
   let data;
   try {
+    if (!reads(q.tool)) await cua.unpace?.();
     data = await cua.call(q.tool, args, signal);
   } catch (e) {
     // A read with bad arguments (say window_id 0) changed nothing, so the

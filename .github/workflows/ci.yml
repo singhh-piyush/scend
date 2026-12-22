@@ -123,6 +123,9 @@ jobs:
       - name: Verify thin lines with Scend left out of recordings on hosted Windows
         if: runner.os == 'Windows'
         run: node scripts/start.js scripts/check-drawing-desktop.js drawing-check/lines --lines
+      - name: Time clicks and their ripple on hosted Windows
+        if: runner.os == 'Windows'
+        run: node scripts/start.js scripts/check-cursor.js drawing-check/cursor
       - name: Verify clicks that do nothing are noticed on hosted Windows
         if: runner.os == 'Windows'
         run: node scripts/start.js scripts/check-capture.js

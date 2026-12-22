@@ -597,7 +597,7 @@ test("a cursor accent is a hex colour or none, and picks its own theme", () => {
     assert.equal(cursorAccent(bad), defaultAccent);
   assert.equal(cursorAccent("#3B82F6"), "#3b82f6");
   assert.equal(cursorAccent("none"), "none");
-  assert.equal(themeId("#3b82f6"), "app.scend.cursor2.3b82f6");
+  assert.equal(themeId("#3b82f6"), "app.scend.cursor3.3b82f6");
   assert.equal(themeId("blue"), themeId("#3b82f6"));
   assert.equal(themeId(), themeId(defaultAccent));
   // The first theme's id must not come back: it may still be installed.
@@ -652,4 +652,85 @@ test("the agent cursor stays up through a task and fades after it", async () => 
   off.style = "[]";
   await off.hold(true);
   assert.equal(sent.length, 2);
+});
+
+test("the arrow's travel time follows the distance", async () => {
+  const { Cua, landsAfter } = require("../app/cua");
+  assert.equal(landsAfter(0), 60);
+  assert(landsAfter(100) < landsAfter(400));
+  assert.equal(landsAfter(5000), 300);
+  assert(landsAfter(400, true) > landsAfter(400));
+  const c = new Cua(".", undefined, () => ({}));
+  const sent = [];
+  c.request = async (name, args) => {
+    if (name === "get_agent_cursor_state")
+      return { position: { x: 100, y: 100 } };
+    sent.push([args.glide_duration_ms, args.effects.ripple]);
+  };
+  assert.equal(await c.arrowAt(), null, "no arrow yet");
+  c.style = "[]";
+  const to = { x: 500, y: 100 };
+  // The driver draws the ripple unless Scend does.
+  assert.equal(await c.pace(c.arrowAt(), to, true), landsAfter(400));
+  c.ripple = () => {};
+  await c.pace(c.arrowAt(), to, true);
+  await c.pace(c.arrowAt(), to, false);
+  assert.deepEqual(
+    sent.map(([, ripple]) => ripple),
+    ["on", "off", "on"],
+  );
+  assert(sent[0][0] > landsAfter(400), "the glide goes on after landing");
+  // The driver's own clicks get the usual pace and the driver's ripple.
+  await c.unpace();
+  await c.unpace();
+  assert.equal(sent.length, 4);
+  assert.equal(sent[3][1], "on");
+  // A driver that refuses costs the look, not the click.
+  c.request = async () => {
+    throw Error("no");
+  };
+  assert.equal(await c.pace(c.arrowAt(), to, true), null);
+  assert.equal(await c.pace({ x: 0, y: 0 }, to, true), null);
+});
+
+test("a click draws its ripple when the arrow lands, not when it fails", async () => {
+  const { nativeStep } = require("../app/cua-actions");
+  const order = [];
+  const cua = {
+    connect: async () => new Map(),
+    cursor: async () => {},
+    arrowAt: async () => ({ x: 0, y: 0 }),
+    pace: async (from, to, click) => {
+      order.push(["pace", to, click]);
+      return 120;
+    },
+    ripple: (at, lands) => {
+      order.push(["ripple", at, lands]);
+      return () => order.push("taken back");
+    },
+    call: async (name) => {
+      if (name === "get_screen_size") return { width: 1000, height: 500 };
+      order.push(name);
+      if (cua.fails) throw Error("refused");
+      return {};
+    },
+  };
+  const click = () =>
+    nativeStep(
+      cua,
+      { action: "click", x: 500, y: 500 },
+      null,
+      { x: 0, y: 0, width: 1000, height: 500 },
+      undefined,
+      async () => {},
+    );
+  await click();
+  assert.deepEqual(order, [
+    ["pace", { x: 500, y: 250 }, true],
+    ["ripple", { x: 0.5, y: 0.5 }, 120],
+    "click",
+  ]);
+  cua.fails = true;
+  await assert.rejects(click(), /refused/);
+  assert.equal(order.at(-1), "taken back");
 });

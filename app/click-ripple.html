@@ -1,0 +1,64 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Scend Click</title>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self';style-src 'self' 'unsafe-inline'"
+    />
+    <link rel="stylesheet" href="tokens.css" />
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
+      svg {
+        display: block;
+        width: 112px;
+        height: 112px;
+        opacity: 0;
+      }
+      circle {
+        fill: none;
+        r: 52px;
+        stroke: var(--pointer);
+        stroke-width: 1px;
+      }
+      circle:first-child {
+        stroke: var(--pointer-halo);
+        stroke-width: 3px;
+      }
+      .on {
+        animation: fade 0.52s linear;
+      }
+      .on circle {
+        animation: grow 0.52s cubic-bezier(0.215, 0.61, 0.355, 1);
+      }
+      @keyframes fade {
+        from {
+          opacity: 0.75;
+        }
+      }
+      @keyframes grow {
+        from {
+          r: 8px;
+          stroke-width: 5px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .on,
+        .on circle {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg>
+      <circle cx="56" cy="56" />
+      <circle cx="56" cy="56" />
+    </svg>
+    <script src="click-ripple-view.js"></script>
+  </body>
+</html>
