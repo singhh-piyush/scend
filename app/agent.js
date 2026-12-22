@@ -44,7 +44,7 @@ function createAgent(key, cua, options) {
   const { provider } = options;
   const Client = clientFor(provider, options.audioEnabled);
   const local = ["minicpm", "ollama", "studio"].includes(provider);
-  const { askGuide, askTool } = require("./question");
+  const { askGuide, askTool, autopilotGuide } = require("./question");
   const asks =
     !local &&
     !options.bound &&
@@ -56,8 +56,14 @@ function createAgent(key, cua, options) {
     key,
     {
       ...options,
-      ...(asks && {
-        preferences: [askGuide, options.preferences].filter(Boolean).join("\n"),
+      ...((asks || options.autopilot) && {
+        preferences: [
+          options.autopilot && autopilotGuide,
+          asks && askGuide,
+          options.preferences,
+        ]
+          .filter(Boolean)
+          .join("\n"),
       }),
       nativeCatalog: local
         ? undefined

@@ -254,10 +254,12 @@
                     ></label
                   >
                   <label data-icon="risk"
-                    ><input type="radio" name="level" value="auto" /><span
-                      >Auto<small
-                        >Auto mode: Scend clicks, types and sends without
-                        asking. Terminal commands still ask.</small
+                    ><input type="radio" name="level" value="autopilot" /><span
+                      >Autopilot<small
+                        >Scend does the whole task without asking, and asks you
+                        no questions. It waits 4 seconds before it pays, sends
+                        or deletes, so Esc can stop it. Only terminal commands
+                        ask.</small
                       ></span
                     ></label
                   >
@@ -793,8 +795,10 @@
                     ><b>Approvals</b
                     ><small id="riskHint">Reading the screen never asks.</small
                     ><small id="autoHint" class="risk" hidden
-                      >Auto mode: Scend clicks, types and sends without asking.
-                      Terminal commands still ask.</small
+                      >Scend does the whole task without asking, and asks you no
+                      questions. It waits 4 seconds before it pays, sends or
+                      deletes, so Esc can stop it. Only terminal commands
+                      ask.</small
                     ></span
                   ><select id="reviewMode" aria-describedby="riskHint autoHint">
                     <option value="everything" data-icon="ask">
@@ -803,8 +807,8 @@
                     <option value="risky" data-icon="shield">
                       Ask for risky actions
                     </option>
-                    <option value="auto" data-icon="risk">
-                      Don’t ask (Auto mode)
+                    <option value="autopilot" data-icon="risk">
+                      Autopilot
                     </option>
                   </select></label
                 ><label class="row" for="questions" data-icon="ask"

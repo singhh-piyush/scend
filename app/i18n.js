@@ -881,12 +881,21 @@ const korean = {
   "Ask for everything": "모든 작업 확인",
   "Ask for risky actions": "위험한 작업만 확인",
   "Not available on Linux yet": "Linux에서는 아직 사용할 수 없습니다",
-  "Don’t ask (Auto mode)": "묻지 않음 (자동 모드)",
-  "Auto mode: Scend clicks, types and sends without asking. Terminal commands still ask.":
-    "자동 모드: Scend가 묻지 않고 클릭, 입력, 전송합니다. 터미널 명령은 계속 묻습니다.",
-  "Auto mode": "자동 모드",
-  Auto: "자동",
-  "Turn off Auto mode": "자동 모드 끄기",
+  "Ask when it matters": "중요할 때만 확인",
+  "Scend clicks, types, sends, pays and deletes without asking. It asks before terminal commands and before it leaves the task’s apps.":
+    "Scend가 묻지 않고 클릭, 입력, 전송, 결제, 삭제합니다. 터미널 명령을 실행하거나 작업에 쓰는 앱을 벗어나기 전에는 묻습니다.",
+  Autopilot: "오토파일럿",
+  "Scend does the whole task without asking, and asks you no questions. It waits 4 seconds before it pays, sends or deletes, so Esc can stop it. Only terminal commands ask.":
+    "Scend가 승인이나 질문 없이 작업 전체를 수행합니다. 결제, 전송, 삭제 전에는 4초 기다리므로 Esc로 멈출 수 있습니다. 터미널 명령만 확인을 요청합니다.",
+  "Ask for risky actions again": "위험한 작업 다시 확인",
+  "Paying in {seconds} · Esc pauses": "{seconds}초 후 결제 · Esc로 일시 중지",
+  "Deleting in {seconds} · Esc pauses": "{seconds}초 후 삭제 · Esc로 일시 중지",
+  "Sending in {seconds} · Esc pauses": "{seconds}초 후 전송 · Esc로 일시 중지",
+  "Confirming in {seconds} · Esc pauses":
+    "{seconds}초 후 확인 · Esc로 일시 중지",
+  "Allowing in {seconds} · Esc pauses": "{seconds}초 후 허용 · Esc로 일시 중지",
+  "Turning off in {seconds} · Esc pauses":
+    "{seconds}초 후 종료 · Esc로 일시 중지",
   "Clear drawings": "그림 지우기",
   Responding: "답변 중",
   "Model changed. Approvals are back to risky actions.":
@@ -1789,12 +1798,19 @@ const simplifiedChinese = {
   "Ask for everything": "全部询问",
   "Ask for risky actions": "仅询问有风险的操作",
   "Not available on Linux yet": "Linux 暂不可用",
-  "Don’t ask (Auto mode)": "不询问（自动模式）",
-  "Auto mode: Scend clicks, types and sends without asking. Terminal commands still ask.":
-    "自动模式：Scend 会直接点击、输入和发送，不再询问。终端命令仍会询问。",
-  "Auto mode": "自动模式",
-  Auto: "自动",
-  "Turn off Auto mode": "关闭自动模式",
+  "Ask when it matters": "重要时询问",
+  "Scend clicks, types, sends, pays and deletes without asking. It asks before terminal commands and before it leaves the task’s apps.":
+    "Scend 会直接点击、输入、发送、付款和删除，不会询问。运行终端命令或离开任务所用的应用之前会询问。",
+  Autopilot: "自动驾驶",
+  "Scend does the whole task without asking, and asks you no questions. It waits 4 seconds before it pays, sends or deletes, so Esc can stop it. Only terminal commands ask.":
+    "Scend 会完成整个任务，不请求批准，也不提问。付款、发送或删除前会等待 4 秒，您可以按 Esc 阻止。只有终端命令会询问。",
+  "Ask for risky actions again": "恢复询问有风险的操作",
+  "Paying in {seconds} · Esc pauses": "{seconds} 秒后付款 · 按 Esc 暂停",
+  "Deleting in {seconds} · Esc pauses": "{seconds} 秒后删除 · 按 Esc 暂停",
+  "Sending in {seconds} · Esc pauses": "{seconds} 秒后发送 · 按 Esc 暂停",
+  "Confirming in {seconds} · Esc pauses": "{seconds} 秒后确认 · 按 Esc 暂停",
+  "Allowing in {seconds} · Esc pauses": "{seconds} 秒后允许 · 按 Esc 暂停",
+  "Turning off in {seconds} · Esc pauses": "{seconds} 秒后关闭 · 按 Esc 暂停",
   "Clear drawings": "清除绘图",
   Responding: "正在回复",
   "Model changed. Approvals are back to risky actions.":
@@ -2700,12 +2716,19 @@ const traditionalChinese = {
   "Ask for everything": "全部詢問",
   "Ask for risky actions": "僅詢問有風險的操作",
   "Not available on Linux yet": "Linux 暫不可用",
-  "Don’t ask (Auto mode)": "不詢問（自動模式）",
-  "Auto mode: Scend clicks, types and sends without asking. Terminal commands still ask.":
-    "自動模式：Scend 會直接點擊、輸入和傳送，不再詢問。終端機命令仍會詢問。",
-  "Auto mode": "自動模式",
-  Auto: "自動",
-  "Turn off Auto mode": "關閉自動模式",
+  "Ask when it matters": "重要時詢問",
+  "Scend clicks, types, sends, pays and deletes without asking. It asks before terminal commands and before it leaves the task’s apps.":
+    "Scend 會直接點擊、輸入、傳送、付款和刪除，不會詢問。執行終端機指令或離開任務所用的應用程式之前會詢問。",
+  Autopilot: "自動駕駛",
+  "Scend does the whole task without asking, and asks you no questions. It waits 4 seconds before it pays, sends or deletes, so Esc can stop it. Only terminal commands ask.":
+    "Scend 會完成整個任務，不要求核准，也不提問。付款、傳送或刪除前會等待 4 秒，您可以按 Esc 阻止。只有終端機指令會詢問。",
+  "Ask for risky actions again": "恢復詢問有風險的操作",
+  "Paying in {seconds} · Esc pauses": "{seconds} 秒後付款 · 按 Esc 暫停",
+  "Deleting in {seconds} · Esc pauses": "{seconds} 秒後刪除 · 按 Esc 暫停",
+  "Sending in {seconds} · Esc pauses": "{seconds} 秒後傳送 · 按 Esc 暫停",
+  "Confirming in {seconds} · Esc pauses": "{seconds} 秒後確認 · 按 Esc 暫停",
+  "Allowing in {seconds} · Esc pauses": "{seconds} 秒後允許 · 按 Esc 暫停",
+  "Turning off in {seconds} · Esc pauses": "{seconds} 秒後關閉 · 按 Esc 暫停",
   "Clear drawings": "清除繪圖",
   Responding: "正在回覆",
   "Model changed. Approvals are back to risky actions.":

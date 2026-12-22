@@ -229,7 +229,7 @@ function refresh() {
   );
 }
 function showApprovalReset(requested, saved) {
-  if (requested === "auto" && saved !== "auto")
+  if (["auto", "autopilot"].includes(requested) && saved === "risky")
     status(tr("Model changed. Approvals are back to risky actions."));
 }
 

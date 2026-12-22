@@ -41,13 +41,13 @@ Try `show numbers`, then `click 2`. Check the name and preview on the approval c
 
 Windows uses UI Automation. Linux uses AT-SPI on supported X11 sessions at normal scaling. Read [Linux status](linux.md) before testing. A window switch or a change near the intended target can pause the task. When Scend cannot confirm that input succeeded, check in the target app before repeating it.
 
-**Settings → Control → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, and **Don't ask (Auto mode)**. Some actions, including terminal commands, numbered clicks and sensitive workflow steps, still require approval in Auto. See [Security](../SECURITY.md).
+**Settings → Control → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, and **Autopilot**. **Autopilot** asks only for terminal commands. Before it pays, sends or deletes, the pill counts down for 4 seconds, and Esc prevents the step. See [Security](../SECURITY.md).
 
 ## When Scend asks what you mean
 
 When a request can mean two things, Scend can ask before it goes on. Pick one of two answers, or type your own. With [local Whisper](local.md#add-voice-with-whisper) running you can also say it: press the mic on the question, or just speak if voice is already on. With **Hold to talk** on, holding the shortcut answers it too. The task sends nothing while it waits. After a minute the question folds into the bar, which says **Waiting for you**. Click it to open the question again, or press **Stop** to end the task.
 
-**Settings → Control → Follow-up questions** has **Never ask**, **Ask when a wrong guess matters** (default), and **Ask whenever it's unclear**. Scend asks at most three questions per request. An answer never approves an action: approvals follow their own setting. The Ollama, MonstarX Studio and MiniCPM connections don't ask this way yet.
+**Settings → Control → Follow-up questions** has **Never ask**, **Ask when a wrong guess matters** (default), and **Ask whenever it's unclear**. Scend asks at most three questions per request, and none in **Autopilot**. An answer never approves an action: approvals follow their own setting. The Ollama, MonstarX Studio and MiniCPM connections don't ask this way yet.
 
 ## Save and replay a workflow
 

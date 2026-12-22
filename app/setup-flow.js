@@ -111,7 +111,7 @@ function setupStep(step) {
   if (step === 2) {
     for (const option of $("levels").querySelectorAll("input")) {
       option.disabled =
-        option.value === "auto" && (skipped || prefs.platform === "linux");
+        option.value in levelHints && (skipped || prefs.platform === "linux");
       option.checked = option.value === $("reviewMode").value;
     }
   }
@@ -219,7 +219,7 @@ async function setupNext(skip = false) {
         setupStep(1);
         return;
       }
-      if ($("reviewMode").value === "auto") $("reviewMode").value = "risky";
+      if ($("reviewMode").value in levelHints) $("reviewMode").value = "risky";
     }
     await advance(setupAt + 1);
   } catch (e) {

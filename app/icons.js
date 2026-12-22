@@ -1,7 +1,7 @@
 // Line icons for the app window and Apps and tools, on a 24-unit grid.
 // `data-icon="name"` puts one at the start of an element.
 const iconPaths = {
-  // Approvals. `risk` marks Auto mode wherever approvals show.
+  // Approvals. `risk` marks the levels that act without asking.
   ask: "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-5 4v-4H6a2 2 0 0 1-2-2zM10 8.5a2 2 0 1 1 2.6 1.9c-.4.1-.6.4-.6.8M12 13.2v.1",
   shield: "M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6zM9 12l2 2 4-4",
   risk: "M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.1",

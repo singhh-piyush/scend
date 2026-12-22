@@ -1,11 +1,12 @@
 // Which apps a task may act in without asking.
 //
-// Auto mode skips the card for each action, but it must stay in the apps
-// the person pointed it at:
+// "Ask when it matters" skips the card for each action, but it must stay in
+// the apps the person pointed it at:
 //   - the app in front when the task started
 //   - apps the request names ("in Calculator", "open Word")
 //   - apps the task itself opened
-// Input to any other app asks once for that app, at every approval level.
+// Input to any other app asks once for that app, at every approval level but
+// Autopilot, which gives the model one second look instead (doubt).
 // So do system-wide shortcuts (Win+D, Alt+Tab), which act outside any app.
 //
 // Without this, a model that loses its window clicks whatever is in front:
@@ -164,6 +165,17 @@ class TaskApps {
     // What the person declined. Another route to it is declined too.
     this.declined = { apps: new Set(), windows: new Set(), closes: new Set() };
     this.declinedSystem = false;
+    // Windows Autopilot already sent back to the model once.
+    this.doubted = new Set();
+  }
+  // Autopilot shows no card for a window that was open before the task and
+  // that the request doesn't name. The model gets one second look instead.
+  // True the first time for this window and kind of step.
+  doubt(kind, hwnd) {
+    const id = kind + " " + hwnd;
+    if (this.doubted.has(id)) return false;
+    this.doubted.add(id);
+    return true;
   }
   setGoal(goal) {
     this.goal = key(goal);

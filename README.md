@@ -2,7 +2,7 @@
 
 <p align="center">Open apps, click buttons and type across Windows by voice or text.</p>
 
-[![Scend in Auto mode: the command "Export overdue invoices as CSV" is typed in the bar, Scend clicks Overdue and Export CSV in an invoice app, narrates the $2,450 total and finishes with Done](docs/images/demo.gif)](docs/images/demo.mp4)
+[![Scend at work: the command "Export overdue invoices as CSV" is typed in the bar, Scend clicks Overdue and Export CSV in an invoice app, narrates the $2,450 total and finishes with Done](docs/images/demo.gif)](docs/images/demo.mp4)
 <p align="center"><a href="https://singhh-piyush.github.io/scend/">Website</a> · <a href="https://singhh-piyush.github.io/scend/privacy/">Privacy</a></p>
 
 ## Download
@@ -60,7 +60,7 @@ Windows only for now, Linux on hold. The [Linux notes](docs/linux.md) say what w
 - **Control apps.** Open Notepad, switch windows, press a shortcut or take a screenshot. [Built-in commands](docs/commands.md)
 - **Point and draw.** Ask `circle the export button` or `draw a rocket on my screen`. Drawings sit on top of your apps and never change your files. Drawings stay until you close them with their X or ask Scend to clear them. Labels on an app go once Scend scrolls or works on your next request. Ask for a flowchart or a mock-up and it lays one out over whatever is open.
 - **Pick a target.** Type `show numbers`, then `click 2`. Check the highlighted control before choosing **Allow once**.
-- **Review actions.** In **Settings → Control**, choose **Ask for everything**, **Ask for risky actions** (default) or **Auto** on Windows. Scend blocks agent input while an approval card is open. Some actions always need approval. [Approval rules](SECURITY.md)
+- **Review actions.** In **Settings → Control**, choose **Ask for everything**, **Ask for risky actions** (default) or, on Windows, **Autopilot**, which does the whole task and asks only before terminal commands. Scend blocks agent input while an approval card is open. Some actions always need approval. [Approval rules](SECURITY.md)
 - **Preview a task.** Turn on **Simulate actions** in **Settings → App → More** to see the first proposed steps before Scend acts.
 - **Repeat a task.** Save a [workflow](docs/commands.md#save-and-replay-a-workflow) and supply new values when you run it again.
 - **Connect a coding agent.** The local [MCP server](docs/mcp.md) asks before each screen observation and desktop action.
