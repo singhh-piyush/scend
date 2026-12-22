@@ -4,14 +4,50 @@
 // sends no input to other apps.
 //   node scripts/start.js scripts/check-question.js [output-folder]
 // SCEND_QUESTION_FOLD=1 also waits a minute for the card to fold away.
-const { app, BrowserWindow, screen } = require("electron");
+const { app, BrowserWindow, globalShortcut, screen } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   http = require("node:http"),
   os = require("node:os"),
   path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
+const { wave } = require("../app/speech");
 app.commandLine.appendSwitch("force-prefers-no-reduced-motion");
+// The microphone plays a recorded sentence and three quiet seconds, in a loop.
+const sound = path.join(
+  fs.mkdtempSync(path.join(os.tmpdir(), "scend-sound-")),
+  "microphone.wav",
+);
+const sentence = fs.readFileSync(
+  path.join(__dirname, "../test/fixtures/speech/sentence.pcm"),
+);
+fs.writeFileSync(
+  sound,
+  Buffer.from(
+    wave(Buffer.concat([sentence, Buffer.alloc(3 * 32000)]), 16000).split(
+      ",",
+    )[1],
+    "base64",
+  ),
+);
+app.commandLine.appendSwitch("use-fake-device-for-media-stream");
+app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
+app.commandLine.appendSwitch("use-file-for-fake-audio-capture", sound);
+// This script holds the shortcut, so the real keyboard isn't needed.
+const driver =
+  process.platform === "linux"
+    ? require("../app/linux").linux()
+    : require("../app/native");
+if (process.platform === "linux") require("../app/linux").linux = () => driver;
+let held = false,
+  press;
+driver.spaceHeld = () => held;
+const register = globalShortcut.register.bind(globalShortcut);
+globalShortcut.register = (keys, fn) => {
+  if (keys !== "Control+Space") return register(keys, fn);
+  press = fn;
+  return true;
+};
 const output = path.resolve(
   process.argv.slice(2).find((a) => !a.startsWith("-")) ||
     path.join(os.tmpdir(), "scend-question"),
@@ -69,6 +105,17 @@ async function run() {
     );
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  // Stands in for local Whisper.
+  let clips = 0;
+  const whisper = http.createServer(async (request, response) => {
+    for await (const chunk of request) void chunk;
+    response.setHeader("Content-Type", "application/json");
+    if (request.url === "/health") return response.end('{"status":"ok"}');
+    clips++;
+    response.end(JSON.stringify({ text: " On the left, please. " }));
+  });
+  await new Promise((resolve) => whisper.listen(0, "127.0.0.1", resolve));
+  process.env.SCEND_WHISPER_PORT = String(whisper.address().port);
   const root = "http://127.0.0.1:" + server.address().port + "/v1";
   process.env.SCEND_CUSTOM_API_KEY = "stand-in";
   process.env.SCEND_CUSTOM_BASE_URL = root;
@@ -79,6 +126,8 @@ async function run() {
       customBaseUrl: root,
       models: { custom: "stand-in" },
       onboarded: true,
+      language: "en",
+      holdToTalk: true,
       automaticUpdates: false,
     }),
   );
@@ -186,6 +235,44 @@ async function run() {
   assert.match(told(), /The user answered: "Next to it, in blue"/);
   console.log("PASS a typed answer reaches the model");
 
+  const micClosed = () =>
+    until("the mic to close", () => inBar("!stream && !voice"));
+  const micOffered = (w) =>
+    until("the mic button", () =>
+      w.webContents.executeJavaScript(
+        '!document.querySelector("#speak").hidden',
+      ),
+    );
+  begin("add facts about the moon");
+  win = await card();
+  await micOffered(win);
+  assert.equal(await inBar("!stream"), true, "the mic waits for a click");
+  await click(win, "#speak");
+  await until("the mic", () => inBar("audioReady"));
+  await picture(win, "listening");
+  await gone();
+  await ended();
+  assert.match(told(), /The user answered: "On the left, please"/);
+  assert(clips > 0);
+  await micClosed();
+  console.log("PASS a spoken answer reaches the model and the mic closes");
+
+  begin("add facts about the stars");
+  win = await card();
+  await micOffered(win);
+  held = true;
+  press();
+  await until("Scend to hear", () => inBar("hearing"));
+  await wait(700);
+  held = false;
+  await until("the mic to close", () => inBar("!stream"), 1500);
+  await gone();
+  await ended();
+  assert.match(told(), /The user answered: "On the left, please"/);
+  assert.equal(requests.length, 2, "the task went on");
+  await micClosed();
+  console.log("PASS holding the shortcut answers the question");
+
   begin("add one last fact");
   win = await card();
   const height = win.getBounds().height;
@@ -213,7 +300,13 @@ async function run() {
   }
   console.log("Pictures: " + output);
   server.close();
-  fs.rmSync(data, { recursive: true, force: true, maxRetries: 3 });
+  whisper.close();
+  try {
+    fs.rmSync(data, { recursive: true, force: true });
+    fs.rmSync(path.dirname(sound), { recursive: true, force: true });
+  } catch {
+    // Windows keeps the profile locked until the app has quit.
+  }
 }
 setTimeout(() => {
   console.error("The question check timed out");

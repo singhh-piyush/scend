@@ -501,6 +501,42 @@
                       ><small class="tip" id="voiceNote"></small></span
                     ><input type="checkbox" id="autoListen" role="switch"
                   /></label>
+                  <label class="row" id="holdRow" for="holdToTalk" hidden
+                    ><span class="text"
+                      ><b id="holdLabel"></b
+                      ><small class="tip"
+                        >The mic is on only while you hold it. A short press
+                        still opens the bar.</small
+                      ></span
+                    ><input type="checkbox" id="holdToTalk" role="switch"
+                  /></label>
+                  <div id="hearingOptions">
+                    <label class="row" for="voicePause"
+                      ><span class="text"
+                        ><b>Pause that ends a sentence</b
+                        ><small class="tip"
+                          >Choose Long if Scend cuts you off. Short answers
+                          sooner.</small
+                        ></span
+                      ><select id="voicePause">
+                        <option value="short">Short · 0.4 s</option>
+                        <option value="normal">Normal · 0.7 s</option>
+                        <option value="long">Long · 1.2 s</option>
+                      </select></label
+                    ><label class="row" for="micSensitivity"
+                      ><span class="text"
+                        ><b>Voice sensitivity</b
+                        ><small class="tip"
+                          >High hears a quiet voice. Low ignores more talk in
+                          the background.</small
+                        ></span
+                      ><select id="micSensitivity">
+                        <option value="low">Low</option>
+                        <option value="normal">Normal</option>
+                        <option value="high">High</option>
+                      </select></label
+                    >
+                  </div>
                 </div>
                 <div id="replyOptions" hidden>
                   <label class="row" for="speakReplies"

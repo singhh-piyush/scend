@@ -45,7 +45,7 @@ Windows uses UI Automation. Linux uses AT-SPI on supported X11 sessions at norma
 
 ## When Scend asks what you mean
 
-When a request can mean two things, Scend can ask before it goes on. Pick one of two answers, or type your own. With [local Whisper](local.md#add-voice-with-whisper) running you can also say it: press the mic on the question, or just speak if voice is already on. The task sends nothing while it waits. After a minute the question folds into the bar, which says **Waiting for you**. Click it to open the question again, or press **Stop** to end the task.
+When a request can mean two things, Scend can ask before it goes on. Pick one of two answers, or type your own. With [local Whisper](local.md#add-voice-with-whisper) running you can also say it: press the mic on the question, or just speak if voice is already on. With **Hold to talk** on, holding the shortcut answers it too. The task sends nothing while it waits. After a minute the question folds into the bar, which says **Waiting for you**. Click it to open the question again, or press **Stop** to end the task.
 
 **Settings → Control → Follow-up questions** has **Never ask**, **Ask when a wrong guess matters** (default), and **Ask whenever it's unclear**. Scend asks at most three questions per request. An answer never approves an action: approvals follow their own setting. The Ollama, MonstarX Studio and MiniCPM connections don't ask this way yet.
 

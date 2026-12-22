@@ -152,3 +152,20 @@ test("a spoken answer comes back as the words that were said", async () => {
   });
   assert.equal(said, "Put them on the left.");
 });
+
+test("a mic opened for the answer hears its first words, but not noise", () => {
+  const { Answer } = require("../app/controls/answer");
+  const noise = Buffer.alloc(24000 / 25, 100);
+  const hears = (options, talking) => {
+    const ear = new Answer({
+      rate: 24000,
+      transcribe: async () => "",
+      ...options,
+    });
+    for (let i = 0; i < 6; i++) ear.audio(noise, talking);
+    return ear.speech.active;
+  };
+  assert.equal(hears({ opened: true }, true), true);
+  assert.equal(hears({ opened: true }, false), false);
+  assert.equal(hears({}, true), false, "older speech isn't the answer");
+});

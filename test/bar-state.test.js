@@ -14,6 +14,12 @@ test("active work wins over stale voice, pause and completion events", () => {
   assert.equal(barState({}), "input");
   assert.equal(barState({ voice: true }), "listening");
   assert.equal(barState({ speaking: true }), "listening");
+  // Talking starts a turn at once. The bar still says that it hears you.
+  assert.equal(
+    barState({ busy: true, voice: true, hearing: true }),
+    "listening",
+  );
+  assert.equal(barState({ busy: true, voice: true }), "thinking");
   assert.equal(barState({ paused: true, voice: true }), "paused");
   assert.equal(
     barState({ busy: true, paused: true, outcome: "Finished" }),

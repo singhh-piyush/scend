@@ -69,6 +69,12 @@ jobs:
             if ($LASTEXITCODE) { $failed = 1 }
           }
           exit $failed
+      - name: Play recorded speech into the microphone on X11
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:voice
+      - name: Play recorded speech into the microphone on the native desktop
+        if: runner.os != 'Linux'
+        run: npm run test:voice
       - name: Check optional Apps and tools on X11
         if: runner.os == 'Linux'
         run: xvfb-run -a node scripts/start.js scripts/check-studio.js

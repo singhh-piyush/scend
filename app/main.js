@@ -44,6 +44,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { Cua, cursorTheme } = require("./cua");
 const { cursorAccent } = require("./cursor-theme");
+const { Ears, Hearing, listening, pauses, sensitivities } = require("./speech");
+const { HoldToTalk } = require("./hold-to-talk");
 const {
   Whisper,
   supported: whisperSupported,
@@ -298,6 +300,12 @@ const progressLabels = {
   "Thinking locally…": "Waiting for the model…",
   "Checking…": "Checking the result…",
 };
+// What the microphone hears (speech.js), and whether the pill shows it.
+let ears = null,
+  hearing = null,
+  heard = false,
+  // Set while the shortcut is held to talk, and until that turn ends.
+  talk = null;
 let barGeneration = 0,
   currentStep = null;
 const ui = (name, data) => {
@@ -1157,21 +1165,36 @@ async function askPerson(step, signal) {
   if (asked >= MOST) return unanswered.most;
   questionsAsked.set(task, asked + 1);
   const mine = (question = { ear: null, card: null, said: "", mic: "off" });
-  const tell = (state) => mine.card?.mic((mine.mic = state));
+  const tell = (state) => {
+    // Whisper often answers before the card is up. The card reads this then.
+    mine.mic = state;
+    mine.card?.mic(state);
+  };
   mine.heard = (text) => {
     if (question !== mine || mine.said) return;
     mine.said = text;
     if (mine.card) mine.card.said(text);
     else mine.reopen?.();
   };
-  mine.listen = (rate) => {
+  // opened: the person opened the mic to answer, so its first words count.
+  mine.listen = (rate, opened) => {
     mine.ear ??= new (require("./controls/answer").Answer)({
       rate,
+      opened,
+      pause: pauses[listening(config).pause],
       answer: mine.heard,
       transcribe: (audio, end) =>
         transcribe(audio, fetch, end, languageCode(config.language), tr),
     });
+    mine.ear.speech.held = !!mine.held;
     tell("on");
+  };
+  // The shortcut was let go: what was said so far is the whole answer.
+  mine.released = () => {
+    if (!mine.ear) return;
+    mine.ear.speech.held = false;
+    mine.ear.speech.finish();
+    tell("ready");
   };
   mine.deaf = () => {
     mine.ear?.close();
@@ -1184,7 +1207,8 @@ async function askPerson(step, signal) {
     ready("whisper", fetch, AbortSignal.timeout(2000)).then(
       () => {
         if (question !== mine) return;
-        if (voice) mine.listen(live?.rate || 24000);
+        // After the shortcut was held to talk, voice is on but the mic is closed.
+        if (voice && (!talk || talk.held)) mine.listen(live?.rate || 24000);
         else tell("ready");
       },
       () => {},
@@ -1246,6 +1270,7 @@ async function askPerson(step, signal) {
     mine.ear?.close();
     if (question === mine) {
       question = null;
+      showHeard(false);
       ui("asking", false);
       ui("questionMic", false);
     }
@@ -1275,6 +1300,7 @@ function listenForApproval(answer) {
       : { yes: "Allow", no: "Cancel" };
   const listener = new Answer({
     rate: live?.rate || 24000,
+    pause: pauses[listening(config).pause],
     words,
     answer,
     transcribe: (audio, signal) =>
@@ -1392,7 +1418,10 @@ setupHandler("driverSetting", async (event, key, value) => {
     (key === "systemVoice" &&
       typeof value === "string" &&
       value.length <= 256) ||
-    (key === "speakReplies" && typeof value === "boolean") ||
+    (["speakReplies", "holdToTalk"].includes(key) &&
+      typeof value === "boolean") ||
+    (key === "voicePause" && Object.hasOwn(pauses, value)) ||
+    (key === "micSensitivity" && Object.hasOwn(sensitivities, value)) ||
     (key === "geminiVoice" && replyVoices.gemini.includes(value)) ||
     (key === "apiVoice" && replyVoices.api.includes(value)) ||
     (key === "cuaTheme" && ["scend", "default"].includes(value)) ||
@@ -1483,6 +1512,10 @@ function settings() {
     reviewMode: availableLevel(config.reviewMode),
     shareControls: config.shareControls === true,
     voiceApproval: !!config.voiceApproval,
+    voicePause: listening(config).pause,
+    micSensitivity: listening(config).sensitivity,
+    holdToTalk: config.holdToTalk === true,
+    canHoldToTalk: !!driver.spaceHeld && /Space$/.test(shortcut || ""),
     pointerMode: pointerMode(config.pointerMode),
     speed: config.speed || "",
     shortcut,
@@ -2028,7 +2061,8 @@ function stop(message = "") {
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
-  voice = busy = false;
+  voice = busy = heard = false;
+  talk = null;
   visibility?.restore();
   tray?.setToolTip("Scend");
   globalShortcut.unregister("Escape");
@@ -2078,6 +2112,7 @@ function finish(message, replyProvider, outcome) {
   endTask(verified ? outcome || "Finished" : "Check result");
   guard.reset(numbers.active);
   visibility?.restore();
+  if (talk && !talk.held) endVoice();
   tray?.setToolTip(voice ? listeningTip() : "Scend");
   disarm();
   busy = false;
@@ -2086,15 +2121,16 @@ function finish(message, replyProvider, outcome) {
   drawing.finished();
   if (verified && replyProvider) readAnswer(message, replyProvider);
   ui("busy", false);
-  if (!voice) {
-    if (!numbers.active) globalShortcut.unregister("Escape");
-    ui("release");
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      live?.close();
-      live = null;
-    }, 90000);
-  }
+  if (!voice) idle();
+}
+function idle() {
+  if (!numbers.active) globalShortcut.unregister("Escape");
+  ui("release");
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    live?.close();
+    live = null;
+  }, 90000);
 }
 // Only monitor physical input while a model is deciding what to do.
 const cursor = () =>
@@ -3680,6 +3716,7 @@ function connect() {
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     speed: config.speed,
     selected: (model) => ui("model", model),
+    pause: pauses[listening(config).pause],
     audioEnabled: !!config.routerAudio,
     localVoice: mode === "chatgpt" && !!config.localVoice,
     language: languageCode(config.language),
@@ -3806,6 +3843,8 @@ function connect() {
         ui("reconnect");
     },
     status: (text, streaming = false) => {
+      // Say that Scend hears you before the turn makes it look busy.
+      if (text === "Listening…" && live?.speech) showHeard(true);
       if (voice && !journal.active && text !== "Listening…") ensureTask();
       if (!busy) {
         busy = true;
@@ -4069,21 +4108,111 @@ ipcMain.on("audio", (event, bytes) => {
   if (!fromBar(event)) return;
   // While a question waits, speech answers it and starts nothing new.
   if (question) {
-    question.ear?.audio(bytes);
-    if (question.ear) question.card?.level(loudness(bytes));
+    if (!question.ear) return;
+    const talking = ears?.push(bytes);
+    question.ear.audio(bytes, talking);
+    showHeard(question.ear.speech.active);
+    // Other sounds only stir the lines, as in the bar.
+    question.card?.level(loudness(bytes) / (talking === false ? 5 : 1));
     return;
   }
-  if (!voice) return;
-  if (reviewing() && !paused?.card) spokenApproval?.audio(bytes);
-  else live?.audio(bytes);
+  if (voice) listen(bytes);
 });
+function listen(bytes) {
+  const talking = ears?.push(bytes);
+  const target = reviewing() && !paused?.card ? spokenApproval : live;
+  target?.audio(bytes, talking);
+  // A service that finds the end of a sentence itself doesn't tell the pill.
+  const now = target?.speech
+    ? target.speech.active
+    : !!hearing?.push(!!talking);
+  showHeard(now);
+}
+function showHeard(now) {
+  if (now && talk) talk.heard = true;
+  if (now === heard) return;
+  heard = now;
+  ui("hearing", now);
+}
+// Ends a voice session that lasted as long as the shortcut was held. The
+// model connection stays for a while, as after a typed task.
+function endVoice() {
+  voice = heard = false;
+  talk = null;
+  ui("voiceEnd");
+}
+// The shortcut is held: open the mic. While a spoken task runs, this lets you
+// correct it. Any other task stops first, as with a short press.
+async function startTalk() {
+  // Held while a question waits, the shortcut answers it.
+  if (question) {
+    question.reopen?.();
+    if (question.mic !== "ready") return;
+    question.held = true;
+    return ui("questionMic", true);
+  }
+  if (reviewing() || (voice && !talk)) return;
+  if (!voice && busy) stop();
+  const now = (talk = { held: true });
+  if (live?.speech) live.speech.held = true;
+  if (!voice) await show();
+  if (talk === now && now.held) ui("talk", true);
+}
+function endTalk() {
+  if (question?.held) {
+    const asked = question;
+    asked.held = false;
+    // The last sound still counts, as in the bar.
+    setTimeout(() => {
+      if (question !== asked) return;
+      ui("questionMic", false);
+      asked.released();
+    }, 120);
+    return;
+  }
+  if (!talk) return;
+  talk.held = false;
+  ui("talk", false);
+}
+// The mic is closed and every block of it has arrived.
+ipcMain.on("talked", (event) => {
+  if (!fromBar(event) || !voice || !talk || talk.held) return;
+  // The model asked while the shortcut was held.
+  if (question) {
+    if (live?.speech) live.speech.held = false;
+    return question.released();
+  }
+  if (live?.speech) {
+    live.speech.held = false;
+    live.speech.finish();
+  } else if (talk.heard) {
+    // Live services end a sentence when they hear silence.
+    const quiet = Buffer.alloc((live?.rate || 24000) / 25);
+    const blocks = pauses[listening(config).pause] / 20 + 30;
+    for (let i = 0; i < blocks && voice; i++) listen(quiet);
+  }
+  if (!talk || busy) return;
+  // A live service may take a moment to answer, or may have heard nothing.
+  if (!talk.heard) return nothingSaid(talk);
+  setTimeout(nothingSaid, 6000, talk).unref();
+});
+function nothingSaid(turn) {
+  if (talk !== turn || turn.held || busy) return;
+  endVoice();
+  visibility?.restore();
+  tray?.setToolTip("Scend");
+  idle();
+  status(tr("Didn’t catch that. Try again or type it."));
+}
 ipcMain.handle("voice", async (event) => {
   if (!fromBar(event)) throw Error("Invalid sender");
   // The mic on a question: audio only, no session and no screen capture.
   if (question) {
     if (question.mic !== "ready") throw Error("Cancelled");
-    question.listen(24000);
-    return { capture: false, rate: 24000 };
+    const rate = live?.rate || 24000;
+    ears = new Ears(rate, listening(config).sensitivity);
+    question.listen(rate, true);
+    return { capture: false, rate };
   }
   if (journal.active?.provider === "mcp")
     throw Error("Stop the MCP request first.");
@@ -4153,6 +4282,10 @@ ipcMain.handle("voice", async (event) => {
   }
   if (requested !== epoch) return;
   if (!targetWindow && !compositor) visibility.beginCapture();
+  const { pause, sensitivity } = listening(config);
+  ears = new Ears(client.rate || 24000, sensitivity);
+  hearing = new Hearing(pauses[pause]);
+  if (client.speech) client.speech.held = !!talk?.held;
   voice = true;
   if (config.voiceApproval && whisperLanguage(config.language))
     ready("whisper", fetch, AbortSignal.timeout(2000)).then(
@@ -4787,14 +4920,30 @@ else
         ui("dismiss");
       } else show();
     };
+    const hold = new HoldToTalk({
+      down: () => driver.spaceHeld(),
+      tap: toggle,
+      start: () => startTalk().catch((e) => status(tr(e.message))),
+      end: endTalk,
+    });
+    app.once("will-quit", () => hold.close());
+    const pressed = () => {
+      if (
+        config.holdToTalk === true &&
+        driver.spaceHeld &&
+        provider() !== "minicpm"
+      )
+        hold.press();
+      else toggle();
+    };
     // XWayland only sees keys while one of its own windows has focus, so a
     // shortcut registered here would look set up and then do nothing.
     shortcut =
       driver.gnome || waylandOnly
         ? tr("Tray only")
-        : globalShortcut.register("Control+Space", toggle)
+        : globalShortcut.register("Control+Space", pressed)
           ? "Ctrl + Space"
-          : globalShortcut.register("Alt+Space", toggle)
+          : globalShortcut.register("Alt+Space", pressed)
             ? "Alt + Space"
             : tr("Tray only");
     tray = new Tray(trayIcon());

@@ -1,0 +1,1 @@
+`sentence.pcm`: the first 4.5 seconds of John F. Kennedy's 1961 inaugural address, "And so, my fellow Americans, ask not", as 16 kHz mono PCM16. Work of the US government, public domain. He pauses for 0.8 seconds after "Americans".

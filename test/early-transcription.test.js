@@ -212,18 +212,18 @@ test("a failed early request retries only the completed clip", async () => {
 test("long speech and repeated pauses bound the amount of early local work", async () => {
   for (const long of [true, false]) {
     const { input, signals, actions } = setup(LocalVision, () => "Scroll up.");
-    if (long) input(150, true);
-    for (let pause = 0; pause < 4; pause++) {
+    if (long) input(500, true);
+    for (let pause = 0; pause < 6; pause++) {
       input(8);
       input(4, true);
     }
     await tick();
-    assert.equal(signals.length, long ? 0 : 2);
+    assert.equal(signals.length, long ? 0 : 4);
     assert(signals.every((s) => s.aborted));
     assert.deepEqual(actions, []);
     input(13);
     await tick();
-    assert.equal(signals.length, long ? 1 : 3);
+    assert.equal(signals.length, long ? 1 : 5);
     assert.deepEqual(actions, [{ action: "scroll", dy: -600 }]);
   }
 });

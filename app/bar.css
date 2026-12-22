@@ -369,6 +369,11 @@ button.tag {
   align-items: center;
   gap: 2.5px;
   height: 22px;
+  transition: opacity 120ms;
+}
+/* Nobody is talking yet: it waits, and doesn't follow other sounds. */
+#lines.waiting {
+  opacity: 0.45;
 }
 #lines i {
   width: 2.4px;
