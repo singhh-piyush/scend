@@ -47,12 +47,21 @@ test("Auto mode never asks for the user’s own requests", () => {
 
 test("a native call that can run a terminal command is found in any app reference", () => {
   const appOf = ({ pid }) =>
-    ({ 1: { id: "WindowsTerminal.exe" }, 2: { id: "notepad.exe" } })[pid];
+    ({
+      1: { id: "WindowsTerminal.exe" },
+      2: { id: "notepad.exe" },
+      3: { id: "explorer.exe", box: true },
+    })[pid];
   const runs = (tool, args) => cuaRunsCommand(tool, args, appOf);
   assert.equal(runs("press_key", { pid: 1, key: "return" }), true);
   assert.equal(runs("hotkey", { pid: 1, keys: ["ctrl", "v"] }), true);
   assert.equal(runs("type_text", { pid: 1, text: "dir\n" }), true);
   assert.equal(runs("type_text", { pid: 1, text: "dir" }), false);
+  assert.equal(runs("right_click", { pid: 1 }), true);
+  assert.equal(runs("right_click", { pid: 2 }), false);
+  assert.equal(runs("click", { pid: 3, name: "OK" }), true);
+  assert.equal(runs("press_key", { pid: 3, key: "enter" }), true);
+  assert.equal(runs("click", { pid: 1 }), false);
   assert.equal(runs("press_key", { pid: 2, key: "enter" }), false);
   assert.equal(runs("press_key", { pid: 9, key: "enter" }), false);
   const steps = [

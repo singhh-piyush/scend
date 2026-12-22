@@ -24,5 +24,6 @@ One request on Wikipedia: read a page, ask which owl, open it, explain and label
 
 - **34 rounds of a word game:** "Stopped · No progress" at 30 steps, with 26 rounds done. The check at 30 steps wants one more condition met or named progress, and the request had only one condition. Not fixed.
 - **Marks on the wrong page:** marks stayed when the person changed to another Chrome tab. **Changed:** they go. Text Scend wrote on the screen still stays.
-- **Run a PowerShell command:** the model said it can't run commands. Its instructions forbid terminal commands, although Scend now has an approval card for them. Not fixed.
+- **Run a PowerShell command:** the model said it can't run commands. Its instructions forbid terminal commands, although Scend now has an approval card for them. **Changed:** it runs them once the card is allowed.
+- **The card for a command came twice:** the first yes was dropped with "The target changed on screen", because the picture was taken before the command was typed. **Changed:** the picture is taken after, so the card shows the line that will run.
 - **"Open www.youtube.com in this Chrome window":** opened the default browser first. Not fixed.

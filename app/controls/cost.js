@@ -231,8 +231,22 @@ const shellHosts =
 // "cmd /c …" in File Explorer's address bar or in Start runs at once.
 const shellLine =
   /^\s*"?(?:[^"\s]*\\)?(?:cmd|powershell|pwsh|wsl|bash|wt)(?:\.exe)?"?\s+\S/i;
+// A right-click in a console pastes, and a pasted line break runs the line.
+// In an editor it opens a menu.
+const editors =
+  /vscode|^code(?: - insiders)?(?:\.exe)?$|cursor|todesktop|windsurf|vscodium|zed|jetbrains|idea64|pycharm|webstorm/i;
 function runsCommand(step, app) {
   if (!app?.id) return false;
+  // The Run box starts whatever is typed there, with Enter, with Space on its
+  // button or with a click on it.
+  if (app.box) {
+    if (step.action.includes("click")) return step.action !== "right_click";
+    if (step.action === "press")
+      return /(?:^|\+)(?:enter|return|space)$/i.test(String(step.text).trim());
+    if (step.action === "type" && /[\r\n]/.test(step.text)) return true;
+  }
+  if (step.action === "right_click")
+    return terminals.test(app.id) && !editors.test(app.id);
   const text = String(step.text ?? "");
   if (step.action === "type")
     return terminals.test(app.id)
