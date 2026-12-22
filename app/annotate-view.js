@@ -5,6 +5,7 @@
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const { beside, distance, edgeToward, nearestFree } = placement;
+  const CLEAR = 16; // px an arrow stays from the middle of a bare point
   const LEADER = 24; // px from the target before a label gets a line to it
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const marks = new Map();
@@ -631,7 +632,22 @@
         if (m.mode === "outline")
           line(shapes.roundedRect(own.area, 8), { ms: 480, width: width - 1 });
       }
-      leader(label(own.area), own.area);
+      // A frame around one thing is pointed at too. A large area only gets
+      // its words.
+      const small =
+        own.area.width < screen.width * 0.6 &&
+        own.area.height < screen.height * 0.25;
+      if (m.mode === "outline" && !m.part && small && m.label) {
+        const box = label(own.area, { near: 64, far: 110 });
+        const middle = centre(box);
+        const tip = edgeToward(own.area, middle, 6);
+        const tail = edgeToward(box, tip, 4);
+        if (Math.hypot(tip.x - tail.x, tip.y - tail.y) > LEADER) {
+          const a = shapes.arrow(tail, tip, { width: width - 1 });
+          line(a.d, { ms: 300, delay: 260, width: width - 1 });
+          line(a.head, { ms: 140, delay: 520, width: width - 1 });
+        }
+      } else leader(label(own.area), own.area);
     } else if (m.kind === "point") {
       // On the edge of a control, so its own text stays readable.
       const box = m.exact ? null : label(target, { near: 22 });
@@ -659,8 +675,18 @@
       let tail = m.from;
       const box = label(target, tail ? {} : { near: 84, far: 130 });
       const aim = tail || (box ? centre(box) : openSide(target, screen));
-      // A place is touched exactly; a control is touched at its edge.
-      const tip = m.exact ? centre(target) : edgeToward(target, aim, 5);
+      // A part of a picture is touched exactly. Anything else is touched at
+      // its edge, so the arrow never covers what it is about.
+      const at = centre(target);
+      const away = Math.hypot(aim.x - at.x, aim.y - at.y) || 1;
+      const tip = !m.exact
+        ? edgeToward(target, aim, 5)
+        : m.part
+          ? at
+          : {
+              x: at.x + ((aim.x - at.x) * CLEAR) / away,
+              y: at.y + ((aim.y - at.y) * CLEAR) / away,
+            };
       tail ||= box ? edgeToward(box, tip, 4) : aim;
       const a = shapes.arrow(tail, tip, { bend: m.bend, width });
       line(a.d, { ms: 380 });

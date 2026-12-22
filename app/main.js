@@ -2762,6 +2762,12 @@ const drawing = new Drawing({
   },
   words: async (region) =>
     readScreen(await media("crop", region), guard.signal),
+  // The same look as `words`, as pixels. It stays in memory.
+  async pixels(region) {
+    const img = nativeImage.createFromDataURL(await media("crop", region));
+    const { width, height } = img.getSize();
+    return width && height ? { width, height, data: img.toBitmap() } : null;
+  },
   // Windows only. Elsewhere a mark stays where it was drawn.
   windowAt(point) {
     if (process.platform !== "win32") return null;

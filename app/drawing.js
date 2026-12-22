@@ -16,11 +16,13 @@ const {
   loose,
   paint,
 } = require("./annotate");
+const { glyph } = require("./glyph");
 const { edgeToward } = require("./place");
 
 const FOLLOW = 250; // ms between looks at the windows marks belong to
 const COVERED = 4; // looks before a covered mark hides: a tooltip may pass
 const ACK = 1500;
+const AROUND = 72; // px looked at around a bare point, to each side
 const FAR = 200; // thousandths between the model's point and the words
 
 const centre = (r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
@@ -272,6 +274,40 @@ class Drawing {
     return { rect: this.toScreen(hint), exact: true, note };
   }
 
+  // The icon at a bare point, so an arrow stops at its edge instead of on top
+  // of it. The point itself when there is none.
+  async icon(found) {
+    const area = this.desktop.shared().bounds;
+    const c = centre(found.rect);
+    const x = Math.max(area.x, c.x - AROUND),
+      y = Math.max(area.y, c.y - AROUND);
+    const region = this.toModel({ x, y, width: 0, height: 0 });
+    region.w = Math.min((2 * AROUND * 1000) / area.width, 1000 - region.x);
+    region.h = Math.min((2 * AROUND * 1000) / area.height, 1000 - region.y);
+    const image = await Promise.resolve(this.desktop.pixels?.(region)).catch(
+      () => null,
+    );
+    if (!image) return found;
+    const from = this.toScreen(region);
+    const unit = image.width / from.width;
+    const box = glyph(
+      image,
+      { x: (c.x - from.x) * unit, y: (c.y - from.y) * unit },
+      unit,
+    );
+    if (!box) return found;
+    return {
+      ...found,
+      exact: false,
+      rect: {
+        x: from.x + box.x / unit,
+        y: from.y + box.y / unit,
+        width: box.width / unit,
+        height: box.height / unit,
+      },
+    };
+  }
+
   // One mark, ready to draw, in its display's own pixels.
   async prepare(m, look) {
     const shared = this.desktop.shared();
@@ -326,6 +362,8 @@ class Drawing {
             exact: !m.target.w && m.kind !== "text",
           }
         : await this.find(m.target, look);
+      if (found.exact && !part && POINTING.has(m.kind))
+        found = await this.icon(found);
       display = this.desktop.displayFor(found.rect);
       // A ring or a frame around a bare point needs some size.
       if (found.exact && ["circle", "highlight"].includes(m.kind)) {
