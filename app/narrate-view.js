@@ -178,7 +178,9 @@ function start() {
       close.innerHTML =
         '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg>';
       const id = m.id;
-      close.onclick = (event) => {
+      // Not onclick: while the bar has the keyboard, Windows gives this
+      // window only the release of a click.
+      close.onpointerup = (event) => {
         if (event.isTrusted) scend.send("narrate:close", id);
       };
       document.body.append(el);
@@ -248,6 +250,9 @@ function start() {
       { width: innerWidth, height: innerHeight },
       b.at ? null : zone,
       [
+        // Making room for a drawing must not push it under the pill, also
+        // not once the pill widens to type in.
+        b.at && zone?.pill && { ...zone.pill, x: zone.x, width: zone.width },
         ...[...blocks.values()].filter((o) => o !== b).map(boxOf),
         ...(globalThis.layerMarks?.() ?? []),
       ],

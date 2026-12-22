@@ -119,6 +119,22 @@ test("blocks stay on screen and clear of the cards", () => {
   );
 });
 
+test("an answer makes room for a drawing without going under the pill", () => {
+  const screen = { width: 1000, height: 800 };
+  const pill = { x: 400, y: 10, width: 200, height: 34 };
+  const picture = { x: 380, y: 60, width: 240, height: 400 };
+  const answer = { x: 450, y: 54, width: 100, height: 40 };
+  const free = (o, p) =>
+    p.x + 100 <= o.x ||
+    p.x >= o.x + o.width ||
+    p.y + 40 <= o.y ||
+    p.y >= o.y + o.height;
+  const p = place(answer, screen, null, [pill, picture]);
+  assert.ok(free(pill, p) && free(picture, p), JSON.stringify(p));
+  // With nothing in the way it hangs right under the pill.
+  assert.deepEqual(place(answer, screen, null, [pill]), { x: 450, y: 54 });
+});
+
 test("the narrate tool's calls become narrate steps", () => {
   const { actions } = require("../app/driver-tools");
   assert.deepEqual(
