@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const { PassThrough } = require("node:stream");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { createAdapter } = require("../app/controls/windows");
 
 const window = "a".repeat(64);
@@ -34,7 +34,8 @@ function bridge() {
     child.emit("close", code);
   };
   child.send = (value) => {
-    const bytes = Buffer.from(JSON.stringify(value) + "\r\n");
+    const { id } = JSON.parse(child.lines.at(-1));
+    const bytes = Buffer.from(id + " " + JSON.stringify(value) + "\r\n");
     const split = Math.max(1, bytes.indexOf("日") + 1);
     child.stdout.write(bytes.subarray(0, split));
     child.stdout.write(bytes.subarray(split));
@@ -60,7 +61,7 @@ test("Windows returns only visible control metadata and filters sensitive labels
   assert.equal(options.env.OPENAI_API_KEY, undefined);
   assert.equal(options.env.SCEND_CUSTOM_API_KEY, undefined);
   assert.ok(!args.join(" ").includes(control.name));
-  assert.deepEqual(child.lines, [JSON.stringify({ self: process.pid })]);
+  assert.deepEqual(child.lines, [JSON.stringify({ id: 1, self: process.pid })]);
   child.send({
     window,
     title: "Window title",
@@ -85,7 +86,7 @@ test("Windows verifies control identity through a read-only probe", async () => 
   assert.equal(child.adapter.press, undefined);
   const result = child.adapter.matches(target);
   assert.deepEqual(child.lines.map(JSON.parse), [
-    { self: process.pid, window, x: -229, y: 68 },
+    { id: 1, self: process.pid, window, x: -229, y: 68 },
   ]);
   assert.ok(!child.command.args.join(" ").includes(control.name));
   child.send(snapshot);
@@ -126,13 +127,13 @@ test("Windows suppresses malformed, oversized and duplicate snapshots", async ()
   ]) {
     const child = bridge();
     const result = child.adapter.snapshot();
-    child.stdout.write(payload + "\n");
+    child.stdout.write("1 " + payload + "\n");
     child.close();
     assert.equal(await result, null);
   }
 });
 
-test("Windows kills a cancelled probe and ignores late data", async () => {
+test("Windows drops the answer to a cancelled probe and keeps the helper", async () => {
   const child = bridge();
   const controller = new AbortController();
   const result = child.adapter.matches({
@@ -142,8 +143,11 @@ test("Windows kills a cancelled probe and ignores late data", async () => {
   controller.abort();
   child.send(snapshot);
   assert.equal(await result, false);
-  assert.equal(child.killed, true);
-  assert.equal(child.lines.length, 1);
+  assert.equal(child.killed, undefined);
+  const next = child.adapter.matches(target);
+  child.send(snapshot);
+  assert.equal(await next, true);
+  assert.equal(child.lines.length, 2);
   const fresh = bridge();
   assert.equal(
     await fresh.adapter.snapshot({ signal: controller.signal }),
@@ -152,14 +156,99 @@ test("Windows kills a cancelled probe and ignores late data", async () => {
   assert.equal(fresh.command, undefined);
 });
 
-test("Windows bounds unresponsive helpers", async (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const child = bridge();
-  const result = child.adapter.matches(target);
-  t.mock.timers.tick(1999);
+// Several helpers, started on demand.
+function helpers() {
+  const started = [];
+  const adapter = createAdapter((...args) => {
+    const child = bridge();
+    child.adapter.snapshot();
+    child.lines.length = 0;
+    started.push(child);
+    return child;
+  });
+  return { adapter, started };
+}
+
+test("Windows reuses one helper and matches answers to their reads", async () => {
+  const { adapter, started } = helpers();
+  const first = adapter.snapshot();
+  const second = adapter.matches(target);
+  const [child] = started;
+  child.stdout.write("1 null\r\n2 " + JSON.stringify(snapshot) + "\r\n");
+  assert.equal(await first, null, "the helper could not read that window");
+  assert.equal(await second, true);
+  const third = adapter.keyboard();
+  child.send(snapshot);
+  assert.deepEqual(await third, snapshot);
+  assert.equal(started.length, 1);
+
+  // An answer nobody asked for can't be trusted.
+  const fourth = adapter.matches(target);
+  child.stdout.write("99 " + JSON.stringify(snapshot) + "\n");
+  assert.equal(await fourth, false);
   assert.equal(child.killed, true);
-  assert.equal(await result, false);
+  child.close(1);
+  const fifth = adapter.matches(target);
+  assert.equal(started.length, 2);
+  started[1].send(snapshot);
+  assert.equal(await fifth, true);
 });
+
+test("Windows replaces a helper that exits or stops answering", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { adapter, started } = helpers();
+  const exited = adapter.matches(target);
+  started[0].close(1);
+  assert.equal(await exited, false);
+
+  // The first read may give up while the helper is still starting.
+  const slow = adapter.matches(target);
+  t.mock.timers.tick(1999);
+  assert.equal(await slow, false);
+  assert.equal(started[1].killed, undefined);
+  const ready = adapter.matches(target);
+  started[1].stdout.write("2 null\n");
+  started[1].send(snapshot);
+  assert.equal(await ready, true);
+
+  const stuck = adapter.matches(target);
+  t.mock.timers.tick(1999);
+  assert.equal(await stuck, false);
+  assert.equal(started[1].killed, true);
+
+  const last = adapter.matches(target);
+  started[2].send(snapshot);
+  assert.equal(await last, true);
+  t.mock.timers.tick(5 * 60_000);
+  assert.equal(started[2].killed, true, "an idle helper closes");
+});
+
+test(
+  "Windows answers several reads from one real helper",
+  { skip: process.platform !== "win32" },
+  async (t) => {
+    let starts = 0;
+    let child;
+    const adapter = createAdapter((...args) => {
+      starts++;
+      return (child = spawn(...args));
+    });
+    t.after(() => child?.kill());
+    // The first read may time out while the class compiles. Nothing has to be
+    // in front on a hosted runner, so an empty result is fine.
+    const times = [];
+    for (let i = 0; i < 40 && times.length < 4; i++) {
+      const from = performance.now();
+      await adapter.keyboard();
+      const took = performance.now() - from;
+      if (took < 2900) times.push(Math.round(took));
+    }
+    t.diagnostic("keyboard reads in ms: " + times.join(", "));
+    assert.equal(times.length, 4);
+    assert.equal(starts, 1);
+    assert.equal(child.exitCode, null);
+  },
+);
 
 // Send a real newline-delimited request. Stop just before the first desktop
 // call so the test exercises the compiler and both directions of the pipe
@@ -219,20 +308,6 @@ exit 0`,
     assert.equal(result.stdout.trim(), "ActiveWindow:" + process.pid);
   },
 );
-
-test("A cancellation after matching but before exit suppresses the result", async () => {
-  const child = bridge(),
-    controller = new AbortController();
-  const result = child.adapter.matches({
-    ...target,
-    signal: controller.signal,
-  });
-  child.send(snapshot);
-  controller.abort();
-  child.close();
-  assert.equal(await result, false);
-  assert.equal(child.lines.length, 1);
-});
 
 test("a changed UIA toggle state invalidates its old approval", async () => {
   const child = bridge();

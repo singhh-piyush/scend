@@ -17,6 +17,7 @@
 - Scend now finishes what it starts. It writes a short done-contract for anything longer than one action, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
 - Repeating the same action three times forces a new plan. Running out of steps ends as "Budget used up" (30 actions by default).
 - "Continue" resumes the last unfinished task, even after restarting Scend. The task state stays on your computer and holds no typed text.
+- On Windows, the check of the control or text field before a click or typing is faster. Its PowerShell helper stays open instead of starting again for each check.
 - The finish check also covers Gemini Live, ChatGPT and OpenAI Realtime. On every connection a single action needs no plan and skips the check, so short commands stay quick.
 - If the reviewer can't be reached, Scend shows "Check result" and leaves the work alone. It used to send the model back to change it.
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.

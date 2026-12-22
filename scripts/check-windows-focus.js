@@ -322,6 +322,14 @@ async function test() {
               break;
             await wait(350);
           }
+          // What later reads cost once the helper is running.
+          const times = [];
+          for (let i = 0; i < 3; i++) {
+            const start = performance.now();
+            await access.run("keyboard");
+            times.push(Math.round(performance.now() - start));
+          }
+          console.log("::notice::UIA field reads in ms: " + times.join(", "));
         }
         await check();
         await guard.observe("test");
