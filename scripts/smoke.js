@@ -551,10 +551,10 @@ app
     );
     if (process.platform === "linux") {
       await check(
-        `$("reviewMode").querySelector('option[value="auto"]').disabled && $("riskHint").textContent.includes("Not available on Linux yet")`,
+        `$("reviewMode").querySelector('option[value="auto"]').disabled && $("reviewMode").querySelector('option[value="autopilot"]').disabled && $("riskHint").textContent.includes("Not available on Linux yet")`,
       );
     } else {
-      // Auto mode is chosen for one model, so it isn't kept without one.
+      // These levels are chosen for one model, so it isn't kept without one.
       await run(
         '$("reviewMode").value="auto";$("reviewMode").dispatchEvent(new Event("change"));saving',
       );
@@ -1690,6 +1690,10 @@ app
       await run('$("reviewMode").value="auto";$("reviewMode").onchange()');
       await check(
         'prefs.reviewMode==="auto" && $("autoHint").offsetHeight > 0',
+      );
+      await run('$("reviewMode").value="autopilot";$("reviewMode").onchange()');
+      await check(
+        'prefs.reviewMode==="autopilot" && $("autoHint").textContent.includes("waits 4 seconds") && $("homeReview").textContent==="Autopilot"',
       );
       await run('$("reviewMode").value="risky";$("reviewMode").onchange()');
       await check('prefs.reviewMode==="risky" && $("autoHint").hidden');

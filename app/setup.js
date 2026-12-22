@@ -686,8 +686,8 @@ async function loadProvider(login = false, detect = false, refresh = false) {
   $("chooseSetup").disabled = login;
   const id = selected();
   $("remember").closest("label").hidden = false;
-  $("reviewMode").querySelector('option[value="auto"]').disabled =
-    prefs.platform === "linux";
+  for (const option of handsOffOptions())
+    option.disabled = prefs.platform === "linux";
   loadMemory(id);
   updateReplyVoices();
   const cred = prefs.credentials[id];
@@ -1261,14 +1261,21 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   memoryProvider = null;
   loadMemory(selected());
   showOptions();
-  const autoOption = $("reviewMode").querySelector('option[value="auto"]');
-  autoOption.disabled = prefs.platform === "linux";
-  if (autoOption.disabled) {
-    autoOption.textContent =
-      tr("Auto mode") + " · " + tr("Not available on Linux yet");
-    $("riskHint").textContent =
-      tr("Reading the screen never asks.") + " " + autoOption.textContent;
+  for (const option of handsOffOptions()) {
+    option.disabled = prefs.platform === "linux";
+    if (option.disabled)
+      option.textContent =
+        tr(option.value === "auto" ? "Ask when it matters" : "Autopilot") +
+        " · " +
+        tr("Not available on Linux yet");
   }
+  if (prefs.platform === "linux")
+    $("riskHint").textContent =
+      tr("Reading the screen never asks.") +
+      " " +
+      handsOffOptions()
+        .map((option) => option.textContent)
+        .join(". ");
   $("autoListen").checked = prefs.autoListen;
   pendingProviderLoad = !["Model", "Voice", "Find"].includes(initialPage);
   if (pendingProviderLoad) {
@@ -1278,7 +1285,8 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
       selected() === "minicpm" ||
       prefs.hypr ||
       prefs.gnome;
-    autoOption.disabled ||= !prefs.configured;
+    for (const option of handsOffOptions())
+      option.disabled ||= !prefs.configured;
     $("remember").closest("label").hidden = !prefs.configured;
   }
   if (first && !reconnect) return beginSetup();
@@ -1315,10 +1323,13 @@ function showOptions() {
   showLevel(prefs.reviewMode);
   showLimits(selected());
 }
-// Auto mode puts the risk mark on its own row too.
+// The levels that act without asking put the risk mark on their row too.
+const handsOffOptions = () =>
+  [...$("reviewMode").options].filter((option) => option.value in levelHints);
 function showLevel(level) {
-  const auto = level === "auto";
+  const auto = level in levelHints;
   $("autoHint").hidden = !auto;
+  if (auto) $("autoHint").textContent = tr(levelHints[level]);
   $("reviewMode")
     .closest(".row")
     .querySelector(".icon")
@@ -1332,7 +1343,7 @@ function queueSave(name, values) {
       if (!next) return;
       prefs = await scend.invoke(name, next);
       // Approvals go back to asking when the model changes.
-      if (next.reviewMode === "auto" && prefs.reviewMode !== "auto")
+      if (next.reviewMode in levelHints && !(prefs.reviewMode in levelHints))
         warning(tr("Model changed. Approvals are back to risky actions."));
     } catch (error) {
       warning(tr(message(error)));
@@ -1520,7 +1531,7 @@ async function save() {
     // The bar still holds a request that needed a model. Home launches it.
     if (sentForModel) home();
     else await openSettings(prefs);
-    if (requested === "auto" && prefs.reviewMode !== "auto")
+    if (requested in levelHints && !(prefs.reviewMode in levelHints))
       fail(Error("Model changed. Approvals are back to risky actions."));
   } catch (error) {
     toConnection();

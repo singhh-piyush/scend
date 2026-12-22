@@ -127,7 +127,7 @@ test("Chinese privacy and review prompts preserve recipients, consent and diagno
   }
 });
 
-test("the Approvals setting and its Auto mode warning are translated", () => {
+test("the Approvals setting and its warnings are translated", () => {
   const html = require("node:fs").readFileSync(
     require.resolve("../app/desktop.html"),
     "utf8",
@@ -136,18 +136,33 @@ test("the Approvals setting and its Auto mode warning are translated", () => {
     .match(/<small id="autoHint"[^>]*>([^<]+)<\/small\s*>/)[1]
     .trim()
     .replace(/\s+/g, " ");
-  assert.match(warning, /clicks, types and sends without asking/);
+  assert.match(warning, /types, sends, pays and deletes without asking/);
+  // Settings, Home and the setup say the same.
+  const source = require("node:fs").readFileSync(
+    require.resolve("../app/desktop.js"),
+    "utf8",
+  );
+  const block = /levelHints = \{([^]+?)\};/.exec(source)[1];
+  const hints = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(hints.length, 2);
+  assert.equal(hints[0], warning);
+  const page = html.replace(/\s+/g, " ");
+  for (const hint of hints) assert(page.includes(hint), hint);
   const strings = [
     warning,
     "Approvals",
     "Reading the screen never asks.",
     "Ask for everything",
     "Ask for risky actions",
-    "Don’t ask (Auto mode)",
+    ...hints,
+    "Ask when it matters",
+    "Autopilot",
     "Not available on Linux yet",
-    "Auto mode",
-    "Auto",
-    "Turn off Auto mode",
+    "Ask for risky actions again",
+    ...["Paying", "Deleting", "Sending", "Confirming", "Allowing"].map(
+      (word) => word + " in {seconds} · Esc pauses",
+    ),
+    "Turning off in {seconds} · Esc pauses",
     "Quit Scend",
     "Responding",
     "Details",

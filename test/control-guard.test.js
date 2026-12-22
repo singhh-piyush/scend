@@ -25,11 +25,14 @@ function setup({
   allow = true,
   matches = () => true,
   reviewMode,
+  front = () => null,
+  countdown,
 } = {}) {
   const events = [];
   const guard = new Guard({
     // Never the app really in front: on CI that is a terminal.
-    front: () => null,
+    front,
+    ...(countdown && { countdown }),
     bounds: () => bounds,
     access: new Access(
       {
@@ -274,7 +277,7 @@ const saveWindows = (...args) => saveConfig(...args, "win32");
 test("approval level is saved, migrates old values and defaults to risky actions", () => {
   const prefs = { provider: "chatgpt", model: "vision", preferences: "" };
   assert.equal(saveWindows({}, prefs, {}, {}).reviewMode, "risky");
-  assert.deepEqual(reviewModes, ["everything", "risky", "auto"]);
+  assert.deepEqual(reviewModes, ["everything", "risky", "auto", "autopilot"]);
   for (const mode of reviewModes)
     assert.equal(
       saveWindows({}, { ...prefs, reviewMode: mode }, {}, {}).reviewMode,
@@ -394,6 +397,52 @@ test("each approval level asks for its own set of actions", async () => {
       String(reviewMode),
     );
   }
+});
+test("Autopilot opens no card, waits before sending, and asks for a command", async () => {
+  const named = (name) => () => view({ ...button, name });
+  const run = async (step, options, countdown) => {
+    const waits = [];
+    const { guard, events } = setup({
+      reviewMode: () => "autopilot",
+      countdown: async (kind, context) => {
+        waits.push(kind);
+        await countdown?.(guard, context);
+      },
+      ...options,
+    });
+    await guard.observe("before");
+    await guard.before(step, noop, { recovery: true });
+    return { waits, asked: events.includes("ask") };
+  };
+  for (const [step, options, waits, asked] of [
+    [click, {}, [], false],
+    [click, { snapshot: () => view() }, [], false],
+    [click, { snapshot: named("Send") }, ["send"], false],
+    [click, { snapshot: named("Pay now") }, ["pay"], false],
+    [click, { snapshot: named("Shut down") }, ["power"], false],
+    [{ action: "press", text: "enter" }, {}, [], false],
+    [
+      { action: "press", text: "enter" },
+      { front: () => ({ id: "slack.exe" }) },
+      ["send"],
+      false,
+    ],
+    [
+      { action: "press", text: "enter" },
+      { front: () => ({ id: "powershell.exe" }) },
+      [],
+      true,
+    ],
+  ])
+    assert.deepEqual(
+      await run(step, options),
+      { waits, asked },
+      JSON.stringify(step) + waits,
+    );
+  // Esc during the wait: the click is never sent.
+  await assert.rejects(
+    run(click, { snapshot: named("Send") }, (guard) => guard.reset()),
+  );
 });
 test("recovery retries ask unless Auto mode is on", async () => {
   for (const [mode, ask] of [

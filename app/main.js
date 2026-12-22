@@ -150,6 +150,8 @@ const { Guard, needsReview } = require("./controls/guard");
 const {
   availableLevel,
   approvalLevel,
+  levelNames,
+  unasked,
   asks: approvalAsks,
   cuaRunsCommand,
   stepLabel,
@@ -533,6 +535,35 @@ function approvalNeeded(
     recovery: recovery.attempts > 0,
   });
 }
+const autopilot = () => availableLevel(config.reviewMode) === "autopilot";
+// Autopilot opens no card for a step that can't be undone. It says what comes
+// next in the pill and waits, so Esc, Stop or the mouse can still prevent it.
+const COUNTDOWN = 4;
+const countdownWords = {
+  pay: "Paying in {seconds} · Esc pauses",
+  delete: "Deleting in {seconds} · Esc pauses",
+  send: "Sending in {seconds} · Esc pauses",
+  submit: "Confirming in {seconds} · Esc pauses",
+  agree: "Allowing in {seconds} · Esc pauses",
+  power: "Turning off in {seconds} · Esc pauses",
+};
+async function countdown(kind, { signal, check }) {
+  for (let seconds = COUNTDOWN; seconds > 0; seconds--) {
+    ui("progress", {
+      action: "wait",
+      index: journal.active?.steps.length,
+      pill: { sign: "wait", text: tr(countdownWords[kind], { seconds }) },
+    });
+    await delay(1000, undefined, { signal });
+    await check?.();
+  }
+}
+// The same wait before a call of the driver's own tools.
+async function pauseNative(info, options) {
+  if (!autopilot() || info.read) return;
+  const kind = info.pause?.((target) => toolWindow(target)?.app);
+  if (kind) await countdown(kind, options);
+}
 // The apps each task may act in without asking (controls/scope.js).
 const taskApps = new WeakMap();
 const ownApp = path.basename(process.execPath).toLowerCase();
@@ -698,7 +729,8 @@ function frontNote() {
 // Windows that were open before the task are out of scope unless the
 // request names them, and closing one (Alt+F4, Ctrl+W, its Close button)
 // asks: it may hold unsaved work. A "no" covers every other route to the
-// same target for the rest of the task.
+// same target for the rest of the task. Autopilot opens no card: it holds the
+// first such step per window and lets the model look again.
 // Win+E when the task says to open File Explorer is a launch of an app the
 // task names, not a system shortcut.
 function launchKey(chord) {
@@ -773,7 +805,6 @@ async function stayInTask(
   const refused = scope.refused({ win, system, close });
   if (refused) throw declined(step, words(refused));
   if (!system && !closing && scope.allowsWindow(win)) return;
-  // The card says why, so it doesn't look like Auto mode stopped working.
   const kind = system
     ? "system"
     : closing
@@ -782,6 +813,21 @@ async function stayInTask(
         ? "window"
         : "outside";
   const reason = words(kind);
+  if (autopilot()) {
+    // Closing the desktop opens Shut Down. Other shortcuts and the taskbar
+    // are how a task gets around.
+    const doubtful = isShell(win.app)
+      ? close
+      : !system && scope.existed(win.hwnd);
+    if (!doubtful || !scope.doubt(kind, win.hwnd)) return;
+    throw Object.assign(Error("Check the target"), {
+      code: "CHECK_TARGET",
+      beforeInput: true,
+      reason,
+      step,
+    });
+  }
+  // The card says why, so it doesn't look like approvals changed.
   const click = step.action.includes("click");
   const frame = click ? await guard.read() : undefined;
   signal.throwIfAborted();
@@ -1236,6 +1282,7 @@ const guard = new Guard({
     return allowed;
   },
   reviewMode: () => availableLevel(config.reviewMode),
+  countdown,
   patchMatches,
 });
 // Follow-up questions (question.js). The task waits, sending nothing, for as
@@ -1252,7 +1299,8 @@ let handsOff = 0;
 async function askPerson(step, signal) {
   const task = journal.active;
   const asked = questionsAsked.get(task) || 0;
-  if (questionLevel(config.questions) === "off") return unanswered.off;
+  if (autopilot() || questionLevel(config.questions) === "off")
+    return unanswered.off;
   if (benchRun) {
     benchRun.emit("question", step);
     const given = benchRun.answer?.(step);
@@ -1864,7 +1912,8 @@ function refreshTray() {
         : voice
           ? tr("Listening")
           : tr("Ready");
-  const auto = availableLevel(config.reviewMode) === "auto";
+  const level = availableLevel(config.reviewMode);
+  const auto = unasked(level) && level;
   // Until setup is finished the menu offers only what works: back to setup, or quit.
   const setup = !waylandOnly && onboarding.setupStep(config) !== null;
   if (setup) {
@@ -1887,7 +1936,9 @@ function refreshTray() {
   }
   if (label === trayStatus && auto === trayAuto) return;
   trayStatus = label;
-  tray.setToolTip("Scend · " + label + (auto ? " · " + tr("Auto mode") : ""));
+  tray.setToolTip(
+    "Scend · " + label + (auto ? " · " + tr(levelNames[auto]) : ""),
+  );
   if (trayMenu && auto === trayAuto) {
     trayMenu.items[0].label = label;
     return;
@@ -1899,8 +1950,12 @@ function refreshTray() {
     { label: tr("Control computer"), click: show },
     { label: tr("Stop"), click: () => stop() },
     { label: tr("Clear drawings"), click: () => drawing.clear() },
-    // Auto mode can always be turned off from here, even with the bar hidden.
-    { label: tr("Turn off Auto mode"), visible: auto, click: endAutoMode },
+    // These levels can always be left from here, even with the bar hidden.
+    {
+      label: tr("Ask for risky actions again"),
+      visible: !!auto,
+      click: askAgain,
+    },
     {
       label: tr("Settings"),
       visible: !waylandOnly,
@@ -1921,11 +1976,16 @@ function refreshTray() {
   ]);
   tray.setContextMenu(trayMenu);
 }
-function endAutoMode() {
-  if (availableLevel(config.reviewMode) !== "auto") return;
+function askAgain() {
+  if (!unasked(availableLevel(config.reviewMode))) return;
   const next = { ...config, reviewMode: "risky" };
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
   config = next;
+  // The model was told what the level was. Cards already ask in a running task.
+  if (!busy && !voice) {
+    live?.close();
+    live = null;
+  }
   refreshTray();
   ui("approvals", next.reviewMode);
 }
@@ -1943,7 +2003,11 @@ ipcMain.on("pillMenu", (event) => {
       visible: !waylandOnly,
       click: () => openDesktop("settings"),
     },
-    { label: tr("Turn off Auto mode"), visible: trayAuto, click: endAutoMode },
+    {
+      label: tr("Ask for risky actions again"),
+      visible: !!trayAuto,
+      click: askAgain,
+    },
     { type: "separator" },
     { label: tr("Quit Scend"), click: () => app.quit() },
   ]).popup({ window: bar });
@@ -3330,6 +3394,22 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
         "). Nothing was sent. Do not send it again, and do not reach the same window, app or shortcut another way (another shortcut, a menu, a launch): those are declined too. Continue with the task's own windows, or stop and say what you need."
       );
     }
+    // Autopilot: a likely wrong window. Nothing was sent, and sending the
+    // step again is the model's answer that it is the right one.
+    if (error.code === "CHECK_TARGET" && !localOnly && !resolveStep) {
+      if (batch.entry) batch.entry.reason = error.reason;
+      guard.requireObservation();
+      return (
+        (batch.sent.length
+          ? "Sent in this call: " + batch.sent.join(", ") + ". "
+          : "") +
+        "Held once, not sent: " +
+        describeInput(error.step) +
+        " (" +
+        error.reason +
+        "). The request doesn't name this window, and it may hold the user's own work. Look at the new screen. If the task really needs it, send the step again and it will go through. If not, go back to the task's own window."
+      );
+    }
     if (error.code === "CALL_REJECTED" && !localOnly && !resolveStep) {
       // The driver ran none of this call. Earlier steps may have gone out.
       if (dispatched) batch.inputs.pop();
@@ -3427,6 +3507,7 @@ async function executeBound(steps, batch, signal, target) {
         }))
       )
         throw Error("Action cancelled");
+      await pauseNative(info, { signal });
       signal.throwIfAborted();
       await workspace.confirmTarget(cua, target, signal);
       signal.throwIfAborted();
@@ -3693,7 +3774,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
             command: runsNative(info),
           })
         )
-          return;
+          return pauseNative(info, { signal, check: checkFocus });
         if (
           !(await guard.approve({
             step: { action: a, text },
@@ -3710,10 +3791,8 @@ async function execute(steps, localOnly, resolveStep, batch) {
         let complete;
         // Release Scend's Esc shortcut for a driver call that sends Esc, as
         // for a key press below, so the agent can't pause its own task.
-        const escape =
-          /\b(?:esc|escape)\b/i.test(String(s.text)) &&
-          globalShortcut.isRegistered("Escape");
-        if (escape) globalShortcut.unregister("Escape");
+        // Only once it is sent: until then Esc is the person's way to stop it.
+        let escape = false;
         let output;
         const release = /"drag"/.test(s.text) ? holdOnTop() : null;
         try {
@@ -3732,6 +3811,10 @@ async function execute(steps, localOnly, resolveStep, batch) {
                 });
               }
               await review(text, info);
+              escape =
+                /\b(?:esc|escape)\b/i.test(String(s.text)) &&
+                globalShortcut.isRegistered("Escape");
+              if (escape) globalShortcut.unregister("Escape");
               dispatch();
             },
             (ok, report) => {
@@ -3850,7 +3933,9 @@ async function execute(steps, localOnly, resolveStep, batch) {
     const before = localOnly
       ? {}
       : await guard.before(s, checkFocus, {
-          requireReview: !!resolveStep || journal.active?.provider === "mcp",
+          requireReview:
+            (!!resolveStep && !autopilot()) ||
+            journal.active?.provider === "mcp",
           recovery: recovery.attempts > 0,
           checkAtDispatch: true,
         });
@@ -4125,7 +4210,8 @@ function connect() {
       displays: screen.getAllDisplays?.().length,
     },
     needsScreen: () => guard.resultPending || nothingRan,
-    questions: questionLevel(config.questions),
+    questions: autopilot() ? "off" : questionLevel(config.questions),
+    autopilot: autopilot(),
     model: modelSettings(config, providerEnv)[mode],
     ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...benchRun?.reasoning,
@@ -4513,7 +4599,7 @@ setupHandler("save", (_, prefs) => {
   stop();
   refreshTray();
   ui("preferences", settings());
-  if (prefs.reviewMode === "auto" && next.reviewMode !== "auto")
+  if (unasked(prefs.reviewMode) && !unasked(next.reviewMode))
     ui("approvalReset", next.reviewMode);
   return settings();
 });

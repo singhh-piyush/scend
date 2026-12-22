@@ -1,13 +1,24 @@
 // When Scend asks before acting, and how it names the action in plain words.
-// Settings › Access › Approvals has three levels:
+// Settings › Access › Approvals has four levels:
 //   everything  every action that changes something asks
 //   risky       (default) only payments, sending, deleting and other costly
 //               or uncertain actions ask (controls/cost.js decides)
-//   auto        only terminal commands ask
+//   auto        shown as "Ask when it matters": terminal commands ask, and
+//               so does leaving the task's apps (controls/scope.js)
+//   autopilot   only terminal commands ask. A step that can't be undone
+//               waits a few seconds first (pauseKind), so Esc can stop it
 // Reading the screen or a window never asks.
 const { cost, runsCommand, named, looksSecret } = require("./controls/cost");
 
-const levels = ["everything", "risky", "auto"];
+const levels = ["everything", "risky", "auto", "autopilot"];
+const levelNames = {
+  everything: "Ask for everything",
+  risky: "Ask for risky actions",
+  auto: "Ask when it matters",
+  autopilot: "Autopilot",
+};
+// Levels chosen for one model, and only where Scend can tell apps apart.
+const unasked = (level) => level === "auto" || level === "autopilot";
 const defaultLevel = "risky";
 // Earlier versions stored four modes. An update never asks less than the
 // saved choice did: "all" asked for every action, and "clicks" asked for
@@ -28,7 +39,7 @@ function approvalLevel(value) {
 // when preferences have been edited outside Settings.
 function availableLevel(value, platform = process.platform) {
   const mode = approvalLevel(value);
-  return platform === "linux" && mode === "auto" ? defaultLevel : mode;
+  return platform === "linux" && unasked(mode) ? defaultLevel : mode;
 }
 
 // Native tools that only read. They never ask, at any level.
@@ -49,21 +60,39 @@ const reads = (tool) => readTools.has(tool);
 
 // Whether a step that could change something should ask.
 // `kind` is cost.js's reason ("pay", "send", "unknown"…) or null.
-// Some requests ask at every level, Auto included:
-// - `numbered`: a numbered selection (SECURITY.md promises a preview)
-// - `replay`: a saved sequence replayed outside the request that made it
+// Two requests ask at every level, Autopilot included:
 // - `external`: another app driving Scend through its MCP server
 // - `command`: a step that can run a command in a terminal
-// `recovery` (a retry after a failed or unconfirmed step) asks unless Auto.
+// Two more ask at every level but Autopilot:
+// - `numbered`: a numbered selection (SECURITY.md promises a preview)
+// - `replay`: a saved sequence replayed outside the request that made it
+// `recovery` (a retry after a failed or unconfirmed step) asks at the first two.
 function asks(
   level,
   { kind = null, numbered, replay, external, command, recovery },
 ) {
-  if (numbered || replay || external || command) return true;
+  if (external || command) return true;
   level = approvalLevel(level);
+  if (level === "autopilot") return false;
+  if (numbered || replay) return true;
   if (level === "auto") return false;
   if (level === "everything" || recovery) return true;
   return !!kind;
+}
+
+// Autopilot asks nothing here, but a mistake in one of these would last: money,
+// deletion, anything that reaches someone else, permissions, and turning the
+// computer off. The step waits a few seconds first, with a countdown in the
+// pill. Returns the kind, or null for a step that needs no wait.
+// `pressed`: a key or typed text. Enter in a browser also starts a search or
+// opens an address, so a key that may submit a form doesn't wait.
+const lastingKinds = ["pay", "delete", "send", "submit", "agree"];
+const powers =
+  /^(?:update and )?(?:shut ?down|restart|sign out|log ?(?:out|off)|hibernate)(?![\p{L}\p{N}])/iu;
+function pauseKind(kind, { name, pressed = false } = {}) {
+  if (!pressed && powers.test(String(name || "").trim())) return "power";
+  if (kind === "submit" && pressed) return null;
+  return lastingKinds.includes(kind) ? kind : null;
 }
 
 // Cua addresses an element by token. A token Scend has seen in a recent
@@ -80,7 +109,8 @@ const chord = (keys) =>
       k.toLowerCase().replace(/^(?:cmd|command|ctrl|control)$/, "primary"),
     )
     .join("+");
-function cuaStepKind(tool, args = {}, label) {
+// `app`: the app the keys go to, where known. Enter sends in a messenger.
+function cuaStepKind(tool, args = {}, label, app = null) {
   if (reads(tool)) return null;
   switch (tool) {
     case "click":
@@ -98,12 +128,14 @@ function cuaStepKind(tool, args = {}, label) {
     case "browser_type": {
       const text = String(args.text ?? args.value ?? "");
       if (looksSecret(text)) return "secret";
-      return /[\r\n]/.test(text) ? "unknown" : null;
+      return /[\r\n]/.test(text)
+        ? cost({ action: "type", text }, { app }) || "unknown"
+        : null;
     }
     case "press_key":
     case "hotkey": {
       const text = chord(args.keys ?? args.key);
-      return text ? cost({ action: "press", text }, { app: null }) : "unknown";
+      return text ? cost({ action: "press", text }, { app }) : "unknown";
     }
     case "browser_select":
       return named(args.label ?? args.value);
@@ -136,6 +168,29 @@ function cuaKind(tool, args = {}, label) {
     order.find((k) => found.includes(k)) ||
     (found.includes("unknown") ? "unknown" : null)
   );
+}
+// The first step of a native call that Autopilot waits before, or null.
+// `appOf` names the app a call's arguments point at.
+function cuaPauseKind(tool, args = {}, label, appOf = () => null) {
+  if (tool === "run_steps") {
+    const { steps, ...shared } = args;
+    for (const s of Array.isArray(steps) ? steps : []) {
+      if (s?.tool === "run_steps") continue;
+      const found = cuaPauseKind(
+        s?.tool,
+        { ...shared, ...s?.args },
+        label,
+        appOf,
+      );
+      if (found) return found;
+    }
+    return null;
+  }
+  if (reads(tool)) return null;
+  return pauseKind(cuaStepKind(tool, args, label, appOf(args) || null), {
+    name: args.name || label?.(args.element_token),
+    pressed: !String(tool).includes("click"),
+  });
 }
 // Whether a native call can run a command in a terminal. `appOf` names the
 // app a call's arguments point at.
@@ -368,6 +423,10 @@ function fill(text, values = {}) {
 
 module.exports = {
   levels,
+  levelNames,
+  unasked,
+  pauseKind,
+  cuaPauseKind,
   defaultLevel,
   approvalLevel,
   availableLevel,

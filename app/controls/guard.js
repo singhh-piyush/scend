@@ -1,5 +1,5 @@
 const { cost, runsCommand } = require("./cost");
-const { asks, approvalLevel } = require("../approvals");
+const { asks, approvalLevel, pauseKind } = require("../approvals");
 const { frontApp } = require("./front");
 const { setTimeout: wait } = require("node:timers/promises");
 const { controlMap, hints, hit, pointTarget, findLabel } = require("./map");
@@ -107,6 +107,8 @@ class Guard {
     strokeDrawn = () => false,
     // The app at a step's place, when known.
     under = () => undefined,
+    // Autopilot's wait before a step that can't be undone.
+    countdown = async () => {},
   }) {
     Object.assign(this, {
       windowArea,
@@ -126,6 +128,7 @@ class Guard {
       active,
       front,
       under,
+      countdown,
       diagnostic,
     });
     this.reset();
@@ -134,8 +137,8 @@ class Guard {
     return this.awaitingScreen || this.unverifiedClick || this.unverified;
   }
   // The approval level decides (approvals.js). A numbered selection is
-  // chosen locally from a badge, so it always gets the preview and one-time
-  // approval promised in SECURITY.md.
+  // chosen locally from a badge, so it gets the preview and one-time approval
+  // described in SECURITY.md, except in Autopilot.
   asks(step, item, kind, floors = {}) {
     return asks(this.reviewMode(), {
       kind,
@@ -555,6 +558,13 @@ class Guard {
       await this.delay(85);
       signal.throwIfAborted();
       await check(true);
+    } else if (level === "autopilot") {
+      const pause = pauseKind(kind, { name: item?.name, pressed: !click });
+      if (pause) {
+        await this.countdown(pause, { signal, check });
+        signal.throwIfAborted();
+        await check();
+      }
     }
     // Validate the focused control immediately before dispatch, after the
     // driver has connected. A blinking video outside this field is irrelevant.

@@ -1,4 +1,4 @@
-const { availableLevel } = require("./approvals");
+const { availableLevel, unasked } = require("./approvals");
 
 function setupStep(config) {
   const step = config.setupStep;
@@ -29,11 +29,9 @@ function progress(
     reviewMode ?? config.setupReview ?? config.reviewMode,
     platform,
   );
-  // A later connection must never inherit Auto from a skipped model.
+  // A later connection must never inherit these levels from a skipped model.
   next.setupReview =
-    (!config.provider || next.setupSkipped) && level === "auto"
-      ? "risky"
-      : level;
+    (!config.provider || next.setupSkipped) && unasked(level) ? "risky" : level;
   if (
     config.provider === "chatgpt" &&
     !skipped &&

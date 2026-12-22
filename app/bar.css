@@ -350,6 +350,7 @@ button.tag {
 #bar[data-step="app"] .app,
 #bar[data-step="point"] .point,
 #bar[data-step="keys"] .keys,
+#bar[data-step="wait"] .wait,
 #bar[data-state="drawing"] .pen,
 #bar[data-state="listening"]:not([data-sign="speaks"]) .hears,
 #bar[data-state="listening"][data-sign="speaks"] .voice,

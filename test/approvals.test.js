@@ -3,6 +3,9 @@ const assert = require("node:assert/strict");
 const { translate } = require("../app/i18n");
 const {
   levels,
+  availableLevel,
+  pauseKind,
+  cuaPauseKind,
   approvalLevel,
   asks,
   reads,
@@ -13,8 +16,8 @@ const {
   stepLabel,
 } = require("../app/approvals");
 
-test("three approval levels, risky by default, older modes migrate", () => {
-  assert.deepEqual(levels, ["everything", "risky", "auto"]);
+test("four approval levels, risky by default, older modes migrate", () => {
+  assert.deepEqual(levels, ["everything", "risky", "auto", "autopilot"]);
   for (const level of levels) assert.equal(approvalLevel(level), level);
   assert.equal(approvalLevel(undefined), "risky");
   assert.equal(approvalLevel("bogus"), "risky");
@@ -36,6 +39,55 @@ test("Ask for risky actions asks only when something could cost", () => {
     assert.equal(asks("risky", { kind }), true, kind);
   // A retry after a failed step asks again.
   assert.equal(asks("risky", { kind: null, recovery: true }), true);
+});
+
+test("Autopilot asks only for terminal commands and other apps' calls", () => {
+  for (const kind of [null, "pay", "send", "delete", "unknown", "secret"])
+    for (const more of [{}, { recovery: true }, { numbered: true }])
+      assert.equal(asks("autopilot", { kind, ...more }), false, String(kind));
+  assert.equal(asks("autopilot", { kind: "pay", replay: true }), false);
+  assert.equal(asks("autopilot", { command: true }), true);
+  assert.equal(asks("autopilot", { external: true }), true);
+  // The level that was called Auto keeps its cards, and Linux has neither.
+  assert.equal(asks("auto", { numbered: true }), true);
+  assert.equal(approvalLevel("never"), "auto");
+  assert.equal(availableLevel("autopilot", "linux"), "risky");
+  assert.equal(availableLevel("autopilot", "win32"), "autopilot");
+});
+
+test("Autopilot waits before what can't be undone, and only then", () => {
+  for (const kind of ["pay", "delete", "send", "submit", "agree"])
+    assert.equal(pauseKind(kind, { name: "x" }), kind);
+  for (const kind of [null, "unknown", "move", "record", "secret", "run"])
+    assert.equal(pauseKind(kind, { name: "Search" }), null, String(kind));
+  // Enter in a browser is usually a search.
+  assert.equal(pauseKind("submit", { pressed: true }), null);
+  assert.equal(pauseKind("send", { pressed: true }), "send");
+  for (const name of ["Shut down", "Restart", "Update and restart", "Sign out"])
+    assert.equal(pauseKind(null, { name }), "power", name);
+  assert.equal(pauseKind(null, { name: "Restarting tips" }), null);
+
+  const apps = { 1: { id: "slack.exe" }, 2: { id: "notepad.exe" } };
+  const appOf = (args) => apps[args.pid];
+  const label = (token) => ({ a: "Send", b: "Bold" })[token];
+  const kind = (tool, args) => cuaPauseKind(tool, args, label, appOf);
+  assert.equal(kind("click", { element_token: "a" }), "send");
+  assert.equal(kind("click", { element_token: "b" }), null);
+  assert.equal(kind("press_key", { pid: 1, key: "enter" }), "send");
+  assert.equal(kind("press_key", { pid: 2, key: "enter" }), null);
+  assert.equal(kind("type_text", { pid: 1, text: "hi\n" }), "send");
+  assert.equal(kind("get_window_state", { pid: 1 }), null);
+  // A series counts as its first such step, with the window it names once.
+  assert.equal(
+    kind("run_steps", {
+      pid: 1,
+      steps: [
+        { tool: "click", args: { element_token: "b" } },
+        { tool: "press_key", args: { key: "enter" } },
+      ],
+    }),
+    "send",
+  );
 });
 
 test("Auto mode never asks for the user’s own requests", () => {
@@ -79,8 +131,8 @@ test("terminal commands ask at every level", () => {
     assert.equal(asks(level, { kind: "delete", command: true }), true, level);
 });
 
-test("numbered selections, saved replays and other apps always ask", () => {
-  for (const level of levels)
+test("numbered selections and saved replays ask at all levels but Autopilot", () => {
+  for (const level of levels.filter((level) => level !== "autopilot"))
     for (const floor of ["numbered", "replay", "external"])
       assert.equal(asks(level, { kind: null, [floor]: true }), true, floor);
 });

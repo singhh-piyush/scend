@@ -69,6 +69,13 @@ module.exports = async function recordBar({
     await sample("listening", "voice=audioReady=true;motion.volume(.45)");
     await sample("thinking", "voice=audioReady=false;busy=true", 1100);
     await sample("working", 'progress={action:"click"}');
+    // Autopilot's wait has to fit in one line.
+    await sample(
+      "countdown",
+      'stepLine.clear();progress={action:"wait"};stepLine.set({sign:"wait",text:"Turning off in 4 · Esc pauses"})',
+    );
+    assert(await run('$("state").scrollWidth<=$("state").clientWidth+1'));
+    await run("stepLine.clear()");
     await sample("drawing", 'progress={action:"line"}', 940);
     await sample("paused", "busy=false;paused=true;progress=null", 1100);
     await run("paused=false;busy=true;refresh()");

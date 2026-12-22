@@ -4,9 +4,17 @@
 
 ## Desktop access
 
-Scend acts with the permissions of the account running it. Start with **Ask for risky actions** in **Settings → Control**. **Ask for everything** reviews more actions. Windows also offers **Don't ask (Auto mode)**. Auto can run actions within its task scope without individual confirmation, except commands in a terminal. Before Scend presses Enter, pastes, right-clicks or types a line break in a terminal, it asks at every level. The same goes for Enter, Space, a click or a typed line break in the Windows Run box and in File Explorer's other dialog boxes. Code editors count as terminals, because they have one built in. Linux uses **Ask for risky actions** when a saved configuration requests Auto.
+Scend acts with the permissions of the account running it. Start with **Ask for risky actions** in **Settings → Control**. **Ask for everything** reviews more actions. Windows also offers **Ask when it matters** (called Auto mode before) and **Autopilot**. **Ask when it matters** clicks, types, sends, pays and deletes within its task scope without individual confirmation, except commands in a terminal, and asks before it leaves that scope. Before Scend presses Enter, pastes, right-clicks or types a line break in a terminal, it asks at every level. The same goes for Enter, Space, a click or a typed line break in the Windows Run box and in File Explorer's other dialog boxes. Code editors count as terminals, because they have one built in. Linux uses **Ask for risky actions** when a saved configuration requests either.
 
-Review the target and preview before allowing an action. The approval card runs in a separate window. It checks that the card is visible and the decision comes from its own trusted interface. Agent input is blocked while a decision is pending and during the handoff. Approval applies to the action shown. Some operations always require review, including MCP actions, numbered clicks, and sensitive steps in saved workflows. A reviewed native sequence can include multiple actions and return accessibility text to the connected model.
+**Autopilot** opens a card only for terminal commands and for requests from other apps over MCP. It also skips follow-up questions. In place of cards:
+
+- Before a step that Scend recognizes as paying, sending, submitting a form, deleting, installing or allowing something, or turning the computer off, the pill counts down for 4 seconds. Esc, **Stop** or moving the mouse prevents the step. Without an answer it goes ahead, so nothing holds it back while you are away.
+- The model is told to take such steps only when the request needs them, and to stop before one if it can't tell who, what or how much.
+- The first step into a window that was open before the task and that the request doesn't name is held once. The model looks again and may then go on.
+
+Scend recognizes these steps by the button's name, the key and the app, and by what the model says about the step. A button without a readable name, such as an icon, gets no countdown. Opening a script or an installer is not a terminal command and does not ask. Use Autopilot only for tasks where a mistake would be acceptable.
+
+Review the target and preview before allowing an action. The approval card runs in a separate window. It checks that the card is visible and the decision comes from its own trusted interface. Agent input is blocked while a decision is pending and during the handoff. Approval applies to the action shown. MCP actions always require review. Numbered clicks and sensitive steps in saved workflows do too, except in Autopilot. A reviewed native sequence can include multiple actions and return accessibility text to the connected model.
 
 A follow-up question from the model is not an approval. The answer is passed on as text and cannot allow an action. The model writes the question and its two answers, so read them as you would any text from it, and never type a password there.
 

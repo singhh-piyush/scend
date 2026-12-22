@@ -3,7 +3,7 @@ const { localModel, studioId } = require("./local-services");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { saveLimits, saveReasoning, reasoningChoices } = require("./limits");
 const { questionLevel } = require("./question");
-const { levels: reviewModes, availableLevel } = require("./approvals");
+const { levels: reviewModes, availableLevel, unasked } = require("./approvals");
 const names = {
   api: "OpenAI",
   vercel: "Vercel AI Gateway",
@@ -203,7 +203,7 @@ function saveOptions(
     prefs.model ?? modelSettings(config, env)[id],
   );
   if (!id) {
-    if (next.reviewMode === "auto") next.reviewMode = "risky";
+    if (unasked(next.reviewMode)) next.reviewMode = "risky";
     return next;
   }
   next.shareControls = id !== "minicpm" && prefs.shareControls === true;
@@ -254,9 +254,8 @@ function saveConfig(
     onboarded: true,
     autoListen: !!prefs.autoListen,
   };
-  // Auto mode was chosen for one model. A new connection starts asking again.
-  if (connectionChanged && next.reviewMode === "auto")
-    next.reviewMode = "risky";
+  // These levels were chosen for one model. A new connection starts asking again.
+  if (connectionChanged && unasked(next.reviewMode)) next.reviewMode = "risky";
   if (id === "custom") {
     next.customBaseUrl = customRoot;
     if (config.customBaseUrl !== next.customBaseUrl) {
