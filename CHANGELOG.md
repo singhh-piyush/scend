@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+<<<<<<< HEAD
 - Choose how much the model thinks before each step, in Settings > Model > More > **Reasoning**. It shows only the levels the model takes, and each model keeps its own. Automatic works as before: low on ChatGPT, the model's own default elsewhere. The final check of a result is not affected. Less thinking is faster but can cause more mistakes.
+=======
+- Scend points at things without being told to. Ask where something goes in a form, or what a button does, and it marks the place while it answers. Plain chat, sums and written text get no marks.
+- Marks have a colour with a meaning, picked by Scend: blue points something out, red is wrong or missing, orange needs care, green is right. The label says the same in words.
+- A mark is lighter: a thin outline without a fill, and a short arrow that stops at the edge of an icon instead of on top of it. Labels keep off what is on the screen when there is room, and have no arrow when they are right beside the thing. "Point at…" uses the same arrow.
+- Marks Scend adds by itself go when you ask the next thing, when it starts to click or type, or when their window closes. Marks you asked for still stay until you close them.
+- A mark no longer lands in the wrong place when the model gives its position in pixels.
+>>>>>>> origin/main
 - Scend no longer holds a stroke because its own cursor is still arriving near it. On Windows it compares the target without the cursor. Anything else that changed there still holds the stroke.
 - In Paint, picking a tool that is already selected no longer drops the strokes after it.
 - The model knows that Paint keeps a new shape selected, so drawing a door inside a house no longer moves the house.

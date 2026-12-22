@@ -371,6 +371,7 @@ test("a new request while the screen is being read cancels the drawing", async (
     controls: () => new Promise((resolve) => (release = resolve)),
   });
   const running = d.run(circle("Save"));
+  await new Promise(setImmediate);
   d.drawing.begin();
   release([control("Save", 100, 200)]);
   await assert.rejects(running, /^Error: Cancelled$/);
@@ -459,5 +460,164 @@ test("a sketch put on a picture stays there and goes with it", async () => {
   await assert.rejects(
     d.run(sketch("tie", { x: 1, y: 1, w: 9, h: 9 }, { on: "nobody" })),
     /no picture called "nobody"/,
+  );
+});
+
+test("what Scend pointed at by itself goes with the next request", async () => {
+  let request = "what do i write in this box?";
+  const d = desktop({ request: () => request });
+  const arrow = { kind: "arrow", label: "Here", target: { x: 300, y: 300 } };
+  const ids = () => [...d.drawing.marks.marks.keys()];
+  await d.run({ ...arrow, id: "mine" });
+  d.drawing.begin();
+  assert.deepEqual(ids(), []);
+  request = "point at the save button";
+  await d.run({ ...arrow, id: "asked" });
+  d.drawing.begin();
+  // Changing it doesn't make it Scend's own.
+  request = "a bit lower";
+  await d.run({ ...arrow, id: "asked", color: "red" });
+  await d.run({ ...arrow, id: "mine" });
+  // Also when Scend starts to click or type.
+  d.drawing.acting();
+  assert.deepEqual(ids(), ["asked"]);
+});
+
+test("pixels given for an empty field are put right by its frame", async () => {
+  // A 312 by 38 field at 94,252, only its outline drawn.
+  const d = desktop({
+    shotSize: () => ({ width: 1440, height: 810 }),
+    pixels: async (r) => {
+      const width = Math.round(r.w * 2),
+        height = Math.round(r.h);
+      const data = Buffer.alloc(width * height * 4, 250);
+      for (let y = 0; y < height; y++)
+        for (let x = 0; x < width; x++) {
+          const px = x + Math.round(r.x * 2) - 94,
+            py = y + Math.round(r.y) - 252;
+          const inside = px >= 0 && py >= 0 && px < 312 && py < 38;
+          if (inside && (!px || !py || px === 311 || py === 37))
+            data.fill(170, (y * width + x) * 4, (y * width + x) * 4 + 4);
+        }
+      return { width, height, data };
+    },
+  });
+  const pixels = { box: [68, 204, 292, 235] };
+  await d.run({ kind: "highlight", label: "Flat here", target: pixels });
+  const { x, y } = d.drawn()[0].box;
+  assert.ok(Math.abs(x - 94) < 3 && Math.abs(y - 252) < 3, x + "," + y);
+  const right = { box: [47, 252, 203, 290] };
+  await d.run({ kind: "highlight", label: "Flat here", target: right });
+  assert.equal(d.drawn()[1].box.x, 94);
+});
+
+test("a correct box on an empty field is not moved to words elsewhere", async () => {
+  // Read as pixels, the box would lie on the heading at 40,320.
+  const heading = Array.from({ length: 6 }, (_, i) => [80 + i * 20, 320]);
+  const d = desktop({
+    ...icons(...heading),
+    shotSize: () => ({ width: 1440, height: 810 }),
+  });
+  const born = { box: [47, 252, 203, 290] };
+  await d.run({ kind: "highlight", label: "Missing", target: born });
+  assert.deepEqual(d.drawn()[0].box, { x: 94, y: 252, width: 312, height: 38 });
+});
+
+// A picture with one 16 by 16 icon at `box`, white on grey.
+const icons = (...boxes) => ({
+  pixels: async (r) => {
+    const width = Math.round(r.w * 2),
+      height = Math.round(r.h);
+    const data = Buffer.alloc(width * height * 4, 40);
+    for (const [x, y] of boxes)
+      for (let j = 0; j < 16; j++)
+        for (let i = 0; i < 16; i++) {
+          const px = x + i - Math.round(r.x * 2),
+            py = y + j - Math.round(r.y);
+          if (px >= 0 && py >= 0 && px < width && py < height)
+            data.fill(230, (py * width + px) * 4, (py * width + px) * 4 + 4);
+        }
+    return { width, height, data };
+  },
+});
+
+test("a bare point on an icon becomes the icon's own box", async () => {
+  const d = desktop(icons([600, 300]));
+  await d.run({ kind: "arrow", label: "Undo", target: { x: 303, y: 306 } });
+  const [m] = d.drawn();
+  assert.equal(m.exact, false, "so the arrow stops at its edge");
+  assert.deepEqual(m.box, { x: 600, y: 300, width: 16, height: 16 });
+  // Nothing there: the point stays as it is.
+  await d.run({ kind: "arrow", label: "Here", target: { x: 700, y: 700 } });
+  assert.equal(d.drawn()[1].exact, true);
+});
+
+test("pixels given for thousandths are put right when only they fit", async () => {
+  const shotSize = () => ({ width: 1440, height: 720 });
+  // The icon at 600,300 of 2000 x 1000 is at 432,216 of the screenshot.
+  const undo = { box: [428, 212, 448, 232] };
+  const d = desktop({ ...icons([600, 300]), shotSize });
+  await d.run({ kind: "arrow", label: "Undo", target: undo });
+  const [m] = d.drawn();
+  assert.ok(Math.abs(m.box.x - 594) < 2 && Math.abs(m.box.y - 294) < 2);
+  // Something at the place as given: that is the one.
+  const both = desktop({ ...icons([600, 300], [868, 214]), shotSize });
+  await both.run({ kind: "arrow", label: "Undo", target: undo });
+  assert.equal(both.drawn()[0].box.x, 856);
+  // Its name at the place as given.
+  const named = desktop({
+    ...icons([600, 300]),
+    shotSize,
+    controls: () => [control("Undo", 428, 212, 20, 20)],
+  });
+  await named.run({ kind: "arrow", label: "Undo", target: undo });
+  assert.equal(named.drawn()[0].box.x, 856);
+});
+
+test("words at the end of a wide row keep it where it was given", async () => {
+  // 1440 x 1000 pixels: read as pixels, the row would also be on the words.
+  const d = desktop({
+    shotSize: () => ({ width: 1440, height: 1000 }),
+    words: async (r) => ({
+      // The words are at 340,500, seen only when that place is read.
+      words:
+        r.x <= 340 && r.x + r.w >= 420
+          ? [
+              word(
+                "Lamp",
+                ((340 - r.x) * 1000) / r.w,
+                ((500 - r.y) * 1000) / r.h,
+              ),
+            ]
+          : [],
+      width: 1000,
+      height: 1000,
+    }),
+  });
+  const row = { text: "Lamp", box: [330, 490, 990, 550] };
+  await d.run({ kind: "highlight", target: row });
+  assert.equal(d.drawn()[0].box.x, 660);
+  assert.equal(d.drawn()[0].box.width, 1320);
+});
+
+test("the name above a field does not take the frame from the field", async () => {
+  const d = desktop({
+    words: async () => ({
+      words: [word("Surname", 300, 480)],
+      width: 1000,
+      height: 1000,
+    }),
+  });
+  const field = { text: "Surname", box: [300, 510, 500, 550] };
+  await d.run({ kind: "highlight", target: field });
+  assert.deepEqual(d.drawn()[0].box, {
+    x: 600,
+    y: 510,
+    width: 400,
+    height: 40,
+  });
+  await assert.rejects(
+    d.run({ kind: "highlight", target: { box: [500, 1, 300, 9] } }),
+    /left, top, right, bottom/,
   );
 });

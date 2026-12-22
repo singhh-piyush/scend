@@ -5,6 +5,7 @@
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const { beside, distance, edgeToward, nearestFree } = placement;
+  const CLEAR = 16; // px an arrow stays from the middle of a bare point
   const LEADER = 24; // px from the target before a label gets a line to it
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const marks = new Map();
@@ -569,6 +570,7 @@
           screen,
           obstacles: taken(own),
           light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
+          map: m.map,
           side: m.side,
           ...options,
         });
@@ -619,19 +621,40 @@
         );
         line(shapes.roundedRect(own.area, 10), { ms: 420, width: 2 });
       } else {
-        element(
-          "path",
-          {
-            d: shapes.roundedRect(own.area, 8),
-            fill: ink,
-            "fill-opacity": m.mode === "wash" ? 0.24 : 0.1,
-          },
-          group,
-        );
-        if (m.mode === "outline")
-          line(shapes.roundedRect(own.area, 8), { ms: 480, width: width - 1 });
+        // A thin frame leaves what is in it as it was. Only a wash fills.
+        if (m.mode === "wash")
+          element(
+            "path",
+            {
+              d: shapes.roundedRect(own.area, 8),
+              fill: ink,
+              "fill-opacity": 0.24,
+            },
+            group,
+          );
+        else
+          line(shapes.roundedRect(own.area, 8), {
+            ms: 480,
+            width: m.width || 2,
+          });
       }
-      leader(label(own.area), own.area);
+      // A frame around one thing is pointed at too, unless its words are right
+      // beside it. A large area only gets its words.
+      const small =
+        own.area.width < screen.width * 0.6 &&
+        own.area.height < screen.height * 0.25;
+      if (m.mode === "outline" && !m.part && small && m.label) {
+        const box = label(own.area, { near: 10, far: 52 });
+        const middle = centre(box);
+        const tip = edgeToward(own.area, middle, 6);
+        const tail = edgeToward(box, tip, 4);
+        if (Math.hypot(tip.x - tail.x, tip.y - tail.y) > LEADER) {
+          const thin = { width: m.width || 2.5 };
+          const a = shapes.arrow(tail, tip, thin);
+          line(a.d, { ms: 300, delay: 260, ...thin });
+          line(a.head, { ms: 140, delay: 520, ...thin });
+        }
+      } else leader(label(own.area), own.area);
     } else if (m.kind === "point") {
       // On the edge of a control, so its own text stays readable.
       const box = m.exact ? null : label(target, { near: 22 });
@@ -657,14 +680,26 @@
       own.area = target;
       own.solid = true;
       let tail = m.from;
-      const box = label(target, tail ? {} : { near: 84, far: 130 });
+      const box = label(target, tail ? {} : { near: 52, far: 92 });
       const aim = tail || (box ? centre(box) : openSide(target, screen));
-      // A place is touched exactly; a control is touched at its edge.
-      const tip = m.exact ? centre(target) : edgeToward(target, aim, 5);
+      // A part of a picture is touched exactly. Anything else is touched at
+      // its edge, so the arrow never covers what it is about.
+      const at = centre(target);
+      const away = Math.hypot(aim.x - at.x, aim.y - at.y) || 1;
+      const tip = !m.exact
+        ? edgeToward(target, aim, 8)
+        : m.part
+          ? at
+          : {
+              x: at.x + ((aim.x - at.x) * CLEAR) / away,
+              y: at.y + ((aim.y - at.y) * CLEAR) / away,
+            };
       tail ||= box ? edgeToward(box, tip, 4) : aim;
-      const a = shapes.arrow(tail, tip, { bend: m.bend, width });
-      line(a.d, { ms: 380 });
-      line(a.head, { ms: 160, delay: 340 });
+      // Thin next to small icons, so it hides as little as it can.
+      const pen = { width: m.width || (m.part ? width : 3) };
+      const a = shapes.arrow(tail, tip, { bend: m.bend, ...pen });
+      line(a.d, { ms: 380, ...pen });
+      line(a.head, { ms: 160, delay: 340, ...pen });
       own.tip = tip;
     } else if (m.kind === "path") {
       own.area = bounds(m.points);
@@ -735,6 +770,7 @@
             screen,
             obstacles: taken(own),
             light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
+            map: m.map,
             side: m.side,
           }));
       const box = put(el, spot);

@@ -703,3 +703,28 @@ test("ChatGPT thinks as much as chosen, and the reviewer as before", async () =>
     bot.close();
   }
 });
+
+test("ChatGPT marks that finish a request end it with their own words", async () => {
+  const { bot, events } = client(Mock, {
+    act: async (steps) => {
+      steps[0].drawn = true;
+      return "drawn";
+    },
+  });
+  await bot.ask("Where does this go?");
+  const marks = [{ kind: "arrow", target: { x: 5, y: 5 }, label: "Here" }];
+  await bot.receive({
+    ...tool,
+    params: {
+      ...tool.params,
+      tool: "annotate",
+      arguments: { marks, done: true, say: "In this field." },
+    },
+  });
+  await bot.receive({
+    method: "turn/completed",
+    params: { threadId: "test", turn: { id: "turn", status: "completed" } },
+  });
+  assert.equal(events.at(-1), "In this field.");
+  bot.close();
+});

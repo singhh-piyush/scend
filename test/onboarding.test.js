@@ -130,7 +130,7 @@ test("catalogs prefer voice, require vision, and exclude batch-only or tool-less
       router("abc:batch"),
       { ...router("bad"), supported_parameters: [] },
     ]),
-    [{ id: "abc", audio: true }],
+    [{ id: "abc", audio: true, levels: [] }],
   );
   const list = codexModels([
     { model: "a", inputModalities: ["image"], isDefault: true },

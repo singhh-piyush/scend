@@ -5,6 +5,7 @@
 (() => {
   const MARGIN = 8; // from the screen's edges
   const GAP = 8; // between two pieces of text
+  const APART = 24; // px from which words get an arrow or a line
 
   const overlap = (a, b, gap = 0) =>
     a.x < b.x + b.width + gap &&
@@ -175,27 +176,96 @@
       ["above", right, above],
       ["below", left, below],
       ["above", left, above],
-    ].map(([side, x, y]) => ({ side, x, y, ...size }));
+    ].map(([side, x, y], i) => ({
+      side,
+      x,
+      y,
+      ...size,
+      rank: i,
+      corner: i > 3,
+    }));
   }
-  // Text beside a target: eight spots at two distances, the cheapest that is
-  // on screen and covers nothing. `light` is what it may cover if it must
-  // (other controls). Falls back to the nearest free spot.
+  // Under or over a wide target, in line with one of its ends.
+  function ends(size, target, d) {
+    if (target.width < size.width + 16) return [];
+    const end = target.x + target.width - size.width;
+    const below = target.y + target.height + d,
+      above = target.y - size.height - d;
+    return [
+      ["below", end, below],
+      ["below", target.x, below],
+      ["above", end, above],
+      ["above", target.x, above],
+    ].map(([side, x, y]) => ({ side, x, y, ...size, rank: 4 }));
+  }
+  // How much of what is on the screen a box covers, 0 to 1, and how much of it
+  // a line to the target crosses. map: see busy() in glyph.js.
+  const at = (map, x, y) => {
+    const c = Math.floor(x / map.cell),
+      r = Math.floor(y / map.cell);
+    return c >= 0 && r >= 0 && c < map.cols && r < map.rows
+      ? map.cells[r * map.cols + c]
+      : 0;
+  };
+  function covers(map, box) {
+    let n = 0,
+      hit = 0;
+    const step = map.cell / 2;
+    for (let y = box.y; y <= box.y + box.height; y += step)
+      for (let x = box.x; x <= box.x + box.width; x += step) {
+        n++;
+        hit += at(map, x, y);
+      }
+    return hit / n;
+  }
+  function crosses(map, box, target) {
+    const c = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    const from = edgeToward(box, c(target)),
+      to = edgeToward(target, c(box), map.cell);
+    const n = 12;
+    let hit = 0;
+    for (let i = 0; i <= n; i++)
+      hit += at(
+        map,
+        from.x + ((to.x - from.x) * i) / n,
+        from.y + ((to.y - from.y) * i) / n,
+      );
+    return hit / (n + 1);
+  }
+  // Text beside a target: eight spots at up to three distances, the cheapest
+  // that is on screen and covers no other text of Scend's. `light` and `map`
+  // are what it may cover if it must: other controls, and whatever else is on
+  // the screen. Falls back to the nearest free spot.
   function beside(
     size,
     target,
-    { screen, obstacles = [], light = [], side = "auto", near = 12, far = 40 },
+    {
+      screen,
+      obstacles = [],
+      light = [],
+      map = null,
+      side = "auto",
+      near = 12,
+      far = 40,
+    },
   ) {
     const solid = [...obstacles.filter(Boolean), target];
     let best = null;
-    [near, far].forEach((d, ring) =>
-      spots(size, target, d).forEach((r, i) => {
+    [near, far, ...(map ? [far + 60] : [])].forEach((d, ring) =>
+      [
+        ...spots(size, target, d),
+        ...(map ? ends(size, target, d) : []),
+      ].forEach((r) => {
         if (!inside(r, screen)) return;
         if (solid.some((o) => o !== target && overlap(r, o, GAP))) return;
         const cost =
           ring * 30 +
-          i * 4 +
+          r.rank * 4 +
           (SIDES.includes(side) && r.side !== side ? 200 : 0) +
-          light.reduce((sum, o) => sum + shared(r, o) / 100, 0);
+          light.reduce((sum, o) => sum + shared(r, o) / 100, 0) +
+          // Without an arrow, words off its corner could be about a neighbour.
+          (map && ring === 0 && r.corner && near < APART ? 60 : 0) +
+          (map ? 500 * covers(map, r) + 120 * crosses(map, r, target) : 0);
         if (!best || cost < best.cost) best = { r, cost };
       }),
     );
