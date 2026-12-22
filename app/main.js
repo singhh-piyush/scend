@@ -145,6 +145,7 @@ const {
   stepLabel,
   reads: readTool,
 } = require("./approvals");
+const { pillStep } = require("./pill-step");
 const { Numbers, numberCommand } = require("./controls/numbers");
 const { platformAccess } = require("./controls/platform");
 const { pointTarget } = require("./controls/map");
@@ -467,17 +468,30 @@ function scopedImage() {
 function targetName() {
   return targetWindow?.app_name || "";
 }
-// Home shows the current step. The bar only needs the action category.
+// The bar's own words for a step (pill-step.js), once the step really runs:
+// one that waits for approval or is refused was never done.
+function pillOf(entry, step, name) {
+  if (!step || entry.state !== "Dispatching") return null;
+  if (step.action === "cua" && !name && !readTool(toolName(step)))
+    try {
+      name = toolWindow(JSON.parse(step.text).arguments)?.app?.name;
+    } catch {
+      // The words then leave the app out.
+    }
+  return pillStep(step, name, tr);
+}
+// Home shows the current step in full.
 const stepOf = new WeakMap();
 function showStep(entry) {
+  const step = stepOf.get(entry);
   if (journal.active.provider === "local" && !targetWindow) {
     ui("progress", {
       action: entry.action,
       index: journal.active.steps.length,
+      pill: pillOf(entry, step, ""),
     });
     return;
   }
-  const step = stepOf.get(entry);
   const name =
     targetName() ||
     (!["cua", "open", "visit", "launch"].includes(entry.action)
@@ -490,6 +504,7 @@ function showStep(entry) {
     action: entry.action,
     label: step ? stepLabel(step, name, tr) : "",
     state: entry.state,
+    pill: pillOf(entry, step, name),
   });
 }
 // Native tools, apps and websites ask by the approval level (approvals.js).

@@ -347,7 +347,8 @@ function barMotion(bar, send) {
   // Hold each item at its previous centre as the row reflows. Animate
   // the translation alone so Stop, labels and Tide are never stretched.
   let previous = new Map();
-  function label(el, text) {
+  // roll: the old words leave upwards and the new ones come in from below.
+  function label(el, text, roll = false) {
     const old = el.textContent;
     if (old !== text) el.textContent = text;
     const row = new Map();
@@ -397,17 +398,26 @@ function barMotion(bar, send) {
     const fade = ghost.animate(
       [
         { opacity: 1 },
-        { opacity: 0, filter: "blur(2px)", transform: "translateY(-3px)" },
+        {
+          opacity: 0,
+          filter: "blur(2px)",
+          transform: `translateY(${roll ? -24 : -3}px)`,
+        },
       ],
-      { duration: 95, fill: "forwards" },
+      { duration: roll ? 260 : 95, easing: "ease-out", fill: "forwards" },
     );
     fade.onfinish = fade.oncancel = () => ghost.remove();
     el.animate(
       [
-        { opacity: 0, filter: "blur(2px)", translate: "0 3px" },
+        { opacity: 0, filter: "blur(2px)", translate: `0 ${roll ? 24 : 3}px` },
         { opacity: 1, filter: "blur(0px)", translate: "0 0" },
       ],
-      { duration: 190, delay: 40, fill: "backwards", easing: curve },
+      {
+        duration: roll ? 420 : 190,
+        delay: 40,
+        fill: "backwards",
+        easing: curve,
+      },
     );
   }
   const observer = new ResizeObserver(fit);
