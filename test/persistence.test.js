@@ -188,6 +188,74 @@ function fixture(t, store, script) {
   return { client, judge, seen, done, errors, acts };
 }
 const click = { steps: [{ action: "click", x: 500, y: 500 }] };
+const clickAt = (x) => ({ steps: [{ action: "click", x, y: 500 }] });
+// One reply with several tool calls.
+const together = (...messages) => ({
+  role: "assistant",
+  tool_calls: messages.flatMap((m) => m.tool_calls),
+});
+
+test("calls of one reply run in order until one needs a new look", async (t) => {
+  for (const [pending, expected] of [
+    [() => false, [100, 200, 300]],
+    [(acts) => acts.length === 2, [100, 200]],
+  ]) {
+    const f = fixture(t, new p.TaskStore(tmp(t)), [
+      together(
+        call("plan", { conditions: ["Three boxes ticked"] }),
+        ...[100, 200, 300].map((x) => call("desktop", clickAt(x))),
+      ),
+      text("Ticked."),
+    ]);
+    f.client.needsScreen = () => pending(f.acts);
+    const { request } = f.client;
+    let replies;
+    f.client.request = async (url, options) => {
+      const { messages } = JSON.parse(options.body);
+      if (f.seen.main === 1)
+        replies ??= messages.filter((m) => m.role === "tool");
+      return request(url, options);
+    };
+    f.judge.push({ met: true, evidence: "three ticks" });
+    await f.client.ask("Tick the three boxes");
+    assert.deepEqual(f.errors, []);
+    assert.deepEqual(
+      f.acts.map((steps) => steps[0].x),
+      expected,
+    );
+    assert.equal(f.seen.main, 2, "one reply did all of it");
+    assert.equal(replies.length, 4, "every call gets its result");
+    assert.equal(
+      replies.filter((m) => /Not executed/.test(m.content)).length,
+      3 - expected.length,
+    );
+  }
+});
+
+test("a held call stops the calls after it, and each action counts as a step", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Drawn"] }),
+    together(
+      call("desktop", { steps: [drag] }),
+      call("desktop", { steps: [press("escape")] }),
+      call("desktop", clickAt(300)),
+    ),
+    text("Which colour?"),
+  ]);
+  f.client.needsScreen = () => false;
+  await f.client.ask("Draw a line");
+  assert.deepEqual(f.acts, [[drag]]);
+
+  const g = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Clicked"] }),
+    together(...[1, 2, 3, 4].map((x) => call("desktop", clickAt(x * 100)))),
+  ]);
+  g.client.needsScreen = () => false;
+  g.client.stepLimit = 3;
+  await g.client.ask("Click along the row");
+  assert.equal(g.acts.length, 3);
+  assert.match(g.errors[0], /Budget used up after 3 steps/);
+});
 
 test("a claimed finish that the reviewer rejects goes back to work, then passes", async (t) => {
   const store = new p.TaskStore(tmp(t));
@@ -230,19 +298,43 @@ test("after the retry budget the task ends as not done and can be continued", as
   assert.equal(found.goal, "Draw a sun in Paint");
 });
 
-test("acting before a contract is sent back once, and a question skips the gate", async (t) => {
+test("a second action without a contract is sent back once, and a question skips the gate", async (t) => {
   const store = new p.TaskStore(tmp(t));
   const f = fixture(t, store, [
     call("desktop", click),
-    call("plan", { conditions: ["Dialog answered"] }),
-    call("desktop", click),
+    call("desktop", clickAt(600)),
+    together(
+      call("plan", { conditions: ["Dialog answered"] }),
+      call("desktop", clickAt(600)),
+    ),
     text("Which account should I use?"),
   ]);
   await f.client.ask("Sign me in");
-  assert.equal(f.acts.length, 1);
+  assert.equal(f.acts.length, 2);
   assert.equal(f.seen.judge, 0);
   assert.equal(f.done.length, 1);
   assert.equal(store.resumable().status, "awaiting_user");
+});
+
+test("one action needs no plan or review, several inputs in one call still do", async (t) => {
+  const one = fixture(t, new p.TaskStore(tmp(t)), [
+    call("desktop", click),
+    text("Clicked."),
+  ]);
+  await one.client.ask("Click the button");
+  assert.deepEqual(one.seen, { main: 2, judge: 0 });
+  assert.deepEqual(one.done, [{ message: "Clicked.", outcome: undefined }]);
+
+  const many = fixture(t, new p.TaskStore(tmp(t)), [
+    call("desktop", {
+      steps: [...clickAt(100).steps, { action: "type", text: "hello" }],
+    }),
+    text("Typed."),
+  ]);
+  many.judge.push({ met: true, evidence: "hello is visible" });
+  await many.client.ask("Type hello in the box");
+  assert.deepEqual(many.seen, { main: 2, judge: 1 });
+  assert.equal(many.done[0].message, "Typed.");
 });
 
 test("the same action repeated stops with no progress and keeps a snapshot", async (t) => {

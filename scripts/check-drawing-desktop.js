@@ -389,6 +389,40 @@ async function run() {
     draw.results,
   );
 
+  const mock = await task(
+    "mockup",
+    "show me what a notes app could look like",
+    [
+      annotate([
+        {
+          kind: "mockup",
+          title: "Notes",
+          color: "yellow",
+          target: { x: 120, y: 160, w: 760, h: 700 },
+          side: [{ type: "list", items: ["All notes", "Shared", "Trash"] }],
+          parts: [
+            { type: "heading", text: "Groceries for the weekend trip" },
+            {
+              type: "row",
+              parts: [
+                { type: "input", text: "Search" },
+                { type: "button", text: "New note" },
+              ],
+            },
+            { type: "tabs", items: ["Recent", "Pinned"] },
+            { type: "card", parts: [{ type: "image" }, "Mountain photos"] },
+            { type: "checkbox", text: "Keep on this computer" },
+          ],
+        },
+      ]),
+    ],
+  );
+  report(
+    "a mock-up is drawn",
+    /mockup "[^"]+" is drawn at/.test(mock.results),
+    mock.results,
+  );
+
   const drag = await task("drag", "drag the box to the area", [
     [
       "plan",
