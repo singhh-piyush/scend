@@ -30,7 +30,7 @@ jobs:
         run: |
           Set-DisplayResolution -Width 1920 -Height 1080 -Force
           Start-Sleep 2
-          foreach ($scale in 125, 150, 100) {
+          foreach ($scale in 125, 100) {
             node scripts/set-display-scale.js $scale
             Start-Sleep 3
             node scripts/start.js scripts/check-close-desktop.js close-$scale

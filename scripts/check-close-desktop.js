@@ -321,12 +321,23 @@ async function run() {
           visible: layer.isVisible(),
         }),
     );
-  for (const [name, find] of Object.entries(things)) {
-    await front();
+  const press = async (name, find, keepFocus) => {
+    if (!keepFocus) await front();
+    console.log(
+      "DEBUG focus " +
+        (BrowserWindow.getFocusedWindow()
+          ?.webContents.getURL()
+          .split("/")
+          .pop() || "elsewhere") +
+        ", bar " +
+        JSON.stringify(pageOf("bar.html").getBounds()) +
+        " " +
+        pageOf("bar.html").isVisible(),
+    );
     await picture("before " + name.replace(/\W+/g, "-"));
     const box = await boxOf(find);
     report(name + " is on the screen", !!box, JSON.stringify(box));
-    if (!box) continue;
+    if (!box) return;
     const middle = point(box.x + box.width / 2, box.y + box.height / 2);
     await glide(point(5, 5), middle);
     await wait(250);
@@ -337,7 +348,7 @@ async function run() {
       ),
     );
     report("resting on " + name + " shows one X", x.length === 1);
-    if (!x.length) continue;
+    if (!x.length) return;
     const spot = point(x[0].x, x[0].y);
     const clicks = await ask("clicks");
     await glide(middle, spot);
@@ -368,6 +379,60 @@ async function run() {
       "a click where " + name + " was reaches the other window",
       (await ask("clicks")) === after + 1,
     );
+  };
+  for (const [name, find] of Object.entries(things)) await press(name, find);
+
+  // As a person does it: type in the bar, then reach for the X while the bar
+  // still has the keyboard and hangs above the picture.
+  for (const [n, target] of [
+    { x: 400, y: 150, w: 200, h: 500 },
+    { x: 440, y: 60, w: 300, h: 600 },
+  ].entries()) {
+    await task("draw a sun " + n, [
+      [
+        "annotate",
+        {
+          done: true,
+          say: "Here is your sun",
+          marks: [
+            {
+              kind: "sketch",
+              id: "sun" + n,
+              target,
+              strokes: [
+                { shape: "ellipse", x: 5, y: 5, w: 90, h: 90, fill: "yellow" },
+              ],
+            },
+            ...["Core", "Corona"].map((label, i) => ({
+              kind: "arrow",
+              label,
+              target: { in: "sun" + n, x: 30 + 40 * i, y: 50 },
+            })),
+          ],
+        },
+      ],
+    ]);
+    const bar = pageOf("bar.html");
+    bar.show();
+    bar.focus();
+    await wait(500);
+    await press(
+      "the answer",
+      `document.querySelector(".block:not(.leaving)")`,
+      true,
+    );
+    bar.show();
+    bar.focus();
+    await wait(500);
+    await press(
+      "a part's label",
+      things["a label"].replace("A fact", "Corona"),
+      true,
+    );
+    bar.show();
+    bar.focus();
+    await wait(500);
+    await press("the centred picture", things["a picture"], true);
   }
   server.close();
   app.exit(failed ? 1 : 0);
@@ -383,6 +448,6 @@ else if (process.platform !== "win32") {
   console.log("Windows only.");
   app.exit(0);
 } else {
-  setTimeout(() => stop("Timed out"), 150000).unref();
+  setTimeout(() => stop("Timed out"), 240000).unref();
   run().catch(stop);
 }
