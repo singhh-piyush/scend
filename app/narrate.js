@@ -123,6 +123,23 @@ function boxTone(grid, b) {
 }
 const probe = (b) => b.area || { x: b.x, y: b.y, w: b.w ?? 220, h: 60 };
 
+// A few lines, about: such an answer stays at the bar. Wide characters
+// (Chinese, Japanese, Korean) take the room of two.
+const LINE = 46;
+function brief(text) {
+  const lines = String(text)
+    .split("\n")
+    .map((line) => {
+      const wide = line.match(
+        /[\u1100-\u11ff\u2e80-\ud7ff\uf900-\ufaff\uff00-\uffef]/g,
+      );
+      return Math.ceil((line.length + (wide?.length ?? 0)) / LINE) || 1;
+    });
+  return lines.reduce((sum, n) => sum + n, 0) <= 3;
+}
+// How long such an answer stays when it covers something, in ms.
+const readingTime = (text) => Math.max(12000, 6000 + String(text).length * 90);
+
 class Narration {
   constructor() {
     this.blocks = new Map();
@@ -153,6 +170,13 @@ class Narration {
       changed.push({ id, tone: shade });
     }
     return changed;
+  }
+  // The answer went to an empty spot: it no longer hangs from the bar.
+  settle(area, shade) {
+    const reply = this.blocks.get(REPLY);
+    if (!reply) return;
+    delete reply.at;
+    Object.assign(reply, { area, tone: shade });
   }
   // Where the page put it, in thousandths of the screen.
   landed(id, at) {
@@ -283,6 +307,8 @@ class Narration {
 
 module.exports = {
   Narration,
+  brief,
+  readingTime,
   check,
   clean,
   lumaGrid,
