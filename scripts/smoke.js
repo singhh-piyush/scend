@@ -1485,15 +1485,28 @@ app
           const cursor = screen.getCursorScreenPoint;
           const transcript = Promise.withResolvers();
           const keys = [];
+          // Real words, since Scend no longer takes any loud sound for them,
+          // then a pause longer than the default one.
+          const words = Buffer.concat([
+            fs
+              .readFileSync(
+                require("node:path").join(
+                  __dirname,
+                  "../test/fixtures/speech/sentence.pcm",
+                ),
+              )
+              .subarray(0, 130 * 640),
+            Buffer.alloc(40 * 640),
+          ]);
           const speak = () => {
-            for (let i = 0; i < 17; i++)
+            for (let i = 0; i < words.length; i += 640)
               ipcMain.emit(
                 "audio",
                 {
                   sender: bar.webContents,
                   senderFrame: bar.webContents.mainFrame,
                 },
-                Buffer.alloc(640, i < 4 ? 8 : 0),
+                words.subarray(i, i + 640),
               );
           };
           try {
