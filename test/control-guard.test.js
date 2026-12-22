@@ -1212,3 +1212,25 @@ test("a field that takes focus just after the image is still found before typing
   await new Promise(setImmediate);
   assert.equal(t.reads(), 0);
 });
+
+test("after the last stroke of a call the model gets a settled picture", async () => {
+  const drag = { action: "drag", x: 250, y: 200, toX: 750, toY: 700 };
+  const run = async (more, screen) => {
+    const { guard } = setup({ screen });
+    guard.observation = { frame: "before", map: null };
+    await guard.after(drag, more, true);
+    return guard;
+  };
+  // The app is still redrawing in the first two pictures.
+  let guard = await run(false, ["half", "nearly", "done", "done"]);
+  assert.equal(guard.unverified, false);
+  assert.equal(guard.takeFrame(), "done");
+  assert.equal(guard.observation.frame, "done");
+  // More strokes follow in the same call: the first picture stays the
+  // baseline, so anything that appears in between still holds them.
+  guard = await run(true, ["half", "nearly", "done", "done"]);
+  assert.equal(guard.observation.frame, "half");
+  // A stroke that drew nothing is still reported, without a longer wait.
+  guard = await run(false, ["before"]);
+  assert.equal(guard.unverified, true);
+});
