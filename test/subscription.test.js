@@ -667,3 +667,39 @@ test("ChatGPT gets only Scend's tools, so its questions reach the user", async (
   assert(!events.some((e) => /Offer two/.test(e)));
   bot.close();
 });
+
+test("ChatGPT thinks as much as chosen, and the reviewer as before", async () => {
+  class Levels extends Mock {
+    async request(method, p) {
+      const answer = await super.request(method, p);
+      if (method === "model/list")
+        answer.data[0].supportedReasoningEfforts = [
+          "low",
+          "medium",
+          "xhigh",
+        ].map((reasoningEffort) => ({ reasoningEffort }));
+      return answer;
+    }
+  }
+  for (const [overrides, effort] of [
+    [{}, "low"],
+    [{ reasoning: "medium" }, "medium"],
+    // Not on this model's list.
+    [{ reasoning: "high" }, "low"],
+    [{ reasoning: "none" }, "low"],
+    [{ reasoning: "none", benchEffort: "none" }, "none"],
+  ]) {
+    const { bot } = client(Levels, overrides);
+    await bot.ask("hello");
+    const turns = () =>
+      bot.server.messages.filter((m) => m.method === "turn/start");
+    assert.equal(turns()[0].p.effort, effort);
+    bot
+      .askReviewer({ system: "s", prompt: "p" }, "sample", bot.generation)
+      .catch(() => {});
+    await tick();
+    assert.equal(turns()[1].p.effort, "low");
+    bot.endRun();
+    bot.close();
+  }
+});

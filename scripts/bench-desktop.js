@@ -6,6 +6,10 @@
 //                            [--set core|tricky|all] [--approve kinds] [--budget usd]
 //                            [--task-tokens n] [--uncapped] [--estimate] [--offpeak]
 //                            [--timeout 240] [--out file] [--list]
+//                            [--reasoning none|low|medium|high|max]
+//
+// --reasoning sets how much the model thinks before each step, on ChatGPT and
+// on gateways that take it. The final review keeps its own level.
 //
 // A run stops before it spends more than --budget (default 2 USD). --estimate
 // prints the planned cost for --provider and exits without starting anything.
@@ -52,6 +56,14 @@ if (!sets[setName]) {
   process.exit(1);
 }
 const tasks = sets[setName];
+const reasoning = option("reasoning");
+if (
+  args.includes("--reasoning") &&
+  !["none", "low", "medium", "high", "max"].includes(reasoning)
+) {
+  console.error("--reasoning must be none, low, medium, high or max.");
+  process.exit(1);
+}
 if (args.includes("--estimate")) {
   const provider = option("provider");
   const ids = option("only", "").split(",").filter(Boolean);
@@ -489,8 +501,11 @@ async function main() {
   const bench = startBench({
     provider: option("provider"),
     model: option("model"),
+    reasoning,
   });
   const provider = bench.provider();
+  if (reasoning && !["chatgpt", "custom", "openrouter"].includes(provider))
+    throw Error("--reasoning works with chatgpt, custom and openrouter.");
   const model = bench.model();
   const budget = args.includes("--uncapped")
     ? null
@@ -516,7 +531,7 @@ async function main() {
     path.join(
       root,
       "captures/bench",
-      `desktop-${started.toISOString().slice(0, 10)}-${commit}-${provider}-${String(model).replace(/[^\w.-]+/g, "_")}.jsonl`,
+      `desktop-${started.toISOString().slice(0, 10)}-${commit}-${provider}-${String(model).replace(/[^\w.-]+/g, "_")}${reasoning ? "-reasoning-" + reasoning : ""}.jsonl`,
     );
   fs.mkdirSync(path.dirname(out), { recursive: true });
   const clipboard = await ps("Get-Clipboard -Raw").catch(() => "");
@@ -580,6 +595,17 @@ async function main() {
         return ok;
       };
       const onAnswer = (text) => (answer = String(text || ""));
+      // What the model wrote, and how much of that was thinking.
+      const wrote = { requests: 0, output: 0, thinking: 0 };
+      const onUsage = (u) => {
+        wrote.requests++;
+        wrote.output += u?.outputTokens ?? u?.completion_tokens ?? 0;
+        wrote.thinking +=
+          u?.reasoningOutputTokens ??
+          u?.completion_tokens_details?.reasoning_tokens ??
+          0;
+      };
+      bench.events.on("usage", onUsage);
       bench.events.on("card", onCard);
       bench.events.on("answer", onAnswer);
       const ended = new Promise((resolve) => {
@@ -621,6 +647,7 @@ async function main() {
       const ms = Math.round(performance.now() - t0);
       bench.events.off("card", onCard);
       bench.events.off("answer", onAnswer);
+      bench.events.off("usage", onUsage);
       if (/^Paused/.test(task.status)) bench.stop();
       await wait(1500);
       let pass = false,
@@ -645,6 +672,7 @@ async function main() {
         // Scend's own reasons for holding an input (fixed check messages).
         held: task.steps.map((s) => s.reason).filter(Boolean),
         tokens: task.tokens,
+        ...wrote,
         usd: task.usd,
         answer: answer?.slice(0, 200) ?? null,
       };
@@ -694,6 +722,7 @@ async function main() {
     os: "Windows " + os.release(),
     provider,
     model,
+    reasoning: reasoning ?? "default",
     tasks: rows.length,
     passed: passed.length,
     passRate: rows.length

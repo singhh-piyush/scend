@@ -70,3 +70,60 @@ test("a full context drops the oldest rounds and keeps request and results paire
   trim(messages, 2, 10);
   assert.equal(messages.filter((m) => m.role === "tool").length, 4);
 });
+
+test("a reasoning level belongs to the model it was chosen for", () => {
+  const base = { preferences: "" };
+  const config = { models: { chatgpt: "terra" } };
+  let next = saveOptions(config, { ...base, reasoning: "medium" }, "chatgpt");
+  assert.deepEqual(next.reasoning, { "chatgpt:terra": "medium" });
+  assert.equal(limits(next, "chatgpt", "terra").reasoning, "medium");
+  assert.equal("reasoning" in limits(next, "chatgpt", "sol"), false);
+  assert.equal("reasoning" in limits(next, "custom", "terra"), false);
+  // Kept when Settings doesn't show it, and never an unknown level.
+  next = saveOptions(next, base, "chatgpt");
+  assert.deepEqual(next.reasoning, { "chatgpt:terra": "medium" });
+  next = saveOptions(
+    next,
+    { ...base, model: "sol", reasoning: "ultra" },
+    "chatgpt",
+  );
+  assert.deepEqual(next.reasoning, { "chatgpt:terra": "medium" });
+  next = saveOptions(next, { ...base, reasoning: "" }, "chatgpt");
+  assert.equal("reasoning" in next, false);
+});
+
+test("Settings offers only the reasoning levels a model lists", () => {
+  const { codexModels, routerModels } = require("../app/providers");
+  const codex = (efforts) =>
+    codexModels([
+      {
+        model: "m",
+        inputModalities: ["image"],
+        supportedReasoningEfforts: efforts?.map((reasoningEffort) => ({
+          reasoningEffort,
+        })),
+      },
+    ])[0].levels;
+  assert.deepEqual(codex(["low", "medium", "high", "xhigh", "ultra"]), [
+    "low",
+    "medium",
+    "high",
+  ]);
+  assert.deepEqual(codex(undefined), []);
+  const router = (reasoning) =>
+    routerModels([
+      {
+        id: "a/b",
+        architecture: { input_modalities: ["image"] },
+        supported_parameters: ["tools"],
+        reasoning,
+      },
+    ])[0].levels;
+  assert.deepEqual(router({ supported_efforts: ["max", "high", "none"] }), [
+    "none",
+    "high",
+  ]);
+  assert.deepEqual(router({ supported_efforts: ["high"] }), []);
+  assert.deepEqual(router({ mandatory: true }), []);
+  assert.deepEqual(router(undefined), []);
+});

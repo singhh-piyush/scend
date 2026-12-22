@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Choose how much the model thinks before each step, in Settings > Model > More > **Reasoning**. It shows only the levels the model takes, and each model keeps its own. Automatic works as before: low on ChatGPT, the model's own default elsewhere. The final check of a result is not affected. Less thinking is faster but can cause more mistakes.
 - Scend no longer holds a stroke because its own cursor is still arriving near it. On Windows it compares the target without the cursor. Anything else that changed there still holds the stroke.
 - In Paint, picking a tool that is already selected no longer drops the strokes after it.
 - The model knows that Paint keeps a new shape selected, so drawing a door inside a house no longer moves the house.

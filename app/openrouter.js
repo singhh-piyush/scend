@@ -23,6 +23,9 @@ function withRouter(Base) {
         ? { reasoning: { effort: "low" } }
         : {};
     }
+    effort() {
+      return this.reasoning ? { reasoning: { effort: this.reasoning } } : {};
+    }
   };
 }
 const { WhisperGateway } = require("./vercel");

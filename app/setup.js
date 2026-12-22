@@ -257,7 +257,32 @@ function capabilities() {
   );
   if (tiers && tiers.some((t) => t.id === prefs.speed))
     $("speed").value = prefs.speed;
+  showReasoning();
   refreshVoice();
+}
+// Only the levels this model takes. A custom gateway can't say, so it gets all.
+const reasoningNames = {
+  none: "Off",
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+};
+function showReasoning() {
+  const id = selected();
+  const levels =
+    id === "custom"
+      ? Object.keys(reasoningNames)
+      : ["chatgpt", "openrouter"].includes(id)
+        ? choices.find((m) => m.id === modelId())?.levels || []
+        : [];
+  $("reasoningRow").hidden = !levels.length;
+  $("reasoning").replaceChildren(
+    new Option(tr("Automatic"), ""),
+    ...levels.map((level) => new Option(tr(reasoningNames[level]), level)),
+  );
+  const saved = prefs.reasoning[id + ":" + modelId()];
+  $("reasoning").value = levels.includes(saved) ? saved : "";
+  countMore();
 }
 let customRoot = "";
 function updateCustomRoot() {
@@ -1275,6 +1300,11 @@ for (const [key, field] of Object.entries(optionControls))
       [key]: numbers.includes(key) ? +value : value,
     });
   };
+// It belongs to the model shown. One that isn't in use yet saves with it.
+$("reasoning").onchange = () => {
+  if (setupActive() || staged()) return;
+  return saveOption({ reasoning: $("reasoning").value });
+};
 // Text saves when the person leaves the field, the section or the window.
 function saveText() {
   if (!prefs || setupActive() || $("settings").hidden) return;
@@ -1395,6 +1425,7 @@ function formPrefs(autoListen) {
     autoSteps: Number($("autoSteps").value),
     autoTokens: Number($("autoTokens").value),
     contextWindow: Number($("contextWindow").value),
+    reasoning: $("reasoningRow").hidden ? undefined : $("reasoning").value,
     reviewMode: $("reviewMode").value,
     voiceApproval: $("voiceApproval").checked,
     questions: $("questions").value,

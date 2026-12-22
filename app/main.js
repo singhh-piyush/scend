@@ -1518,6 +1518,7 @@ function settings() {
     autoSteps: config.autoSteps || 0,
     autoTokens: config.autoTokens || 0,
     contextWindow: config.contextWindow || 0,
+    reasoning: config.reasoning || {},
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
     showCursor: config.showCursor !== false,
@@ -3781,7 +3782,10 @@ function connect() {
     canReconnect: () =>
       voice && !busy && !reviewing() && !journal.active && !guard.resultPending,
     connectionStatus: (text) => status(tr(text)),
-    usage: (data) => journal.usage(data),
+    usage: (data) => {
+      journal.usage(data);
+      benchRun?.emit("usage", data);
+    },
     persist: {
       get store() {
         return taskStore();
@@ -3805,6 +3809,7 @@ function connect() {
     questions: questionLevel(config.questions),
     model: modelSettings(config, providerEnv)[mode],
     ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
+    ...benchRun?.reasoning,
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     speed: config.speed,
     selected: (model) => ui("model", model),
@@ -4110,7 +4115,13 @@ setupHandler("getKey", (_, id) => {
     return shell.openExternal("https://platform.openai.com/api-keys");
 });
 setupHandler("saveOptions", (_, prefs) => {
-  const next = saveOptions(config, prefs, configured() ? provider() : null);
+  const next = saveOptions(
+    config,
+    prefs,
+    configured() ? provider() : null,
+    process.platform,
+    providerEnv,
+  );
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
   config = next;
   stop();
@@ -4650,7 +4661,8 @@ async function submit(event, input) {
 // are denied at once and reported, so a run never waits on a person.
 function startBench(overrides = {}) {
   benchRun = new (require("node:events").EventEmitter)();
-  const { provider: name, model } = overrides;
+  const { provider: name, model, reasoning } = overrides;
+  if (reasoning) benchRun.reasoning = { reasoning, benchEffort: reasoning };
   if (name) config.provider = name;
   if (name && model) config.models = { ...config.models, [name]: model };
   config.reviewMode = availableLevel("auto");
