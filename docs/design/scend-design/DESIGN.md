@@ -26,6 +26,8 @@ Narration is passive while a task is running. It can show short text near a targ
 
 Cards live in a separate sandboxed window. The bar's words fade first. The empty pill then widens and unrolls downwards, with the card's lines coming one by one, and closing is the reverse. Review controls become usable only after the card has painted and its action and buttons are visible. The app verifies the origin of a decision and blocks agent input through the handoff. Preserve the trust, exposure, cancellation, and scope checks when changing geometry or animation. Keep the requested action, target, explanation, available preview, and decision buttons readable when Details is expanded. See [review implementation](../../../app/controls/review.js).
 
+A follow-up question uses the same card with two answers and a field in place of the buttons. It takes the keyboard only when the field is clicked, folds into the bar after a minute, and never returns an approval ([question](../../../app/question.js)).
+
 A user takeover interrupts queued work and opens the pause card. Resume uses a fresh observation and the current task context. Stop cancels pending actions. Keep Stop accessible from the tray even when other windows are hidden.
 
 ## Type, colour, and interaction

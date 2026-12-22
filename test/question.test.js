@@ -128,3 +128,27 @@ test("a question can never come back as an approval", async () => {
     null,
   );
 });
+
+test("a spoken answer comes back as the words that were said", async () => {
+  const { Answer } = require("../app/controls/answer");
+  const block = (level) => {
+    const data = Buffer.alloc(24000 / 25);
+    for (let i = 0; i < data.length; i += 2)
+      data.writeInt16LE(i % 4 ? level : -level, i);
+    return data;
+  };
+  const said = await new Promise((resolve) => {
+    const ear = new Answer({
+      rate: 24000,
+      transcribe: async () => " Put them on the left. ",
+      answer: resolve,
+    });
+    for (const [level, count] of [
+      [0, 10],
+      [6000, 30],
+      [0, 40],
+    ])
+      for (let i = 0; i < count; i++) ear.audio(block(level));
+  });
+  assert.equal(said, "Put them on the left.");
+});

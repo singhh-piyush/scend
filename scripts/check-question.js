@@ -3,7 +3,8 @@
 // on 127.0.0.1, and this script answers on the card. It opens windows but
 // sends no input to other apps.
 //   node scripts/start.js scripts/check-question.js [output-folder]
-const { app, BrowserWindow, screen, ipcMain } = require("electron");
+// SCEND_QUESTION_FOLD=1 also waits a minute for the card to fold away.
+const { app, BrowserWindow, screen } = require("electron");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
   http = require("node:http"),
@@ -18,8 +19,14 @@ const output = path.resolve(
 const question = {
   question: "Where should the labels go?",
   options: [
-    { label: "On the screen", detail: "Over the drawing. The file stays as it is." },
-    { label: "Inside Paint", detail: "Typed into the picture, so they save with it." },
+    {
+      label: "On the screen",
+      detail: "Over the drawing. The file stays as it is.",
+    },
+    {
+      label: "Inside Paint",
+      detail: "Typed into the picture, so they save with it.",
+    },
   ],
 };
 
@@ -53,7 +60,10 @@ async function run() {
     response.end(
       JSON.stringify({
         choices: [
-          { finish_reason: message.tool_calls ? "tool_calls" : "stop", message },
+          {
+            finish_reason: message.tool_calls ? "tool_calls" : "stop",
+            message,
+          },
         ],
       }),
     );
@@ -84,7 +94,18 @@ async function run() {
     for (;;) {
       const value = await test();
       if (value) return value;
-      if (Date.now() > end) throw Error("Timed out: " + what);
+      if (Date.now() > end)
+        throw Error(
+          "Timed out: " +
+            what +
+            " · " +
+            (await pageOf("bar.html")?.webContents.executeJavaScript(
+              "[bar.dataset.state, message, progressText].join(' | ')",
+            )) +
+            " · " +
+            requests.length +
+            " requests",
+        );
       await wait(50);
     }
   };
@@ -141,7 +162,7 @@ async function run() {
   const ended = () =>
     until("the task to end", async () => !(await inBar("busy")));
 
-  begin("label the sun");
+  begin("add fun facts to the sun");
   let win = await card();
   await picture(win, "question");
   assert(requests[0].tools.some((t) => t.function.name === "ask"));
@@ -153,7 +174,7 @@ async function run() {
   assert.match(told(), /The user answered: "Inside Paint"/);
   console.log("PASS a clicked answer reaches the model");
 
-  begin("label the sun again");
+  begin("add more facts to the sun");
   win = await card();
   await click(win, "#ownText");
   await wait(150);
@@ -165,11 +186,8 @@ async function run() {
   assert.match(told(), /The user answered: "Next to it, in blue"/);
   console.log("PASS a typed answer reaches the model");
 
-  begin("and once more");
+  begin("add one last fact");
   win = await card();
-  // The minute, without waiting for it.
-  const { EventEmitter } = require("node:events");
-  assert(ipcMain instanceof EventEmitter);
   const height = win.getBounds().height;
   assert(height > 170 && height <= 480, "the card fits: " + height);
   await click(win, "#stop");
@@ -179,7 +197,7 @@ async function run() {
   console.log("PASS Stop ends a waiting question");
 
   if (process.env.SCEND_QUESTION_FOLD) {
-    begin("fold this one");
+    begin("add a title to the sun");
     await card();
     await until("the fold", async () => (await state()) === "asking", 70000);
     await gone();

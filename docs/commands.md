@@ -43,6 +43,12 @@ Windows uses UI Automation. Linux uses AT-SPI on supported X11 sessions at norma
 
 **Settings → Control → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, and **Don't ask (Auto mode)**. Some actions, including numbered clicks and sensitive workflow steps, still require approval in Auto. See [Security](../SECURITY.md).
 
+## When Scend asks what you mean
+
+When a request can mean two things, Scend can ask before it goes on. Pick one of two answers, or type your own. With [local Whisper](local.md#add-voice-with-whisper) running you can also say it: press the mic on the question, or just speak if voice is already on. The task sends nothing while it waits. After a minute the question folds into the bar, which says **Waiting for you**. Click it to open the question again, or press **Stop** to end the task.
+
+**Settings → Control → Follow-up questions** has **Never ask**, **Ask when a wrong guess matters** (default), and **Ask whenever it's unclear**. Scend asks at most three questions per request. An answer never approves an action: approvals follow their own setting. The Ollama, MonstarX Studio and MiniCPM connections don't ask this way yet.
+
 ## Save and replay a workflow
 
 Use the bar to save a workflow of repeatable steps, list workflows, or delete one. Use letters, numbers, and hyphens in a name, starting with a letter. Names can be up to 48 characters. Replace a saved workflow by deleting it first and saving it again.
