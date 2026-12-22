@@ -28,6 +28,8 @@ function setup({
 } = {}) {
   const events = [];
   const guard = new Guard({
+    // Never the app really in front: on CI that is a terminal.
+    front: () => null,
     bounds: () => bounds,
     access: new Access(
       {
