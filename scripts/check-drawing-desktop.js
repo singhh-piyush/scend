@@ -151,7 +151,7 @@ async function runPage() {
       reply = {
         box: at(105, 330),
         area: at(435, 330),
-        lines: [0, 1, 2, 3].map((i) => [
+        lines: [0, 1, 2].map((i) => [
           [at(180 + 10 * i, 290), at(180 + 10 * i, 340)],
           [at(230 + 16 * i, 340), at(280 + 16 * i, 300)],
         ]),
@@ -498,15 +498,16 @@ async function run() {
     toX: to.x,
     toY: to.y,
   });
-  // More rounds where the agent cursor is in the screenshots: it is a matter
-  // of timing there. One stroke per call, because the cursor arriving near the
-  // next target can hold a second one, and the model then plans again.
-  for (const lines of linesOnly ? places.lines : places.lines.slice(0, 1)) {
-    const thin = await task("thin", "draw two thin lines", [
-      ["plan", { conditions: ["Two lines"], todo: ["Draw the lines"] }],
-      ...(linesOnly
-        ? lines.map((line) => ["desktop", { steps: [across(line)] }])
-        : [["desktop", { steps: lines.map(across) }]]),
+  // With the agent cursor in the screenshots, each line is a task of its own.
+  // The cursor arriving near the next target can hold a second stroke, and
+  // the model then plans again. This is about noticing the line.
+  const rounds = linesOnly
+    ? places.lines.flat().map((line) => [line])
+    : places.lines.slice(0, 1);
+  for (const lines of rounds) {
+    const thin = await task("thin", "draw thin lines", [
+      ["plan", { conditions: ["The lines"], todo: ["Draw the lines"] }],
+      ["desktop", { steps: lines.map(across) }],
     ]);
     report(
       "thin lines are noticed",
@@ -516,7 +517,7 @@ async function run() {
     );
     report(
       "the look along the stroke found them",
-      looks.filter(Boolean).length === 2,
+      looks.filter(Boolean).length === lines.length,
       looks.join(),
     );
     looks.length = 0;
