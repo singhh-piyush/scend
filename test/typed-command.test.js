@@ -139,10 +139,13 @@ test("only a held Enter waits and takeover prevents dispatch", async (t) => {
   active = null;
   await command(null, "Describe the fourth picture");
   assert.deepEqual(checks, [false, true, false, true, false, false]);
-  assert.deepEqual(attempts, [
-    "Describe the third picture",
-    "Describe the fourth picture",
-  ]);
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0], "Describe the third picture");
+  // The third never finished, so the model hears of it with the fourth.
+  assert.match(
+    attempts[1],
+    /^Describe the fourth picture\n\nThe previous task in this session\..*"request":"Describe the third picture","ended":"Interrupted"/,
+  );
 });
 
 test("the command handler skips a duplicate website and blocks queued input until a fresh observation", async (t) => {

@@ -113,7 +113,6 @@ function tone(grid, rect, previous) {
   return mean >= 128 ? "dark" : "light";
 }
 
-const AGE = 2;
 // The part of the screen a block covers, in thousandths, for its tone.
 // The box's tone, kept readable under coloured text.
 function boxTone(grid, b) {
@@ -131,14 +130,11 @@ class Narration {
     this.task = 0;
   }
   // A new request. What the model wrote stays until the person closes it or
-  // it is removed. Scend's own answer goes once the last AGE requests left it
-  // untouched. Returns the ids to remove.
+  // it is removed. Scend's own answer goes: it is about the last request.
+  // The model still has it in the conversation. Returns the ids to remove.
   begin() {
     this.task++;
-    const reply = this.blocks.get(REPLY);
-    if (!reply || this.task - reply.touched < AGE) return [];
-    this.blocks.delete(REPLY);
-    return [REPLY];
+    return this.blocks.delete(REPLY) ? [REPLY] : [];
   }
   // The bar moved or changed size: the answer hangs from its new edge.
   hang(at, area) {
@@ -240,12 +236,6 @@ class Narration {
           );
         this.blocks.delete(old[0]);
         drop.push(old[0]);
-      }
-      // New text this request makes an earlier answer old news.
-      const reply = this.blocks.get(REPLY);
-      if (id !== REPLY && reply && reply.touched < this.task) {
-        this.blocks.delete(REPLY);
-        drop.push(REPLY);
       }
     }
     const next = { ...(block || {}) };

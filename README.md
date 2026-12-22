@@ -58,7 +58,7 @@ Windows only for now, Linux on hold. The [Linux notes](docs/linux.md) say what w
 ## Features
 
 - **Control apps.** Open Notepad, switch windows, press a shortcut or take a screenshot. [Built-in commands](docs/commands.md)
-- **Point and draw.** Ask `circle the export button` or `draw a rocket on my screen`. Drawings sit on top of your apps and never change your files. They stay until you close them with their X or ask Scend to clear them. Ask for a flowchart or a mock-up and it lays one out over whatever is open.
+- **Point and draw.** Ask `circle the export button` or `draw a rocket on my screen`. Drawings sit on top of your apps and never change your files. Drawings stay until you close them with their X or ask Scend to clear them. Labels on an app go once Scend scrolls or works on your next request. Ask for a flowchart or a mock-up and it lays one out over whatever is open.
 - **Pick a target.** Type `show numbers`, then `click 2`. Check the highlighted control before choosing **Allow once**.
 - **Review actions.** In **Settings → Control**, choose **Ask for everything**, **Ask for risky actions** (default) or **Auto** on Windows. Scend blocks agent input while an approval card is open. Some actions always need approval. [Approval rules](SECURITY.md)
 - **Preview a task.** Turn on **Simulate actions** in **Settings → App → More** to see the first proposed steps before Scend acts.

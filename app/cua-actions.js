@@ -696,7 +696,16 @@ async function modelTool(cua, step, signal, review, onBatch) {
     );
   const args = q.arguments || {};
   if (localOnly(args))
-    throw Error("Use Apps & tools for files or other sessions.");
+    // Still refused, and nothing ran. The model takes another way instead of the
+    // whole task ending on it.
+    throw Object.assign(
+      Error(
+        "Cua Driver · " +
+          q.tool +
+          " was refused before running anything: session names and file paths are not for you to set. Leave them out, or use another tool.",
+      ),
+      { code: "CALL_REJECTED" },
+    );
   if (q.tool === "run_steps") batchOptions(args, tools);
   browserOptions(q.tool, args);
   if (["verify_state", "get_window_state"].includes(q.tool))
