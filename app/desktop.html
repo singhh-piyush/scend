@@ -499,16 +499,53 @@
                       ><span class="text"
                         ><b>Step limit</b
                         ><small class="tip" id="stepLimitHint"
-                          >Scend stops after this many actions. Say continue to
-                          go on.</small
+                          >Automatic keeps going while it makes progress. Live
+                          models and ChatGPT stop at 30.</small
                         ></span
                       ><select id="stepLimit" aria-describedby="stepLimitHint">
-                        <option value="0">Default · 30</option>
+                        <option value="0">Automatic</option>
                         <option value="15">15</option>
+                        <option value="30">30</option>
                         <option value="60">60</option>
                         <option value="100">100</option>
                       </select></label
                     >
+                    <div id="autoLimits">
+                      <label class="row" for="autoSteps" data-icon="stop"
+                        ><span class="text"
+                          ><b>Action cap</b
+                          ><small class="tip" id="autoStepsHint"
+                            >Automatic stops here. Say continue to go on.</small
+                          ></span
+                        ><select
+                          id="autoSteps"
+                          aria-describedby="autoStepsHint"
+                        >
+                          <option value="60">60</option>
+                          <option value="0">120</option>
+                          <option value="240">240</option>
+                          <option value="480">480</option>
+                        </select></label
+                      >
+                      <label class="row" for="autoTokens" data-icon="chart"
+                        ><span class="text"
+                          ><b>Token cap</b
+                          ><small class="tip" id="autoTokensHint"
+                            >For each request. A higher cap can cost
+                            more.</small
+                          ></span
+                        ><select
+                          id="autoTokens"
+                          aria-describedby="autoTokensHint"
+                        >
+                          <option value="1000000">1M</option>
+                          <option value="2000000">2M</option>
+                          <option value="0">4M</option>
+                          <option value="8000000">8M</option>
+                          <option value="16000000">16M</option>
+                        </select></label
+                      >
+                    </div>
                     <label class="row" for="contextWindow" data-icon="layers"
                       ><span class="text"
                         ><b>Context window</b

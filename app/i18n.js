@@ -609,9 +609,15 @@ const korean = {
   "Step limit": "단계 제한",
   Automatic: "자동",
   "Checking the result…": "결과 확인 중…",
-  "Scend stops after this many actions. Say continue to go on.":
-    "이 횟수만큼 작업하면 Scend가 멈춥니다. 계속하려면 “continue”라고 말하세요.",
-  "Default · 30": "기본값 · 30",
+  "Checking progress…": "진행 상황 확인 중…",
+  "Automatic keeps going while it makes progress. Live models and ChatGPT stop at 30.":
+    "자동은 진전이 있는 동안 계속합니다. 실시간 모델과 ChatGPT는 30회에서 멈춥니다.",
+  "Action cap": "작업 횟수 한도",
+  "Automatic stops here. Say continue to go on.":
+    "자동은 여기서 멈춥니다. 계속하려면 “continue”라고 말하세요.",
+  "Token cap": "토큰 한도",
+  "For each request. A higher cap can cost more.":
+    "요청마다 적용됩니다. 한도가 높으면 비용이 늘 수 있습니다.",
   "Context window": "컨텍스트 크기",
   "How much of a task the model rereads each step. More can cost more.":
     "모델이 단계마다 다시 읽는 작업 내용의 양입니다. 크면 비용이 늘 수 있습니다.",
@@ -1465,9 +1471,15 @@ const simplifiedChinese = {
   "Step limit": "步骤上限",
   Automatic: "自动",
   "Checking the result…": "正在检查结果…",
-  "Scend stops after this many actions. Say continue to go on.":
-    "执行到这个次数后 Scend 会停止。说“continue”可继续。",
-  "Default · 30": "默认 · 30",
+  "Checking progress…": "正在检查进展…",
+  "Automatic keeps going while it makes progress. Live models and ChatGPT stop at 30.":
+    "自动模式会在有进展时继续。实时模型和 ChatGPT 到 30 次停止。",
+  "Action cap": "操作上限",
+  "Automatic stops here. Say continue to go on.":
+    "自动模式到此停止。说“continue”可继续。",
+  "Token cap": "令牌上限",
+  "For each request. A higher cap can cost more.":
+    "按每个请求计算。上限越高，费用可能越高。",
   "Context window": "上下文大小",
   "How much of a task the model rereads each step. More can cost more.":
     "模型每一步重新读取的任务内容量。越大，费用可能越高。",
@@ -2291,9 +2303,15 @@ const traditionalChinese = {
   "Step limit": "步驟上限",
   Automatic: "自動",
   "Checking the result…": "正在檢查結果…",
-  "Scend stops after this many actions. Say continue to go on.":
-    "執行到這個次數後 Scend 會停止。說「continue」可繼續。",
-  "Default · 30": "預設 · 30",
+  "Checking progress…": "正在檢查進展…",
+  "Automatic keeps going while it makes progress. Live models and ChatGPT stop at 30.":
+    "自動模式會在有進展時繼續。即時模型和 ChatGPT 到 30 次停止。",
+  "Action cap": "操作上限",
+  "Automatic stops here. Say continue to go on.":
+    "自動模式到此停止。說「continue」可繼續。",
+  "Token cap": "權杖上限",
+  "For each request. A higher cap can cost more.":
+    "按每個請求計算。上限越高，費用可能越高。",
   "Context window": "上下文大小",
   "How much of a task the model rereads each step. More can cost more.":
     "模型每一步重新讀取的任務內容量。越大，費用可能越高。",
