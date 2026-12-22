@@ -81,6 +81,12 @@ const { LocalCommands, folders, validate, spoken } = require("./commands");
 const { openWebsite, webCommand } = require("./websites");
 
 const reader = require("./reader");
+const {
+  Phonon,
+  speaks: phononSpeaks,
+  voiceFor: phononVoice,
+  voices: phononVoices,
+} = require("./phonon");
 const { gatewayModels } = require("./vercel");
 const { deepseekModels } = require("./deepseek");
 const {
@@ -346,6 +352,7 @@ const ui = (name, data) => {
     narrated = false;
     narrateDrop(narrator.begin());
     drawing.begin();
+    warmPhonon();
   }
   if (name === "previewReply") homeResult = data;
   if (
@@ -355,6 +362,7 @@ const ui = (name, data) => {
       "editable",
       "updateProgress",
       "whisperProgress",
+      "phononProgress",
       "approvals",
       "scope",
       "model",
@@ -1504,6 +1512,7 @@ setupHandler("driverSetting", async (event, key, value) => {
       typeof value === "boolean") ||
     (key === "voicePause" && Object.hasOwn(pauses, value)) ||
     (key === "micSensitivity" && Object.hasOwn(sensitivities, value)) ||
+    (key === "phononVoice" && Object.hasOwn(phononVoices, value)) ||
     (key === "geminiVoice" && replyVoices.gemini.includes(value)) ||
     (key === "apiVoice" && replyVoices.api.includes(value)) ||
     (key === "cuaTheme" && ["scend", "default"].includes(value)) ||
@@ -1524,8 +1533,11 @@ setupHandler("driverSetting", async (event, key, value) => {
   if (key === "theme") {
     applyTheme(nativeTheme, value);
     desktop.updateTheme();
-  } else if (!["cuaTheme", "cursorAccent"].includes(key)) stop();
-  else if (cua.ready) await cua.cursor();
+  } else if (!["cuaTheme", "cursorAccent"].includes(key)) {
+    stop();
+    // Voices are picked by ear.
+    if (key === "phononVoice" && config.phonon) readPhonon(phononSample);
+  } else if (cua.ready) await cua.cursor();
 });
 setupHandler("pointerMode", (_, mode) => {
   if (mode !== pointerMode(mode)) throw Error("Unknown pointer tolerance.");
@@ -1588,6 +1600,16 @@ function settings() {
     speakReplies: config.speakReplies !== false,
     readers: config.readers || {},
     systemVoice: config.systemVoice || "",
+    phonon: phonon && {
+      installed: config.phonon === true,
+      size: Math.round(phonon.size / 1e6),
+      voices: Object.entries(phononVoices).map(([id, { name, kind }]) => ({
+        id,
+        name,
+        kind,
+      })),
+    },
+    phononVoice: phononVoice(config),
     replyVoices,
     geminiVoice: replyVoice(config, "gemini"),
     apiVoice: replyVoice(config, "api"),
@@ -2046,6 +2068,60 @@ function silenceReader() {
 ipcMain.on("silenceReader", (event) => {
   if (event.sender === bar?.webContents) silenceReader();
 });
+function readSystem(text) {
+  ui("narrate", {
+    text,
+    voice: config.systemVoice || "",
+    language: languageCode(config.language),
+  });
+}
+const phononSample = "Hi, this is how I sound when I read an answer.";
+// Phonon plays while it is still being made. If it can't start, the system
+// voice reads the reply instead.
+let phonon = null;
+function warmPhonon() {
+  if (
+    phonon &&
+    config.phonon &&
+    config.speakReplies !== false &&
+    reader.engineFor(config, provider()) === "phonon"
+  )
+    phonon.warm(phononVoice(config));
+}
+function readPhonon(text) {
+  silenceReader();
+  const controller = (narration = new AbortController());
+  const { signal } = controller;
+  const start = setTimeout(
+    () => controller.abort(Error("Speech unavailable")),
+    20000,
+  );
+  let started = false;
+  ui("narrate", { pending: true });
+  phonon
+    .speak(text, {
+      voice: phononVoice(config),
+      signal,
+      audio(pcm) {
+        clearTimeout(start);
+        started = true;
+        if (narration === controller) ui("narrate", { pcm });
+      },
+    })
+    .then(() => {
+      if (narration === controller) ui("narrate", { end: true });
+    })
+    .catch((e) => {
+      if (narration !== controller) return;
+      console.warn("Phonon:", e.message);
+      if (started) ui("narrate", { end: true });
+      else readSystem(text);
+    })
+    .finally(() => {
+      clearTimeout(start);
+      if (narration === controller) narration = null;
+    });
+}
 function readAnswer(raw, mode) {
   if (
     !mode ||
@@ -2057,12 +2133,10 @@ function readAnswer(raw, mode) {
   const text = reader.plainReply(raw);
   if (!text) return;
   silenceReader();
-  if (reader.engineFor(config, mode) === "system")
-    return ui("narrate", {
-      text,
-      voice: config.systemVoice || "",
-      language: languageCode(config.language),
-    });
+  const engine = reader.engineFor(config, mode);
+  if (engine === "phonon" && config.phonon && phonon)
+    if (phononSpeaks(text, config.language)) return readPhonon(text);
+  if (["system", "phonon"].includes(engine)) return readSystem(text);
   const controller = (narration = new AbortController());
   const signal = AbortSignal.any([
     controller.signal,
@@ -4301,7 +4375,7 @@ setupHandler("whisperInstall", async (event, model) => {
     });
   } catch (e) {
     throw Error(
-      e.code === "WHISPER_CHECKSUM"
+      e.code === "DOWNLOAD_CHECKSUM"
         ? e.message
         : "Download failed. Check your connection and try again.",
     );
@@ -4323,6 +4397,42 @@ setupHandler("whisperInstall", async (event, model) => {
     await delay(500);
   }
   throw Error("Whisper didn’t start. Try again.");
+});
+// Phonon, the natural English voice (phonon.js), on request. Once it is here
+// it reads replies on every connection, unless another voice was chosen.
+setupHandler("phononInstall", async (_, id, voice) => {
+  if (
+    !phonon ||
+    !Object.hasOwn(defaults, id) ||
+    !Object.hasOwn(phononVoices, voice)
+  )
+    throw Error("Invalid request");
+  let shown = -1;
+  try {
+    await phonon.install({
+      progress({ received, total }) {
+        const percent = Math.floor((received / total) * 100);
+        if (percent === shown) return;
+        shown = percent;
+        ui("phononProgress", percent);
+      },
+    });
+  } catch (e) {
+    throw Error(
+      e.code === "DOWNLOAD_CHECKSUM"
+        ? e.message
+        : "Download failed. Check your connection and try again.",
+    );
+  }
+  const next = {
+    ...config,
+    phonon: true,
+    phononVoice: voice,
+    readers: { ...config.readers, [id]: "phonon" },
+  };
+  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  config = next;
+  readPhonon(phononSample);
 });
 setupHandler("checkWhisper", () =>
   ready("whisper").then(() => null, whisperMessage),
@@ -5070,6 +5180,7 @@ function cleanup() {
   clickShot?.close();
   cua.close();
   whisper?.stop();
+  phonon?.close();
   numbers.clear();
   guard.reset();
   epoch++;
@@ -5145,6 +5256,14 @@ else
       }
     }
     applyTheme(nativeTheme, config.theme);
+    if (!waylandOnly) {
+      phonon = new Phonon(path.join(app.getPath("userData"), "phonon"));
+      // The files were removed by hand: offer the download again.
+      if (config.phonon)
+        phonon.installed().then((here) => {
+          if (!here) config = { ...config, phonon: false };
+        });
+    }
     if (whisperSupported() && !waylandOnly) {
       whisper = new Whisper(path.join(app.getPath("userData"), "whisper"));
       startWhisper().catch((e) => console.warn("Whisper:", e.message));

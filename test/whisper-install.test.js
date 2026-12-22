@@ -116,7 +116,7 @@ test("install downloads, checks and starts the server on 127.0.0.1 only", async 
 test("a download that doesn't match its pin is never installed", async () => {
   const { whisper, bodies, dir } = fixture();
   bodies["https://huggingface.co/x.bin"] = Buffer.from("model bytez");
-  await assert.rejects(whisper.install("base"), { code: "WHISPER_CHECKSUM" });
+  await assert.rejects(whisper.install("base"), { code: "DOWNLOAD_CHECKSUM" });
   assert.equal(await whisper.installed("base"), false);
   assert.equal(
     fs.existsSync(path.join(dir, "models", "ggml-base.bin.part")),
@@ -126,7 +126,7 @@ test("a download that doesn't match its pin is never installed", async () => {
   const longer = fixture();
   longer.bodies["https://github.com/x.zip"] = Buffer.from("zip bytes and more");
   await assert.rejects(longer.whisper.install("base"), {
-    code: "WHISPER_CHECKSUM",
+    code: "DOWNLOAD_CHECKSUM",
   });
   assert.equal(fs.existsSync(path.join(longer.dir, "bin")), false);
 });
@@ -135,7 +135,7 @@ test("a changed file stops the server from starting", async () => {
   const { whisper, runs } = fixture();
   await whisper.install("base");
   fs.writeFileSync(path.join(whisper.bin, "whisper.dll"), "DLL");
-  await assert.rejects(whisper.start("base"), { code: "WHISPER_CHECKSUM" });
+  await assert.rejects(whisper.start("base"), { code: "DOWNLOAD_CHECKSUM" });
   assert.equal(runs.length, 0);
   await assert.rejects(whisper.start("small"), /isn’t installed/);
 });

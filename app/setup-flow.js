@@ -105,6 +105,7 @@ function setupStep(step) {
   warning();
   if (step === 1) {
     $("autoListen").checked = !!prefs.setupListen;
+    updateReplyVoices();
     setupMode();
   }
   if (step === 2) {

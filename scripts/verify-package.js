@@ -53,6 +53,9 @@ module.exports = async ({
     "/app/controls/windows.js",
     "/app/label-worker.js",
     "/node_modules/tesseract-wasm/dist/tesseract-core.wasm",
+    "/node_modules/phonon-tts/THIRD_PARTY_LICENSES.md",
+    "/node_modules/phonon-tts/wasm-threads/phonon_tts.js",
+    "/node_modules/phonon-tts/wasm-threads/phonon_tts_bg.wasm",
     "/node_modules/tesseract-wasm/dist/tesseract-core-fallback.wasm",
     "/node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
   ]) {
