@@ -63,7 +63,7 @@ function repeats(attempt, retry) {
   );
 }
 const { beforeInput } = require("../tasks");
-const { middle, samePatch, strokeShows } = require("../click-patch");
+const { samePatch, sameEnds, strokeShows } = require("../click-patch");
 const stale = (reason = "Paused · The target changed. Ask again.") => {
   throw Error(reason);
 };
@@ -88,11 +88,15 @@ class Guard {
     // isn't available (click-patch.js).
     clickPatch = async () => null,
     screenChanged = () => true,
+    // Whether a stroke shows in two screenshots, where those leave the agent
+    // cursor out by themselves.
+    strokeDrawn = () => false,
   }) {
     Object.assign(this, {
       windowArea,
       clickPatch,
       screenChanged,
+      strokeDrawn,
       access,
       bounds,
       read,
@@ -556,15 +560,14 @@ class Guard {
   }
   // The last look before a click also keeps the area around the target
   // without the agent cursor, for after() to compare with. For a stroke it is
-  // the area around its middle. It is taken during the screenshot, so it adds
+  // the area from end to end. It is taken during the screenshot, so it adds
   // no wait of its own.
   async recheck(proposal, step, context, afterReview = false) {
     this.untouched = null;
     const { signal } = this;
-    const stroke = step.action === "drag";
     const patch = () =>
-      (stroke || step.action.includes("click")) && !afterReview
-        ? this.clickPatch(stroke ? middle(step) : step).catch(() => null)
+      (step.action === "drag" || step.action.includes("click")) && !afterReview
+        ? this.clickPatch(step).catch(() => null)
         : null;
     const early = patch();
     const steady = await this.compareTarget(
@@ -790,25 +793,39 @@ class Guard {
       Number.isFinite(step.y);
     const untouched = this.untouched;
     this.untouched = null;
-    // A thin line changes too little around its ends. Look along the stroke.
-    const drew = async () => {
-      if (step.action !== "drag" || !untouched) return false;
-      const display = this.bounds();
+    // The area around the click or stroke once more, without the cursor.
+    const again = async () => {
       const patch =
-        display && (await this.clickPatch(middle(step)).catch(() => null));
+        untouched && (await this.clickPatch(step).catch(() => null));
       signal.throwIfAborted();
-      return !!patch && strokeShows(untouched, patch, step, display);
+      return patch;
+    };
+    const unchangedStroke = async (frame) => {
+      const patch = await again();
+      const display = patch && this.bounds();
+      // A thin line changes too little around its ends. Look along it too.
+      if (display)
+        return (
+          !strokeShows(untouched, patch, step, display) &&
+          sameEnds(untouched, patch, step, display) &&
+          !this.screenChanged(observation.frame, frame)
+        );
+      return (
+        frame === observation.frame ||
+        (this.patchMatches(observation.frame, frame, step) &&
+          !this.strokeDrawn(observation.frame, frame, step))
+      );
     };
     const unchanged = async (frame) => {
+      if (local && step.action === "drag") return unchangedStroke(frame);
       if (
         frame === observation.frame ||
         (local && this.patchMatches(observation.frame, frame, step))
       )
-        return !(await drew());
+        return true;
       // Only the agent cursor may have arrived. Look again without it.
-      if (!local || !untouched || step.action === "drag") return false;
-      const patch = await this.clickPatch(step).catch(() => null);
-      signal.throwIfAborted();
+      if (!local || !untouched) return false;
+      const patch = await again();
       return (
         !!patch &&
         samePatch(untouched, patch) &&
@@ -850,10 +867,25 @@ class Guard {
       typeof match?.selected === "boolean" &&
       match.selected !== control.selected;
     let same = binary ? !confirmed : await unchanged(frame);
-    if (same && !binary) {
+    // A busy app can show a stroke later than a click.
+    if (same && !binary)
+      for (const ms of step.action === "drag" ? [120, 250] : [120]) {
+        await this.delay(ms, undefined, { signal });
+        frame = await next();
+        same = await unchanged(frame);
+        if (!same) break;
+      }
+    // The line is there, but the screenshot is older: the agent cursor is still
+    // on its way to the end of the stroke. As the baseline it would hold the
+    // next stroke, so wait as long as for a stroke that doesn't show yet.
+    else if (
+      step.action === "drag" &&
+      untouched &&
+      !same &&
+      this.patchMatches(observation.frame, frame, step)
+    ) {
       await this.delay(120, undefined, { signal });
       frame = await next();
-      same = await unchanged(frame);
     }
     // The model looks next. Right after a stroke Windows and the app are
     // still redrawing, and a picture from then no longer matches a moment

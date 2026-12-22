@@ -104,7 +104,7 @@ const { frame, barFrame, draggedPill, review } = require("./bar-bounds");
 const { Narration, lumaGrid, clean, tone } = require("./narrate");
 const { Drawing, legacy } = require("./drawing");
 const { CleanShot } = require("./clean-shot");
-const { clickRect } = require("./click-patch");
+const { clickRect, strokeRect } = require("./click-patch");
 const { composite } = require("./annotate");
 const {
   questionLevel,
@@ -153,6 +153,7 @@ const {
   approve,
   ask: askCard,
   patchMatches,
+  strokeDrawn,
   screenChanged,
   reviewing,
   reviewCount,
@@ -1088,6 +1089,7 @@ const guard = new Guard({
   },
   clickPatch,
   screenChanged,
+  strokeDrawn: (...pictures) => withoutArrow() && strokeDrawn(...pictures),
   showLabel: mark,
   read: (fresh = false) => media("frame", fresh ? "next" : undefined),
   approve: async (proposal) => {
@@ -2359,8 +2361,8 @@ const leftOut = () => [
     .map((w) => w.getNativeWindowHandle()),
   ...driver.windowsOf(cua.client?.transport?.pid),
 ];
-// The area around a click without the agent cursor (click-patch.js). One
-// small area is quick; whole screenshots this way take about 45 ms longer
+// The area around a click or a stroke without the agent cursor
+// (click-patch.js). One small area is quick; whole screenshots this way take about 45 ms longer
 // than the shared stream, so those only do it for "Show Scend in recordings".
 // Each area opens a new control in the helper, and it may open 32.
 const clickPatches = () =>
@@ -2368,6 +2370,8 @@ const clickPatches = () =>
   process.arch === "x64" &&
   config.showCursor !== false &&
   !recordable();
+// Whether whole screenshots leave the agent cursor out by themselves.
+const withoutArrow = () => config.showCursor === false || recordable();
 // The helper starts with a task, so the first click needn't wait for it, and
 // goes with it.
 function readyClickPatch(on) {
@@ -2380,7 +2384,10 @@ async function clickPatch(step) {
   if (!clickPatches() || !Number.isFinite(step.x)) return null;
   clickShot ??= new CleanShot(captureHelper, 30);
   return clickShot.grab(
-    clickRect(step, screen.dipToScreenRect(null, primary().bounds)),
+    (step.action === "drag" ? strokeRect : clickRect)(
+      step,
+      screen.dipToScreenRect(null, primary().bounds),
+    ),
     leftOut(),
   );
 }

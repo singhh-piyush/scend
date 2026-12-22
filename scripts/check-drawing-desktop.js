@@ -11,6 +11,7 @@ const fs = require("node:fs"),
 const { spawn } = require("node:child_process");
 const { setTimeout: wait } = require("node:timers/promises");
 const args = process.argv.slice(2);
+const linesOnly = args.includes("--lines");
 const isPage = process.env.SCEND_CHECK_PAGE === "1";
 
 const page = `<meta charset=utf-8><title>Scend check</title><style>
@@ -26,9 +27,10 @@ canvas{position:absolute;left:170px;top:270px}</style>
 onmousemove=e=>{if(g){box.style.left=e.clientX-g[0]+"px";box.style.top=e.clientY-g[1]+"px"}};
 onmouseup=()=>{if(!g)return;g=0;const a=box.getBoundingClientRect(),b=area.getBoundingClientRect();
 document.title=a.x+45>b.x&&a.x+45<b.right&&a.y+30>b.y&&a.y+30<b.bottom?"dropped":"missed"}
-// Strokes draw a one pixel line. In the lower part only a dot appears.
+// Strokes draw a line of single pixels. In the lower part only a dot appears.
 const ink=pad.getContext("2d");let p;pad.onmousedown=e=>{p=[e.offsetX,e.offsetY];ink.fillRect(p[0],p[1],2,2)};
-pad.onmousemove=e=>{if(p&&e.buttons&&p[1]<110){ink.beginPath();ink.moveTo(...p);p=[e.offsetX,e.offsetY];ink.lineTo(...p);ink.stroke()}};
+pad.onmousemove=e=>{if(p&&e.buttons&&p[1]<110){const q=[e.offsetX,e.offsetY],n=Math.max(Math.abs(q[0]-p[0]),Math.abs(q[1]-p[1]));
+for(let i=1;i<=n;i++)ink.fillRect(Math.round(p[0]+(q[0]-p[0])*i/n),Math.round(p[1]+(q[1]-p[1])*i/n),1,1);p=q}};
 pad.onmouseup=()=>p=0</script>`;
 
 // The window under test, in a process of its own. It also watches from the
@@ -149,10 +151,10 @@ async function runPage() {
       reply = {
         box: at(105, 330),
         area: at(435, 330),
-        lines: [
-          [at(190, 290), at(190, 350)],
-          [at(230, 350), at(310, 300)],
-        ],
+        lines: [0, 1, 2].map((i) => [
+          [at(180 + 10 * i, 290), at(180 + 10 * i, 340)],
+          [at(230 + 16 * i, 340), at(280 + 16 * i, 300)],
+        ]),
         dead: [at(200, 410), at(300, 410)],
       };
     }
@@ -274,11 +276,21 @@ async function run() {
       customBaseUrl: root,
       models: { custom: "stand-in" },
       onboarded: true,
-      captureBar: true,
+      // "Show Scend in recordings". It decides which pictures show a stroke.
+      captureBar: !linesOnly,
       automaticUpdates: false,
     }),
   );
   app.setPath("userData", profile);
+  // Counts what the check along a stroke decided.
+  const looks = [];
+  const clickPatch = require("../app/click-patch");
+  const { strokeShows } = clickPatch;
+  clickPatch.strokeShows = (...pictures) => {
+    const shows = strokeShows(...pictures);
+    looks.push(shows);
+    return shows;
+  };
   const { submit, startBench } = require("../app/main");
   await app.whenReady();
   await wait(4000);
@@ -350,143 +362,166 @@ async function run() {
   };
 
   const places = await ask("places");
-  const mark = await task("mark", "mark the buttons", [
-    annotate([
-      {
-        kind: "circle",
-        target: { text: "Launch" },
-        color: "red",
-        label: "Press this next",
-      },
-      { kind: "arrow", target: { text: "Share" }, label: "Share is here" },
-    ]),
-  ]);
-  report(
-    "marks land on their buttons",
-    (mark.results.match(/is drawn at/g) || []).length === 2,
-    mark.results,
-  );
-  report(
-    "Scend stays visible to recorders while it looks",
-    !mark.seen.hidden,
-    mark.seen.hidden + " of " + mark.seen.looks,
-  );
-
-  const draw = await task("draw", "draw a rocket and how to launch it", [
-    annotate([
-      {
-        kind: "sketch",
-        target: { x: 560, y: 60, w: 180, h: 400 },
-        strokes: rocket,
-      },
-      {
-        kind: "diagram",
-        target: { x: 760, y: 60, w: 220, h: 700 },
-        nodes: [
-          { id: "a", text: "Fuel the rocket", shape: "round" },
-          { id: "b", text: "Weather clear?", shape: "diamond" },
-          { id: "c", text: "Launch", color: "green" },
-          { id: "d", text: "Wait a day" },
-        ],
-        links: [
-          ["a", "b"],
-          ["b", "c", "Yes"],
-          ["b", "d", "No"],
-          ["d", "b"],
-        ],
-      },
-    ]),
-  ]);
-  report(
-    "a picture and a flowchart are drawn",
-    (draw.results.match(/is drawn at/g) || []).length === 2,
-    draw.results,
-  );
-
-  const mock = await task(
-    "mockup",
-    "show me what a notes app could look like",
-    [
+  if (!linesOnly) {
+    const mark = await task("mark", "mark the buttons", [
       annotate([
         {
-          kind: "mockup",
-          title: "Notes",
-          color: "yellow",
-          target: { x: 120, y: 160, w: 760, h: 700 },
-          side: [{ type: "list", items: ["All notes", "Shared", "Trash"] }],
-          parts: [
-            { type: "heading", text: "Groceries for the weekend trip" },
-            {
-              type: "row",
-              parts: [
-                { type: "input", text: "Search" },
-                { type: "button", text: "New note" },
-              ],
-            },
-            { type: "tabs", items: ["Recent", "Pinned"] },
-            { type: "card", parts: [{ type: "image" }, "Mountain photos"] },
-            { type: "checkbox", text: "Keep on this computer" },
+          kind: "circle",
+          target: { text: "Launch" },
+          color: "red",
+          label: "Press this next",
+        },
+        { kind: "arrow", target: { text: "Share" }, label: "Share is here" },
+      ]),
+    ]);
+    report(
+      "marks land on their buttons",
+      (mark.results.match(/is drawn at/g) || []).length === 2,
+      mark.results,
+    );
+    report(
+      "Scend stays visible to recorders while it looks",
+      !mark.seen.hidden,
+      mark.seen.hidden + " of " + mark.seen.looks,
+    );
+
+    const draw = await task("draw", "draw a rocket and how to launch it", [
+      annotate([
+        {
+          kind: "sketch",
+          target: { x: 560, y: 60, w: 180, h: 400 },
+          strokes: rocket,
+        },
+        {
+          kind: "diagram",
+          target: { x: 760, y: 60, w: 220, h: 700 },
+          nodes: [
+            { id: "a", text: "Fuel the rocket", shape: "round" },
+            { id: "b", text: "Weather clear?", shape: "diamond" },
+            { id: "c", text: "Launch", color: "green" },
+            { id: "d", text: "Wait a day" },
+          ],
+          links: [
+            ["a", "b"],
+            ["b", "c", "Yes"],
+            ["b", "d", "No"],
+            ["d", "b"],
           ],
         },
       ]),
-    ],
-  );
-  report(
-    "a mock-up is drawn",
-    /mockup "[^"]+" is drawn at/.test(mock.results),
-    mock.results,
-  );
+    ]);
+    report(
+      "a picture and a flowchart are drawn",
+      (draw.results.match(/is drawn at/g) || []).length === 2,
+      draw.results,
+    );
 
-  const drag = await task("drag", "drag the box to the area", [
-    [
-      "plan",
-      { conditions: ["The box is in the area"], todo: ["Drag the box"] },
-    ],
-    [
-      "desktop",
-      {
-        steps: [
+    const mock = await task(
+      "mockup",
+      "show me what a notes app could look like",
+      [
+        annotate([
           {
-            action: "drag",
-            ...places.box,
-            toX: places.area.x,
-            toY: places.area.y,
+            kind: "mockup",
+            title: "Notes",
+            color: "yellow",
+            target: { x: 120, y: 160, w: 760, h: 700 },
+            side: [{ type: "list", items: ["All notes", "Shared", "Trash"] }],
+            parts: [
+              { type: "heading", text: "Groceries for the weekend trip" },
+              {
+                type: "row",
+                parts: [
+                  { type: "input", text: "Search" },
+                  { type: "button", text: "New note" },
+                ],
+              },
+              { type: "tabs", items: ["Recent", "Pinned"] },
+              { type: "card", parts: [{ type: "image" }, "Mountain photos"] },
+              { type: "checkbox", text: "Keep on this computer" },
+            ],
           },
-        ],
-      },
-    ],
-  ]);
-  report("the box is dragged", drag.seen.title === "dropped", drag.seen.title);
-  report("the finish check passes", drag.message === "Finished.", drag.message);
-  // The driver lifts the dragged window first. Scend must be back before a
-  // person sees it go: within about three frames.
-  report(
-    "Scend stays above the window it drags",
-    drag.seen.windows > 0 && drag.seen.longest <= 50,
-    `${drag.seen.under} of ${drag.seen.looks} looks, at most ${drag.seen.longest} ms ${JSON.stringify(drag.seen.below)}`,
-  );
-  report(
-    "Scend stays visible to recorders during a drag",
-    !drag.seen.hidden,
-    drag.seen.hidden + " of " + drag.seen.looks,
-  );
+        ]),
+      ],
+    );
+    report(
+      "a mock-up is drawn",
+      /mockup "[^"]+" is drawn at/.test(mock.results),
+      mock.results,
+    );
 
+    const drag = await task("drag", "drag the box to the area", [
+      [
+        "plan",
+        { conditions: ["The box is in the area"], todo: ["Drag the box"] },
+      ],
+      [
+        "desktop",
+        {
+          steps: [
+            {
+              action: "drag",
+              ...places.box,
+              toX: places.area.x,
+              toY: places.area.y,
+            },
+          ],
+        },
+      ],
+    ]);
+    report(
+      "the box is dragged",
+      drag.seen.title === "dropped",
+      drag.seen.title,
+    );
+    report(
+      "the finish check passes",
+      drag.message === "Finished.",
+      drag.message,
+    );
+    // The driver lifts the dragged window first. Scend must be back before a
+    // person sees it go: within about three frames.
+    report(
+      "Scend stays above the window it drags",
+      drag.seen.windows > 0 && drag.seen.longest <= 50,
+      `${drag.seen.under} of ${drag.seen.looks} looks, at most ${drag.seen.longest} ms ${JSON.stringify(drag.seen.below)}`,
+    );
+    report(
+      "Scend stays visible to recorders during a drag",
+      !drag.seen.hidden,
+      drag.seen.hidden + " of " + drag.seen.looks,
+    );
+  }
   const across = ([from, to]) => ({
     action: "drag",
     ...from,
     toX: to.x,
     toY: to.y,
   });
-  const thin = await task("thin", "draw two thin lines", [
-    ["plan", { conditions: ["Two lines"], todo: ["Draw the lines"] }],
-    ["desktop", { steps: places.lines.map(across) }],
-  ]);
-  report(
-    "thin lines are noticed",
-    thin.results.includes("The screen changed") &&
-      !/No visible change|skipped/.test(thin.results),
-    thin.results,
-  );
+  // With the agent cursor in the screenshots, each line is a task of its own.
+  // The cursor arriving near the next target can hold a second stroke, and
+  // the model then plans again. This is about noticing the line.
+  const rounds = linesOnly
+    ? places.lines.flat().map((line) => [line])
+    : places.lines.slice(0, 1);
+  for (const lines of rounds) {
+    const thin = await task("thin", "draw thin lines", [
+      ["plan", { conditions: ["The lines"], todo: ["Draw the lines"] }],
+      ["desktop", { steps: lines.map(across) }],
+    ]);
+    report(
+      "thin lines are noticed",
+      thin.results.includes("The screen changed") &&
+        !/No visible change|skipped|Nothing more was sent/.test(thin.results),
+      thin.results,
+    );
+    report(
+      "the look along the stroke found them",
+      looks.filter(Boolean).length === lines.length,
+      looks.join(),
+    );
+    looks.length = 0;
+  }
   const lost = await task("lost", "draw where nothing can be drawn", [
     ["plan", { conditions: ["A line"], todo: ["Draw the line"] }],
     ["desktop", { steps: [across(places.dead)] }],
@@ -495,6 +530,11 @@ async function run() {
     "a stroke that leaves only a dot is not taken for a line",
     lost.results.includes("No visible change"),
     lost.results,
+  );
+  report(
+    "the look along the stroke found no line",
+    looks.length > 0 && !looks.includes(true),
+    looks.join(),
   );
   child.disconnect();
   server.close();

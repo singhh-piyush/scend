@@ -13,7 +13,13 @@ const {
 
 // Compare the same patch of the proposed and current view. This catches a
 // moving target even when the app offers no usable accessibility metadata.
-const { noise, differs, changedElsewhere } = require("../click-patch");
+const {
+  noise,
+  differs,
+  changedElsewhere,
+  strokeRect,
+  strokeShows,
+} = require("../click-patch");
 function region(frame, step, marker, compare = false) {
   const image =
     typeof frame === "string" ? nativeImage.createFromDataURL(frame) : frame;
@@ -83,6 +89,24 @@ function patchMatches(old, current, step, field) {
   const first = a.toBitmap(),
     second = b.toBitmap();
   return !differs(first, second, noise(first.length / 4));
+}
+// Whether a stroke drew, from two whole screenshots without the agent cursor.
+function strokeDrawn(old, current, step) {
+  const [first, second] = [old, current].map((url) =>
+    nativeImage.createFromDataURL(url),
+  );
+  const size = first.getSize(),
+    other = second.getSize();
+  if (!size.width || !size.height) return false;
+  if (size.width !== other.width || size.height !== other.height) return false;
+  const display = { x: 0, y: 0, ...size };
+  const area = strokeRect(step, display);
+  const cut = (image) => ({
+    width: area.width,
+    height: area.height,
+    data: image.crop(area).toBitmap(),
+  });
+  return strokeShows(cut(first), cut(second), step, display);
 }
 // Whether more of the screen changed than the agent cursor can cover.
 function screenChanged(old, current) {
@@ -673,6 +697,7 @@ module.exports = {
   approve,
   ask,
   patchMatches,
+  strokeDrawn,
   screenChanged,
   settled,
   reviewing: () => !!pending,

@@ -16,7 +16,7 @@ Terra, the same day and without the thin line check, drew the house, the tree, t
 
 ## What went well
 
-- None of the 19 separate strokes was marked "Unconfirmed". They were thick shapes, so the old check would probably have noticed them too. The new check never had to decide.
+- None of the 19 separate strokes was marked "Unconfirmed". They were thick shapes, so the old check would probably have noticed them too. The new check did not run: "Show Scend in recordings" was on, which switched it off in this build.
 - The check after 30 steps saw progress, and the task went on.
 
 ## What went wrong

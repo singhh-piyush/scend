@@ -6,8 +6,9 @@ const {
   clickRect,
   differs,
   noise,
-  middle,
   samePatch,
+  sameEnds,
+  strokeRect,
   strokeShows,
 } = require("../app/click-patch");
 const { Guard } = require("../app/controls/guard");
@@ -153,7 +154,7 @@ const strokes = [
   ], // in the corner
 ];
 const shows = (step, before, after) => {
-  const area = clickRect(middle(step), display);
+  const area = strokeRect(step, display);
   return strokeShows(cut(before, area), cut(after, area), step, display);
 };
 
@@ -196,20 +197,21 @@ test("a stroke that drew nothing, or only a dot, isn't confirmed", () => {
 test("after a stroke the guard looks along it without the arrow", async () => {
   const [from, to] = strokes[0];
   const step = stroke(from, to);
-  const drag = async ({ after, patches = true }) => {
-    let clean = picture();
-    const area = clickRect(middle(step), display);
+  const drag = async ({ after, patches = true, ends = true }) => {
+    let clean = picture(),
+      sent = false;
+    const area = strokeRect(step, display);
     const looked = [];
     const guard = new Guard({
       access: { run: async () => null, close() {} },
       bounds: () => display,
       read: async () => "frame",
       clickPatch: async (at) => {
-        looked.push(clickRect(at, display));
+        looked.push(strokeRect(at, display));
         return patches ? cut(clean, area) : null;
       },
       // What the screenshot check says about the two ends.
-      patchMatches: () => true,
+      patchMatches: () => ends || !sent,
       screenChanged: () => false,
       approve: async () => true,
       delay: async () => {},
@@ -217,6 +219,7 @@ test("after a stroke the guard looks along it without the arrow", async () => {
     await guard.observe("frame");
     await guard.recheck({ frame: "frame" }, step, { check: async () => {} });
     clean = after;
+    sent = true;
     const text = await guard.after(step, true, true);
     for (const rect of looked) assert.deepEqual(rect, area);
     return { unverified: guard.unverified, text };
@@ -227,7 +230,70 @@ test("after a stroke the guard looks along it without the arrow", async () => {
   const lost = await drag({ after: picture() });
   assert.equal(lost.unverified, true);
   assert.match(lost.text, /No visible change/);
+  // The arrow arrives at the end in the screenshots. That is no line.
+  const arrived = await drag({ after: picture(), ends: false });
+  assert.equal(arrived.unverified, true);
+  // A shape changes its corners, not the path across it.
+  const [[x, y]] = strokes[0];
+  const box = await drag({ after: picture([x, y, 40, 3, 0]), ends: false });
+  assert.equal(box.unverified, false);
   // Where the arrow can't be left out, the check stays as it was.
   const without = { after: line(picture(), from, to), patches: false };
   assert.equal((await drag(without)).unverified, true);
+});
+
+test("without a separate picture the screenshots decide, if they leave the arrow out", async () => {
+  const step = stroke(...strokes[0]);
+  const after = async (frame, strokeDrawn) => {
+    let now = "before";
+    const guard = new Guard({
+      access: { run: async () => null, close() {} },
+      bounds: () => display,
+      read: async () => now,
+      patchMatches: () => true,
+      approve: async () => true,
+      delay: async () => {},
+      ...(strokeDrawn && { strokeDrawn }),
+    });
+    await guard.observe("before");
+    await guard.recheck({ frame: "before" }, step, { check: async () => {} });
+    now = frame;
+    await guard.after(step, true, true);
+    return guard.unverified;
+  };
+  const asked = [];
+  const drawn = (...args) => asked.push(args) > 0;
+  assert.equal(await after("after", drawn), false);
+  assert.deepEqual(asked, [["before", "after", step]]);
+  assert.equal(await after("after", () => false), true);
+  assert.equal(await after("after"), true, "the arrow may be in them");
+  // The same screenshot shows nothing new.
+  assert.equal(await after("before", drawn), true);
+  assert.equal(asked.length, 1);
+});
+
+test("strokes in one call wait for the cursor before the next baseline", async () => {
+  const step = stroke(...strokes[0]);
+  let clean = picture(),
+    now = "before";
+  const guard = new Guard({
+    access: { run: async () => null, close() {} },
+    bounds: () => display,
+    read: async () => now,
+    clickPatch: async () => cut(clean, strokeRect(step, display)),
+    patchMatches: (a, b) => a === b,
+    screenChanged: () => false,
+    approve: async () => true,
+    // The cursor arrives in the screenshots a moment after the line is drawn.
+    delay: async () => {
+      if (clean !== blank) now = "arrived";
+    },
+  });
+  const blank = clean;
+  await guard.observe("before");
+  await guard.recheck({ frame: "before" }, step, { check: async () => {} });
+  clean = line(picture(), ...strokes[0]);
+  await guard.after(step, true, true);
+  assert.equal(guard.unverified, false);
+  assert.equal(guard.observation.frame, "arrived");
 });
