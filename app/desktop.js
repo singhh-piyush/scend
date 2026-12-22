@@ -1,6 +1,7 @@
 const $ = (id) => document.getElementById(id);
 for (const [name, layer] of Object.entries(smallTide))
-  document.querySelector(".tide ." + name).setAttribute("d", layer.d);
+  for (const path of document.querySelectorAll(".tide ." + name))
+    path.setAttribute("d", layer.d);
 // Home's water: long, tall swells. Each layer repeats every `period`, so the
 // compositor can slide it by exactly one period and loop without a seam.
 $("sea").append(
@@ -46,6 +47,13 @@ function summaries() {
       auto: "Auto mode",
     }[prefs.reviewMode],
   );
+  $("homeKeys").replaceChildren(
+    ...(prefs.shortcut || "").split(" + ").map((key) => {
+      const kbd = document.createElement("kbd");
+      kbd.textContent = key;
+      return kbd;
+    }),
+  );
   iconText($("homeModel"), "cloud", model);
   $("homeModel").dataset.tip = tr("Change the model.");
   iconText(
@@ -70,65 +78,151 @@ function summaries() {
       : "Screenshots when needed",
   );
 }
-function renderTasks(entries, result, streaming = false) {
-  // The journal holds action names and timings only. Never show typed
-  // values, raw prompts, or control text in the session list.
-  const rows = entries.slice(0, 4).map((entry) => {
-    const row = document.createElement("div"),
-      name = document.createElement("span"),
-      by = document.createElement("small"),
-      meta = document.createElement("time");
-    const step = entry.steps[0]?.action;
-    const title =
-      {
-        click: "Click",
-        type: "Typing",
-        scroll: "Scroll",
-        label: "Label",
-        open: "Open",
-        launch: "Open",
-        copy_region: "Screenshot",
-        press: "Press",
-        line: "Drawing",
-        box: "Drawing",
-      }[step] || "Task";
-    name.textContent = tr(title);
-    by.textContent = tr(
-      names[entry.provider] ||
-        (entry.provider === "local" ? "Built-in commands" : entry.provider),
-    );
-    // A finished task needs no word. Anything else says how it ended.
-    const complete = entry.status === "Finished";
-    meta.textContent = [
-      !complete && tr(entry.status),
-      entry.elapsed != null &&
-        tr("{count} s", { count: Math.round(entry.elapsed / 100) / 10 }),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    row.className = "taskRow";
-    row.classList.toggle("complete", complete);
-    const kind = {
-      click: "click",
-      type: "keyboard",
-      press: "keyboard",
-      scroll: "scroll",
-      label: "label",
-      open: "window",
-      launch: "window",
-      copy_region: "picture",
-      line: "draw",
-      box: "draw",
-    }[step];
-    row.append(icon(kind || "steps"), name, by, meta);
-    return row;
+const actionNames = {
+  click: "Click",
+  double_click: "Click",
+  right_click: "Click",
+  type: "Type",
+  type_text: "Type",
+  press: "Press",
+  scroll: "Scroll",
+  drag: "Drag",
+  open: "Open",
+  launch: "Open",
+  launch_app: "Open",
+  visit: "Open",
+  label: "Label",
+  line: "Drawing",
+  box: "Drawing",
+  annotate: "Drawing",
+  copy_region: "Screenshot",
+};
+function actionName(action) {
+  if (Object.hasOwn(actionNames, action)) return tr(actionNames[action]);
+  const words = action.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+const seconds = (ms) =>
+  tr("{count} s", { count: Math.max(1, Math.round(ms / 100)) / 10 });
+// Today, Yesterday, or the date.
+function dayName(at) {
+  const day = (date) => new Date(date).setHours(0, 0, 0, 0);
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (day(at) === day(Date.now())) return tr("Today");
+  if (day(at) === day(yesterday)) return tr("Yesterday");
+  return new Date(at).toLocaleDateString(document.documentElement.lang, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
   });
-  $("tasks").replaceChildren(...rows);
-  const shown = previousReply;
-  showReply(result, streaming);
-  // Start a new answer at its first line, however long it is.
-  if (previousReply && previousReply !== shown)
-    $("answer").scrollIntoView({ block: "nearest" });
+}
+function element(tag, className, text = "") {
+  const node = document.createElement(tag);
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+// Built-in commands log no request, as it can hold typed text. Their first
+// action names them.
+function taskName({ request, steps }) {
+  return request || (steps.length ? actionName(steps[0].action) : tr("Task"));
+}
+// One finished task: its request, and its steps once opened.
+function taskItem(task) {
+  const item = element("details", "task"),
+    row = element("summary", "taskRow"),
+    name = element("b", "", taskName(task)),
+    // Statuses read "Stopped · Provider". The row keeps the first word.
+    [outcome] = task.status.split(" · "),
+    done = task.status === "Finished";
+  item.dataset.id = task.id;
+  name.dir = "auto";
+  const mark = icon(done ? "ready" : "problem");
+  if (done) mark.classList.add("good");
+  else if (task.status === "Check result") mark.classList.add("warn");
+  else if (task.status.includes(" · ")) mark.classList.add("bad");
+  row.append(
+    mark,
+    name,
+    element(
+      "time",
+      "",
+      done && task.elapsed != null ? seconds(task.elapsed) : tr(outcome),
+    ),
+  );
+  item.append(row);
+  item.ontoggle = () => {
+    if (!item.open || item.querySelector(".steps")) return;
+    const steps = element("ol", "steps");
+    for (const step of task.steps) {
+      const line = element("li", "", actionName(step.action));
+      const skipped = ["Skipped", "Preview"].includes(step.state);
+      line.append(
+        element(
+          "small",
+          "",
+          skipped
+            ? tr(step.state)
+            : step.duration != null
+              ? seconds(step.duration)
+              : "",
+        ),
+      );
+      steps.append(line);
+    }
+    const facts = [
+      new Date(task.at).toLocaleTimeString(document.documentElement.lang, {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      !done && tr(task.status),
+      task.elapsed != null && seconds(task.elapsed),
+      task.usd != null && "$" + task.usd.toFixed(3),
+    ];
+    row.after(
+      steps,
+      ...(task.hint ? [element("p", "hint", tr(task.hint))] : []),
+      element("p", "facts", facts.filter(Boolean).join(" · ")),
+    );
+  };
+  return item;
+}
+let listed = "";
+function renderTasks(tasks) {
+  // The day is part of it, so Today becomes Yesterday after midnight.
+  const key = [new Date().toDateString(), ...tasks.map((t) => t.id)].join();
+  if (key === listed) return;
+  listed = key;
+  // Keep open tasks open, and the answer in the page.
+  const kept = new Map(
+    [...$("tasks").querySelectorAll(".task")].map((item) => [
+      item.dataset.id,
+      item,
+    ]),
+  );
+  $("recent").append($("answer"));
+  const nodes = [];
+  let day;
+  for (const task of tasks) {
+    const name = dayName(task.at);
+    if (name !== day) nodes.push(element("h2", "day", (day = name)));
+    nodes.push(kept.get(task.id) || taskItem(task));
+  }
+  $("tasks").replaceChildren(...nodes);
+}
+// The answer isn't in the log. It belongs to the task that is running, or
+// else to the newest one, until Scend quits.
+function placeAnswer() {
+  const host = $("running").hidden
+    ? $("tasks").querySelector(".task") || $("recent")
+    : $("running");
+  if ($("answer").parentElement !== host) host.append($("answer"));
+}
+function openLatest() {
+  const item = $("tasks").querySelector(".task");
+  if (item) item.open = true;
+  $("recent").scrollTop = 0;
 }
 let latest = 0,
   previousReply = "",
@@ -161,15 +255,21 @@ function showStep(step) {
 $("editTask").onclick = () => scend.send("revise");
 async function listTasks() {
   const id = ++latest;
-  const { entries, result, step, editable, streaming } = await scend.invoke(
-    "activity",
-    "home",
-  );
+  const { tasks, running, working, result, step, editable, streaming } =
+    await scend.invoke("activity", "home");
   if (id !== latest) return;
+  $("homeTitle").textContent = tr(
+    running ? "Scend is working" : "Scend is ready",
+  );
+  $("launchText").textContent = tr(working ? "Show Scend" : "Launch Scend");
+  $("running").hidden = !running;
+  $("runningName").textContent = running?.request || tr("Task");
   $("editTask").hidden = !editable;
   showStep(step);
-  renderTasks(entries, result, streaming);
-  $("answer").setAttribute("aria-busy", String(streaming));
+  $("noTasks").hidden = !!(tasks.length || running);
+  renderTasks(tasks);
+  placeAnswer();
+  showReply(result, streaming);
 }
 $("answer").onclick = (e) => {
   const link = e.target.closest("a");
@@ -178,41 +278,28 @@ $("answer").onclick = (e) => {
   if (e.isTrusted) scend.invoke("replyLink", link.href).catch(fail);
 };
 function home() {
+  sentForModel = false;
   closeSettings();
   summaries();
   view("home");
-  listTasks().catch(fail);
-  $("task").focus();
+  const listed = listTasks().catch(fail);
+  focusLaunch();
+  return listed;
 }
-function updateSubmit() {
-  const text = !!$("task").value.trim();
-  $("micIcon").hidden = text;
-  $("sendIcon").hidden = !text;
-  $("submitTask").setAttribute("aria-label", tr(text ? "Run task" : "Speak"));
-  $("submitTask").dataset.tip = tr(
-    text ? "Or press Enter." : "Talk instead of typing.",
-  );
+// Enter launches at once. The ring waits until the person uses Tab.
+function focusLaunch() {
+  $("launch").focus({ preventScroll: true, focusVisible: false });
 }
-$("task").oninput = updateSubmit;
-$("ask").onsubmit = async (e) => {
-  e.preventDefault();
-  if ($("submitTask").disabled) return;
-  $("submitTask").disabled = true;
+$("launch").onclick = async () => {
+  if ($("launch").disabled) return;
+  $("launch").disabled = true;
   notice();
   try {
-    const request = $("task").value;
-    if (
-      (await scend.invoke("startTask", request)) &&
-      !$("home").hidden &&
-      $("task").value === request
-    ) {
-      $("task").value = "";
-      updateSubmit();
-    }
+    await scend.invoke("launch");
   } catch (error) {
     fail(error);
   } finally {
-    $("submitTask").disabled = false;
+    $("launch").disabled = false;
   }
 };
 $("navHome").onclick = home;
@@ -228,24 +315,27 @@ document.onkeydown = (e) => {
     } else if (!$("settings").hidden) home();
   }
 };
-async function navigate({ view: target, draft }) {
-  if (draft !== undefined) {
-    $("task").value = draft;
-    updateSubmit();
-  }
+// The bar opened the connection page, because a request needs a model.
+let sentForModel = false;
+async function navigate({ view: target }) {
   if (setupActive()) return;
   if (target === "resume" && !$("shell").hidden) {
     if (!$("home").hidden) {
       await listTasks();
-      $("task").focus();
+      focusLaunch();
     }
     return;
   }
   if (prefs.setupStep !== null || !prefs.onboarded) return openSettings(prefs);
   if (target === "settings") await openSettings(null, false, lastPage);
-  else if (target === "Model" || target === "Access")
+  else if (target === "Model" || target === "Access") {
     await openSettings(null, false, target);
-  else home();
+    sentForModel = target === "Model";
+  } else {
+    await home();
+    // The bar opens Home for the whole of a long answer.
+    if (target === "home") openLatest();
+  }
 }
 // Keep the logo's two wave phases continuous while the task state
 // changes. Reduced motion disables the animations in tokens.css.

@@ -27,7 +27,7 @@ const allowed = [
 
   "replyLink",
   "getKey",
-  "startTask",
+  "launch",
 ];
 contextBridge.exposeInMainWorld("scend", {
   on(fn) {

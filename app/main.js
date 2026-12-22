@@ -376,6 +376,8 @@ const {
 const journal = new Journal();
 // Local task logs (task-log.js). Written when a task ends; never sent.
 let taskLog;
+const logs = () =>
+  (taskLog ??= new TaskLog(path.join(app.getPath("userData"), "task-logs")));
 // This session's last model tasks, for "continue", "do that again" and
 // "undo that" (session-memory.js). In memory only: gone when Scend quits.
 const memory = new SessionMemory();
@@ -404,8 +406,7 @@ let benchRun = null;
 journal.onEnd = (task) => {
   desktop.send("tasks");
   try {
-    taskLog ??= new TaskLog(path.join(app.getPath("userData"), "task-logs"));
-    taskLog.write(task, {
+    logs().write(task, {
       request: resumedGoal || goal,
       model: modelSettings(config, providerEnv)[task.provider] || null,
       version: app.getVersion(),
@@ -973,24 +974,27 @@ ipcMain.handle("windows", async (event, id) => {
   }));
 });
 setupHandler("taskLogs", async (event, op) => {
-  taskLog ??= new TaskLog(path.join(app.getPath("userData"), "task-logs"));
   if (op === "clear") {
-    taskLog.clear();
+    logs().clear();
     taskStore().clear();
+    homeResult = "";
+    desktop.send("tasks");
   }
   if (op === "open") {
-    require("node:fs").mkdirSync(taskLog.dir, { recursive: true });
-    const failure = await shell.openPath(taskLog.dir);
+    require("node:fs").mkdirSync(logs().dir, { recursive: true });
+    const failure = await shell.openPath(logs().dir);
     if (failure) throw Error("Couldn’t open the folder.");
   }
-  return { count: taskLog.count() };
+  return { count: logs().count() };
 });
 ipcMain.handle("activity", (event, op) => {
   if (!desktop.owns(event) && !(fromBar(event) && op === false))
     throw Error("Invalid sender");
   if (op === "home")
     return {
-      entries: journal.entries,
+      tasks: logs().recent(),
+      running: journal.active && { request: resumedGoal || goal },
+      working: busy || voice || reviewing(),
       result: homeResult,
       step: currentStep,
       editable: !!goal && busy && !reviewing(),
@@ -1681,10 +1685,10 @@ function settleDrag() {
   pill = draggedPill(display.workArea, bounds, pillRect);
   position();
 }
-function openDesktop(view = "resume", draft) {
+function openDesktop(view = "resume") {
   if (waylandOnly || mcpMode) return show();
   if (reviewing()) return;
-  desktop.open(view, draft);
+  desktop.open(view);
 }
 function isScendWindow(handle) {
   return (
@@ -1957,21 +1961,6 @@ function clearOverlay() {
   if (overlay && !overlay.isDestroyed()) {
     overlay.hide();
     overlay.webContents.send("clear");
-  }
-}
-// A task sent from the app: its window has closed the normal way, and the
-// pill pops up with a light round its edge. The pill stays clear until it can
-// show the task, not its empty box.
-async function arrive(start) {
-  ui("arrive", true);
-  try {
-    await show();
-    const work = Promise.resolve(start());
-    await Promise.race([work, delay(80)]);
-    ui("arrive", false);
-    await work;
-  } finally {
-    ui("arrive", false);
   }
 }
 let narration;
@@ -3947,33 +3936,31 @@ ipcMain.handle("settings", (event) => {
   if (!fromBar(event) && !desktop.owns(event)) throw Error("Invalid sender");
   return settings();
 });
-ipcMain.on("openDesktop", (event, view, draft) => {
+ipcMain.on("openDesktop", (event, view) => {
   if (fromBar(event) && ["home", "settings", "Model", "Access"].includes(view))
-    openDesktop(view, typeof draft === "string" ? draft : undefined);
+    openDesktop(view);
 });
 ipcMain.on("desktopReady", (event) => {
   if (desktop.owns(event)) desktop.loaded();
 });
-setupHandler("startTask", async (event, request) => {
-  if (
-    !desktop.focused() ||
-    typeof request !== "string" ||
-    !barReady ||
-    busy ||
-    voice ||
-    reviewing() ||
-    studio.running()
-  )
-    throw Error("Stop the current task first.");
-  if (!request.trim() && !configured()) {
-    desktop.send("view", { view: "Model" });
-    return false;
-  }
-  // Hide before activating the bar, so focus and input can return to
-  // the user's previous application through the normal release path.
+// Launch on Home: the window closes the normal way, then the pill pops up with
+// a light round its edge, ready for a request.
+setupHandler("launch", async () => {
+  if (!desktop.focused() || !barReady) return;
+  const working = busy || voice || reviewing() || studio.running();
+  // Hide first, so focus can return to the person's previous application.
   await desktop.leave();
-  await arrive(() => (request.trim() ? submit(null, request) : ui("startMic")));
-  return true;
+  if (working) {
+    // Only show it. Focus stays with the app the task is working in.
+    if (!reviewing() && !visibility?.parked) bar.showInactive();
+    return;
+  }
+  ui("arrive", true);
+  try {
+    await show();
+  } finally {
+    ui("arrive", false);
+  }
 });
 ipcMain.handle("replyLink", async (event, href) => {
   if (

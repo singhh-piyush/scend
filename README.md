@@ -49,7 +49,7 @@ npm start
 ## Quick start
 
 1. Choose **Skip for now** and continue past **Voice**. Keep **Ask for risky actions**, then choose **Start** on the **Ready** screen.
-2. In **Home**, type `open downloads` and press **Enter**. File Explorer opens your Downloads folder. This works without an account or a model.
+2. In **Home**, choose **Launch Scend**. Type `open downloads` in the bar and press **Enter**. File Explorer opens your Downloads folder. This works without an account or a model.
 3. Use the shortcut shown during setup (usually **Ctrl+Space**) to open the bar in another app. Try `scroll down` on a long page.
 4. To use voice or ask about the screen, choose a connection in **Settings → Model** and check **Settings → Voice**. Try asking “Where is the export button?”
 

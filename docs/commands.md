@@ -59,4 +59,4 @@ Run a workflow by name and supply any requested values at replay. Use placeholde
 
 Use `screenshot` to put an image on the clipboard. Existing clipboard contents may be replaced. A recording saves locally. Review the target area and close private windows first. The agent pointer shows where an action is headed. Use **Stop** if the pointer moves toward the wrong target.
 
-Turn on **Simulate actions** to inspect the first proposed batch without sending input. Use **Change request** to revise an active text or transcribed request. Longer results are available in the app's **Home** view.
+Turn on **Simulate actions** to inspect the first proposed batch without sending input. Use **Change request** to revise an active text or transcribed request. **Home** lists your recent tasks. Open the newest one to read a long result in full.

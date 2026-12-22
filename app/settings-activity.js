@@ -100,7 +100,6 @@ function renderActivity({ simulation, entries, scope, windowSupport }) {
     if (task.hint) line(row, "p", task.hint);
     if (!task.steps.length) line(row, "p", "No desktop input.");
   }
-  renderTasks(entries);
 }
 async function refreshActivity(op) {
   taskLogs();

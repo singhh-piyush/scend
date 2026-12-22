@@ -1,5 +1,5 @@
 // The app window on a real Windows desktop: the title bar buttons over the
-// panel, the red Auto mode marks, and the pill popping up for a task, at any
+// panel, the red Auto mode marks, and the pill popping up on Launch, at any
 // display scale. Uses a temporary profile. Never sends input or calls a model.
 //
 //   node scripts/start.js scripts/check-app-window.js [scale]
@@ -251,11 +251,6 @@ app
     console.log("Window buttons and red Auto mode marks passed at", scale);
 
     await run(desktop, "refreshActivity(true).then(home)");
-    const send = (text) =>
-      run(
-        desktop,
-        `$("task").value = ${JSON.stringify(text)}; $("ask").requestSubmit()`,
-      );
     // The window that holds replies, built the way the app builds it. Real
     // replies need a model.
     const reply = new BrowserWindow({
@@ -289,8 +284,7 @@ app
         look();
       })()`,
     );
-    const box = await run(bar, "$('bar').offsetWidth");
-    await send("visit https://example.com/");
+    await run(desktop, '$("launch").click()');
     await until("the app to hide", () => !desktop.isVisible());
     await until("the pill", () => bar.isVisible());
     await until("the light round the pill", () =>
@@ -311,12 +305,11 @@ app
           !document.querySelector("#edge rect").getAnimations().length`,
       ),
     );
-    // It shows at its full size at once: never as the wide box it starts
-    // from, and never smaller than it ends up.
+    // It shows at its full size at once.
     const sizes = await run(bar, "seenSizes");
-    const [, height] = sizes.at(-1);
+    const [width, height] = sizes.at(-1);
     assert(
-      sizes.every(([w, h]) => w < box - 20 && h >= height),
+      sizes.every(([w, h]) => w === width && h === height),
       "The pill changed size: " + JSON.stringify(sizes),
     );
     assert.equal(desktop.getOpacity(), 1, "The window can show again");

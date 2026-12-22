@@ -1,6 +1,21 @@
 const korean = {
-  "Give Scend a task and see recent ones.":
-    "Scend에게 작업을 맡기고 최근 작업을 봅니다.",
+  "Open Scend and see recent tasks.": "Scend를 열고 최근 작업을 봅니다.",
+  "Closes this window and opens Scend at the top of the screen.":
+    "이 창을 닫고 화면 위쪽에 Scend를 엽니다.",
+  "Scend is ready": "Scend가 준비됐습니다",
+  "Scend is working": "Scend가 작업 중입니다",
+  "Launch Scend": "Scend 실행",
+  "Show Scend": "Scend 표시",
+  "Nothing yet. Tasks show here once Scend has done one.":
+    "아직 없습니다. Scend가 작업을 마치면 여기에 표시됩니다.",
+  Today: "오늘",
+  Yesterday: "어제",
+  Running: "진행 중",
+  Cancelled: "취소됨",
+  Interrupted: "중단됨",
+  Revised: "요청 변경됨",
+  Skipped: "건너뜀",
+  Preview: "미리보기",
   "Search every setting at once.": "모든 설정을 한 번에 검색합니다.",
   "The model that sees your screen and plans.":
     "화면을 보고 계획을 세우는 모델입니다.",
@@ -14,7 +29,6 @@ const korean = {
   "Opens in its own window.": "별도 창에서 열립니다.",
   "Closes Scend and stops any task.":
     "Scend를 닫고 진행 중인 작업을 중지합니다.",
-  "Talk instead of typing.": "입력 대신 말로 하세요.",
   "Opens the provider’s page in your browser.":
     "브라우저에서 제공업체 페이지를 엽니다.",
   "Forgets the saved key once you use this connection.":
@@ -68,7 +82,6 @@ const korean = {
     "Scend를 다시 시작한 뒤 다시 테스트하세요.",
   "Change the model.": "모델을 변경합니다.",
   "Change when Scend asks.": "Scend가 묻는 시점을 변경합니다.",
-  "Or press Enter.": "또는 Enter를 누르세요.",
   "Hold {shortcut} to talk": "{shortcut} 키를 누른 채 말하기",
   "The mic is on only while you hold it. A short press still opens the bar.":
     "누르고 있는 동안에만 마이크가 켜집니다. 짧게 누르면 전처럼 바가 열립니다.",
@@ -117,7 +130,6 @@ const korean = {
     "이 컴퓨터에서 답변을 읽습니다. 클라우드 음성을 쓰려면 먼저 ‘모델’에서 Gemini 또는 OpenAI API 키를 저장하세요.",
   "Not checked yet": "아직 확인하지 않음",
   Home: "홈",
-  "What should Scend do?": "Scend에게 무엇을 맡길까요?",
   Open: "열기",
   "Connect a model": "모델 연결",
   "Scend needs one to see the screen and plan.":
@@ -846,8 +858,23 @@ const korean = {
 };
 
 const simplifiedChinese = {
-  "Give Scend a task and see recent ones.":
-    "给 Scend 布置任务，查看最近的任务。",
+  "Open Scend and see recent tasks.": "打开 Scend，查看最近的任务。",
+  "Closes this window and opens Scend at the top of the screen.":
+    "关闭此窗口，并在屏幕顶部打开 Scend。",
+  "Scend is ready": "Scend 已就绪",
+  "Scend is working": "Scend 正在工作",
+  "Launch Scend": "启动 Scend",
+  "Show Scend": "显示 Scend",
+  "Nothing yet. Tasks show here once Scend has done one.":
+    "暂无任务。Scend 完成任务后会显示在这里。",
+  Today: "今天",
+  Yesterday: "昨天",
+  Running: "进行中",
+  Cancelled: "已取消",
+  Interrupted: "已中断",
+  Revised: "已修改",
+  Skipped: "已跳过",
+  Preview: "预览",
   "Search every setting at once.": "一次搜索所有设置。",
   "The model that sees your screen and plans.": "查看屏幕并制定计划的模型。",
   "Language, listening and spoken replies.": "语言、聆听和语音回复。",
@@ -857,7 +884,6 @@ const simplifiedChinese = {
   "Startup, updates and task logs.": "启动、更新和任务日志。",
   "Opens in its own window.": "在单独的窗口中打开。",
   "Closes Scend and stops any task.": "关闭 Scend 并停止所有任务。",
-  "Talk instead of typing.": "用说话代替打字。",
   "Opens the provider’s page in your browser.": "在浏览器中打开提供商页面。",
   "Forgets the saved key once you use this connection.":
     "使用此连接后会删除已保存的密钥。",
@@ -906,7 +932,6 @@ const simplifiedChinese = {
   "Restart Scend, then test again.": "请重启 Scend，然后重新测试。",
   "Change the model.": "更改模型。",
   "Change when Scend asks.": "更改 Scend 何时询问。",
-  "Or press Enter.": "或按 Enter。",
   "Hold {shortcut} to talk": "按住 {shortcut} 说话",
   "The mic is on only while you hold it. A short press still opens the bar.":
     "只有按住时麦克风才开启。短按仍会打开输入栏。",
@@ -954,7 +979,6 @@ const simplifiedChinese = {
     "在这台电脑上朗读回复。要使用云端语音，请先在“模型”中保存 Gemini 或 OpenAI API 密钥。",
   "Not checked yet": "尚未检查",
   Home: "主页",
-  "What should Scend do?": "想让 Scend 做什么？",
   Open: "打开",
   "Connect a model": "连接模型",
   "Scend needs one to see the screen and plan.":
@@ -1704,7 +1728,23 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
-  "Give Scend a task and see recent ones.": "交給 Scend 任務，查看最近的任務。",
+  "Open Scend and see recent tasks.": "開啟 Scend，查看最近的任務。",
+  "Closes this window and opens Scend at the top of the screen.":
+    "關閉此視窗，並在螢幕頂端開啟 Scend。",
+  "Scend is ready": "Scend 已就緒",
+  "Scend is working": "Scend 正在工作",
+  "Launch Scend": "啟動 Scend",
+  "Show Scend": "顯示 Scend",
+  "Nothing yet. Tasks show here once Scend has done one.":
+    "尚無任務。Scend 完成任務後會顯示在這裡。",
+  Today: "今天",
+  Yesterday: "昨天",
+  Running: "進行中",
+  Cancelled: "已取消",
+  Interrupted: "已中斷",
+  Revised: "已修改",
+  Skipped: "已略過",
+  Preview: "預覽",
   "Search every setting at once.": "一次搜尋所有設定。",
   "The model that sees your screen and plans.": "查看螢幕並制定計畫的模型。",
   "Language, listening and spoken replies.": "語言、聆聽與語音回覆。",
@@ -1714,7 +1754,6 @@ const traditionalChinese = {
   "Startup, updates and task logs.": "啟動、更新與任務記錄。",
   "Opens in its own window.": "在獨立視窗中開啟。",
   "Closes Scend and stops any task.": "關閉 Scend 並停止所有任務。",
-  "Talk instead of typing.": "用說話代替打字。",
   "Opens the provider’s page in your browser.": "在瀏覽器中開啟供應商頁面。",
   "Forgets the saved key once you use this connection.":
     "使用此連線後會刪除已儲存的金鑰。",
@@ -1763,7 +1802,6 @@ const traditionalChinese = {
   "Restart Scend, then test again.": "請重新啟動 Scend，然後重新測試。",
   "Change the model.": "變更模型。",
   "Change when Scend asks.": "變更 Scend 何時詢問。",
-  "Or press Enter.": "或按 Enter。",
   "Hold {shortcut} to talk": "按住 {shortcut} 說話",
   "The mic is on only while you hold it. A short press still opens the bar.":
     "只有按住時麥克風才會開啟。短按仍會打開輸入列。",
@@ -1811,7 +1849,6 @@ const traditionalChinese = {
     "在這台電腦上朗讀回覆。要使用雲端語音，請先在「模型」中儲存 Gemini 或 OpenAI API 金鑰。",
   "Not checked yet": "尚未檢查",
   Home: "首頁",
-  "What should Scend do?": "想讓 Scend 做什麼？",
   Open: "開啟",
   "Connect a model": "連接模型",
   "Scend needs one to see the screen and plan.":

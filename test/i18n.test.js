@@ -16,7 +16,8 @@ test("Home and setup labels have Korean and both Chinese translations", () => {
   for (const locale of ["ko", "zh-Hans", "zh-Hant"])
     for (const label of [
       "Home",
-      "What should Scend do?",
+      "Scend is ready",
+      "Launch Scend",
       "Find a setting",
       "Control",
       "Look",

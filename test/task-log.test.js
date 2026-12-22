@@ -55,6 +55,44 @@ test("old logs are pruned and clear removes only task logs", (t) => {
   assert.deepEqual(fs.readdirSync(dir), ["notes.txt"]);
 });
 
+test("recent tasks come newest first and skip damaged files", (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scend-log-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const log = new TaskLog(dir);
+  assert.deepEqual(log.recent(), []);
+  const at = Date.UTC(2026, 11, 22, 9);
+  for (const [i, request] of ["first", "second", "third"].entries()) {
+    const task = { ...finished(new Journal()), at: at + i * 1000, usd: 0.5 };
+    log.write(task, { request });
+  }
+  fs.writeFileSync(
+    path.join(dir, "task-20261222-100000-000-abcd.jsonl"),
+    '{"type":"task","at":"2026-12-22T10:00:00.000Z"}\n{"type":"st',
+  );
+  const recent = log.recent();
+  assert.deepEqual(
+    recent.map((task) => task.request),
+    ["third", "second", "first"],
+  );
+  assert.equal(recent[0].status, "Finished");
+  assert.equal(recent[0].at, at + 2000);
+  assert.equal(recent[0].usd, 0.5);
+  assert.deepEqual(
+    recent[0].steps.map((s) => [s.action, s.state]),
+    [
+      ["launch", "Sent"],
+      ["type", "Unconfirmed"],
+    ],
+  );
+  assert.deepEqual(
+    log.recent(2).map((task) => task.request),
+    ["third"],
+    "The damaged file counts, but isn't shown",
+  );
+  log.clear();
+  assert.deepEqual(log.recent(), []);
+});
+
 test("the journal reports each finished task once", () => {
   const journal = new Journal();
   const ended = [];
