@@ -27,7 +27,8 @@ async function run() {
     );
   };
 
-  let shown = "nothing";
+  let shown = "nothing",
+    said = "Finished.";
   const calls = [
     ["plan", { conditions: ["The list is on screen"], todo: ["Write it"] }],
     // Asks for a far wider block than the words need.
@@ -40,7 +41,7 @@ async function run() {
     // What Scend answered to the text it was asked to show.
     const told = body.messages?.findLast((m) => m.role === "tool")?.content;
     if (told) shown = JSON.stringify(told);
-    let message = { role: "assistant", content: "Finished." };
+    let message = { role: "assistant", content: said };
     if (!body.tools)
       message.content = JSON.stringify({
         verdicts: [{ met: true, evidence: "stand-in" }],
@@ -265,6 +266,60 @@ async function run() {
         [before, after].every((s) => Math.abs(s.tops[0] - s.bottom - 10) <= 2),
       JSON.stringify({ before, after }),
     );
+
+    // A long answer over a page of text opens beside it, once.
+    await inBar('input.value="";input.oninput()');
+    const area = screen.getPrimaryDisplay().workArea;
+    const column = Math.round(area.width * 0.5);
+    const page = new BrowserWindow({
+      ...area,
+      frame: false,
+      show: false,
+      backgroundColor: "#ffffff",
+    });
+    await page.loadURL(
+      "data:text/html," +
+        encodeURIComponent(
+          `<body style="margin:0;overflow:hidden;font:16px/1.5 sans-serif"><div style="width:${column}px;margin:0 auto">${"The boats left at first light with post and coal. ".repeat(300)}</div>`,
+        ),
+    );
+    page.showInactive();
+    await wait(800);
+    const reply = async (text, ask) => {
+      said = text;
+      const done = new Promise((resolve) =>
+        bench.events.once("answer", resolve),
+      );
+      submit(null, ask);
+      await Promise.race([done, wait(30000)]);
+      await wait(2800);
+      const [box] = JSON.parse(
+        await inLayer(
+          'JSON.stringify([...document.querySelectorAll(".block")].map((el) => el.getBoundingClientRect()))',
+        ),
+      );
+      return box;
+    };
+    const middle = area.x + area.width / 2 - layer.getBounds().x;
+    const long = await reply(
+      "Three boats run in winter. The first leaves at 07:30, the second at 12:15 and the last at 17:40. Tickets you already bought stay valid, but be at the pier early.",
+      "when do the boats leave?",
+    );
+    await picture("long-answer-beside-text");
+    report(
+      "a long answer opens beside the text",
+      Boolean(long) &&
+        (long.left >= middle + column / 2 || long.right <= middle - column / 2),
+      JSON.stringify({ long, middle, column }),
+    );
+    const short = await reply("At 07:30.", "and the first one?");
+    await picture("short-answer-over-text");
+    report(
+      "a short answer stays under the bar",
+      Boolean(short) && Math.abs((short.left + short.right) / 2 - middle) < 4,
+      JSON.stringify({ short, middle }),
+    );
+    page.destroy();
   }
   server.close();
   app.exit(failed ? 1 : 0);
