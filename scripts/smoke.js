@@ -366,7 +366,7 @@ app
     const full = desktop.getContentSize();
     desktop.setContentSize(360, 480);
     await check(
-      'innerWidth<=361 && $("ask").scrollWidth<=$("ask").clientWidth && $("navigation").scrollWidth<=$("navigation").clientWidth',
+      'innerWidth<=361 && $("launch").scrollWidth<=$("launch").clientWidth && $("navigation").scrollWidth<=$("navigation").clientWidth',
     );
     for (const tab of ["Voice", "Access", "Instructions", "Advanced"]) {
       await run(`$("tab${tab}").click()`);
@@ -404,10 +404,16 @@ app
       await check('!prefs.configured && prefs.reviewMode==="' + value + '"');
       await run('$("navHome").click()');
     }
-    await run('$("task").value="label Hello";$("ask").requestSubmit()');
+    // Launch closes the window and opens the bar, ready to type.
+    assert(await run('!$("noTasks").hidden && !$("tasks").children.length'));
+    await run('$("launch").click()');
     run = onBar;
+    await check(
+      'document.activeElement===input && !$("bar").classList.contains("arriving")',
+    );
+    assert(!desktop.isVisible() && bar.isVisible());
+    await run('scend.send("command","label Hello")');
     await check('message==="Done"');
-    assert(!desktop.isVisible());
     bar.hide();
     secondLaunch([], false);
     run = onDesktop;
@@ -415,15 +421,14 @@ app
     await preview("session");
     assert(
       await run(
-        '$("tasks").querySelector(".complete") && !$("tasks").textContent.includes("Hello")',
+        '$("noTasks").hidden && $("tasks").querySelector(".taskRow b").textContent==="Label" && !$("tasks").textContent.includes("Hello") && !!$("tasks").querySelector(".day")',
       ),
     );
-    await run('$("task").value="What is this?";$("ask").requestSubmit()');
+    await run('$("tasks").querySelector("summary").click()');
     await check(
-      '!$("settings").hidden && page==="Model" && $("task").value==="What is this?"',
+      '$("tasks").querySelector(".steps li")?.textContent.startsWith("Label") && !!$("tasks").querySelector(".facts")',
     );
-    await run('$("navHome").click()');
-    await check('$("task").value==="What is this?"');
+    await preview("task");
     // Find shows the matching rows from every section.
     await run('$("tabFind").click()');
     await check('page==="Find" && document.activeElement===$("findText")');
@@ -478,7 +483,7 @@ app
     );
     await run("listTasks()");
     await check(
-      '!$("answer").hidden && $("answer").textContent.includes("Nothing executed")',
+      '!!$("answer").closest(".task") && !$("answer").hidden && $("answer").textContent.includes("Nothing executed")',
     );
     await run("refreshActivity(false)");
     {
@@ -1212,7 +1217,7 @@ app
     await send("What is this?");
     await check('$("prompt").value==="What is this?"');
     run = onDesktop;
-    await check('!$("settings").hidden && $("task").value==="What is this?"');
+    await check('!$("settings").hidden && page==="Model"');
     assert.equal(await run('$("pointerMode").value'), "controller");
     for (const id of ["studio", "minicpm", "ollama"]) {
       await run('$("provider").value="' + id + '";loadProvider()');
@@ -1251,7 +1256,7 @@ app
     // After skipping setup, a model-only request opens the connection page.
     await check('!setupActive() && page==="Model"');
     await run("save()");
-    await check('$("settings").hidden');
+    await check('$("settings").hidden && !$("home").hidden');
     desktop.hide();
     run = onBar;
     assert.equal(
@@ -1377,8 +1382,9 @@ app
     );
     run = onDesktop;
     await check('!$("settings").hidden && $("home").hidden');
-    await run("home()");
-    await wait(150);
+    // The bar opens Home on the newest task, which holds the answer.
+    await run('navigate({view:"home"})');
+    await check('$("answer").closest(".task")?.open');
     const richReply =
       "Found [two documents](https://example.com/search?q=report).\n\n- **Monday** — First report\n- **Tuesday** — Second report\n\nUse `open downloads`.";
     await run("showReply(" + JSON.stringify(richReply) + ")");
@@ -1406,7 +1412,7 @@ app
 
     await run('showReply("مرحبا ".repeat(500),true)');
     await check(
-      '$("answer").scrollWidth<=$("answer").clientWidth+1 && $("home").firstElementChild.scrollHeight>$("home").firstElementChild.clientHeight',
+      '$("answer").scrollWidth<=$("answer").clientWidth+1 && $("recent").scrollHeight>$("recent").clientHeight && !$("recent").contains($("homeTitle"))',
     );
     desktop.close();
     await wait(300);
@@ -1628,7 +1634,7 @@ app
     }
     // Use real settings IPC in this isolated profile. No custom server is contacted.
     run = onDesktop;
-    await run('$("task").value="";openSettings()');
+    await run("openSettings()");
     await run('$("provider").value="custom";loadProvider()');
     await run(
       '$("model").value="@org/vision+local";$("autoListen").checked=true;save(false)',

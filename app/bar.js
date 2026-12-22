@@ -708,7 +708,7 @@ scend.on("ui", async (name, data, token) => {
     case "setup":
       input.value = data;
       leave();
-      openSettings("Model", data);
+      openSettings("Model");
       break;
     case "reconnect":
       openSettings("Model");

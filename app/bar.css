@@ -126,7 +126,7 @@
   transition-duration: 110ms;
   transition-timing-function: ease;
 }
-/* .arriving: a task sent from the app isn't ready to show yet. */
+/* .arriving: launched from the app, whose window is still closing. */
 :is(#bar.away, #bar.arriving) {
   opacity: 0;
   transition: none;

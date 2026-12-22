@@ -36,6 +36,9 @@
   --desktop-line: light-dark(#e9e9e9, #1a1a1a);
   --desktop-field: light-dark(#fafafa, #121212);
   --quit: light-dark(#b92323, #ff5a52);
+  /* Results: passed, and needs you. --quit marks a failure. */
+  --good: light-dark(#1a7f37, #3fb950);
+  --warn: light-dark(#8a5a00, #e3a62f);
   /* The app window: a ground, an inset panel (--desktop) and cards on it. */
   --desktop-ground: light-dark(#ededed, #141414);
   --desktop-here: light-dark(#ffffff, #1e1e1e);

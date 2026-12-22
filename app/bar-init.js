@@ -14,8 +14,8 @@ function applyPreferences(saved) {
 
   displayModel(saved.provider, saved.models[saved.provider]);
 }
-function openSettings(view = "settings", draft) {
-  scend.send("openDesktop", view, draft);
+function openSettings(view = "settings") {
+  scend.send("openDesktop", view);
 }
 
 scend

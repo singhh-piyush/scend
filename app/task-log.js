@@ -19,6 +19,8 @@ class TaskLog {
   constructor(dir, { keep = 500 } = {}) {
     this.dir = dir;
     this.keep = keep;
+    // Files never change once written, so each is read once.
+    this.read = new Map();
   }
   files() {
     try {
@@ -83,6 +85,47 @@ class TaskLog {
     );
     this.prune();
     return file;
+  }
+  // The newest tasks first, as Home shows them.
+  recent(count = 30) {
+    const names = this.files().slice(-count).reverse();
+    for (const name of this.read.keys())
+      if (!names.includes(name)) this.read.delete(name);
+    for (const name of names)
+      if (!this.read.has(name)) this.read.set(name, this.summary(name));
+    return names.map((name) => this.read.get(name)).filter(Boolean);
+  }
+  // Null for a file that was cut short or edited.
+  summary(name) {
+    try {
+      const lines = fs
+        .readFileSync(path.join(this.dir, name), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line));
+      const task = lines.find((l) => l.type === "task");
+      const end = lines.find((l) => l.type === "end");
+      const at = Date.parse(task.at);
+      if (!end || Number.isNaN(at)) return null;
+      return {
+        id: name,
+        at,
+        request: String(task.request || ""),
+        status: String(end.status || ""),
+        hint: String(end.hint || ""),
+        elapsed: end.elapsedMs,
+        usd: end.usd,
+        steps: lines
+          .filter((l) => l.type === "step")
+          .map((l) => ({
+            action: String(l.action),
+            state: String(l.state),
+            duration: l.durationMs,
+          })),
+      };
+    } catch {
+      return null;
+    }
   }
   prune() {
     const files = this.files();

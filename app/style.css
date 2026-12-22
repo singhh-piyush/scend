@@ -62,6 +62,7 @@ button:hover {
   color: var(--bg);
 }
 .primary:hover {
+  background: var(--fg);
   color: var(--bg);
   opacity: 0.88;
 }

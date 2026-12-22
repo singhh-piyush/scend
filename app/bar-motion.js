@@ -342,7 +342,6 @@ function barMotion(bar, send) {
     activity.inert = input || !show || review;
     bar.classList.toggle("visible", show);
     fit();
-    if (ready && !input) reveal();
     queue();
   }
   // Hold each item at its previous centre as the row reflows. Animate
@@ -466,26 +465,16 @@ function barMotion(bar, send) {
   // light runs once round its edge.
   // A task sent from the app. The pill stays clear until it shows that task:
   // the box it starts from is wider, and would be seen shrinking.
-  let arriving = false,
-    ready = false,
-    revealTimer;
+  let arriving = false;
+  // Launched from the app: clear until its window has closed.
   function arrive(wait) {
     if (wait) {
-      ready = false;
-      clearTimeout(revealTimer);
       arriving = true;
       bar.classList.add("arriving");
       return;
     }
-    if (!arriving || ready) return;
-    ready = true;
-    // A task that never started leaves the box, which must come back.
-    revealTimer = setTimeout(reveal, 600);
-    if (state !== "input") reveal();
-  }
-  function reveal() {
-    clearTimeout(revealTimer);
-    arriving = ready = false;
+    if (!arriving) return;
+    arriving = false;
     bar.classList.remove("arriving");
     if (!visible || covered) return;
     steady = performance.now() + 450;
