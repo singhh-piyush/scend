@@ -282,10 +282,9 @@ async function run() {
       JSON.stringify({ before, after }),
     );
 
-    // A long answer over a page of text opens beside it, once.
+    // A long answer over text steps aside a little, or stays at the bar.
     await inBar('input.value="";input.oninput()');
     const area = screen.getPrimaryDisplay().workArea;
-    // The runner is 1024 px wide: this leaves room for the narrowest answer.
     const column = Math.round(area.width * 0.4);
     const page = new BrowserWindow({
       ...area,
@@ -296,7 +295,7 @@ async function run() {
     await page.loadURL(
       "data:text/html," +
         encodeURIComponent(
-          `<body style="margin:0;overflow:hidden;font:16px/1.5 sans-serif"><div style="width:${column}px;margin:0 auto">${"The boats left at first light with post and coal. ".repeat(300)}</div>`,
+          `<body style="margin:0;overflow:hidden;font:16px/1.5 sans-serif"><div style="width:${column}px;">${"The boats left at first light with post and coal. ".repeat(300)}</div>`,
         ),
     );
     page.showInactive();
@@ -317,22 +316,35 @@ async function run() {
       return box;
     };
     const middle = area.x + area.width / 2 - layer.getBounds().x;
-    const long = await reply(
-      "Three boats run in winter. The first leaves at 07:30, the second at 12:15 and the last at 17:40. Tickets you already bought stay valid, but be at the pier early.",
-      "when do the boats leave?",
-    );
-    await picture("long-answer-beside-text");
+    const boats =
+      "Three boats run in winter. The first leaves at 07:30, the second at 12:15 and the last at 17:40. Tickets you already bought stay valid, but be at the pier early.";
+    const centre = (box) => (box.left + box.right) / 2 - middle;
+    const long = await reply(boats, "when do the boats leave?");
+    await picture("long-answer-steps-aside");
     report(
-      "a long answer opens beside the text",
+      "a long answer steps aside, close to the bar",
       Boolean(long) &&
-        (long.left >= middle + column / 2 || long.right <= middle - column / 2),
+        long.left >= area.x - layer.getBounds().x + column &&
+        Math.abs(centre(long)) <= 240,
       JSON.stringify({ long, middle, column }),
+    );
+    // Empty only at the far right: too far to go.
+    await page.webContents.executeJavaScript(
+      `document.querySelector("div").style.width = "${Math.round(area.width * 0.7)}px"`,
+    );
+    await wait(300);
+    const kept = await reply(boats, "and tomorrow?");
+    await picture("long-answer-at-the-bar");
+    report(
+      "a long answer stays at the bar when no spot is close",
+      Boolean(kept) && Math.abs(centre(kept)) < 4,
+      JSON.stringify({ kept, middle }),
     );
     const short = await reply("At 07:30.", "and the first one?");
     await picture("short-answer-over-text");
     report(
       "a short answer stays under the bar",
-      Boolean(short) && Math.abs((short.left + short.right) / 2 - middle) < 4,
+      Boolean(short) && Math.abs(centre(short)) < 4,
       JSON.stringify({ short, middle }),
     );
     page.destroy();

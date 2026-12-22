@@ -3113,8 +3113,8 @@ async function showReply(message, always = false) {
   replyGoes = null;
   const request = ++answers;
   // A few lines stay at the bar, whatever is there. A longer answer needs a
-  // look at the screen first, to find an empty spot if it would cover
-  // something. Without one in time it goes to the bar too.
+  // look at the screen first: if it would cover something, it steps aside to
+  // an empty spot close to the bar. Without one in time it goes to the bar too.
   const short = brief(text);
   const picture = short ? null : await screenPicture(400);
   if (request !== answers || busy || win.isDestroyed()) return;
@@ -3123,7 +3123,7 @@ async function showReply(message, always = false) {
   const view = {
     ...narrator.reply(text, at, probe),
     zone: cardsArea(area),
-    ...(picture && { picture, ...replyRoom() }),
+    ...(picture && { picture, room: replyRoom() }),
   };
   const placed = drawing.ask(win.webContents, "narrate", view);
   narrateShown();
@@ -3140,10 +3140,11 @@ async function showReply(message, always = false) {
       },
       landed.tone,
     );
-  // A short answer that covers something goes by itself. In recordings mode
-  // it would be in this picture itself, so there it stays.
-  if (!short || recordable()) return;
-  const under = await screenPicture(3000);
+  // An answer that covers something goes by itself once there was time to read
+  // it. A picture taken now has the answer itself in it in recordings mode,
+  // so without an earlier one it stays there.
+  if (!picture && recordable()) return;
+  const under = picture || (await screenPicture(3000));
   if (!under || request !== answers || busy) return;
   if (!quiet.look(under, area.width).empty(box))
     replyGoes = { since: Date.now(), stays: readingTime(text) };
@@ -3180,29 +3181,14 @@ async function screenPicture(most) {
     .catch(() => null);
   return Promise.race([look, delay(most).then(() => null)]);
 }
-// The part of the screen an answer may use (not the taskbar), and what the
-// person is busy with: around the mouse, and the corner where a maximized
-// window has its buttons.
+// The part of the screen an answer may use: not the taskbar.
 function replyRoom() {
   const { bounds, workArea } = shared();
-  const p = screen.getCursorScreenPoint();
-  const room = {
+  return {
     x: workArea.x - bounds.x,
     y: workArea.y - bounds.y,
     width: workArea.width,
     height: workArea.height,
-  };
-  return {
-    room,
-    focus: [
-      {
-        x: p.x - bounds.x - 60,
-        y: p.y - bounds.y - 60,
-        width: 120,
-        height: 120,
-      },
-      { x: room.x + room.width - 150, y: room.y, width: 150, height: 40 },
-    ],
   };
 }
 // Where the answer hangs, and the part of the screen it covers.

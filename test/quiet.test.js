@@ -39,16 +39,33 @@ test("an answer stays at the bar when nothing is there", () => {
   );
 });
 
-test("a long answer goes beside a column of text, on light and dark", () => {
-  const column = { x: 300, y: 50, width: 640, height: 660 };
+test("a long answer steps aside a little, on light and dark", () => {
+  const text = { x: 0, y: 50, width: 560, height: 660 };
   for (const back of [255, 0]) {
-    const at = find(page([column], back), sizes, home, screen);
+    const at = find(page([text], back), sizes, home, screen);
     const box = { ...sizes[at.size], x: at.x, y: at.y };
-    assert.equal(over(box, column), false);
-    assert.ok(box.x >= 0 && box.x + box.width <= 1280);
-    // Only the narrower version fits there.
-    assert.equal(at.size, 1);
+    assert.equal(over(box, text), false);
+    assert.ok(Math.abs(box.x + box.width / 2 - home.x) <= 240);
+    assert.equal(box.y, home.y);
   }
+  // A header under the bar: just below it.
+  const header = { x: 0, y: 50, width: 1280, height: 60 };
+  const low = find(page([header]), sizes, home, screen);
+  assert.ok(low.y > 110 && low.y <= 200);
+});
+
+test("it never goes to a far corner", () => {
+  // Empty only at the sides, or only at the bottom: it stays at the bar.
+  for (const text of [
+    { x: 300, y: 50, width: 640, height: 660 },
+    { x: 0, y: 0, width: 1280, height: 450 },
+    { x: 0, y: 0, width: 1280, height: 720 },
+  ])
+    assert.equal(find(page([text]), sizes, home, screen), null);
+  // The same at a bar on the lower edge.
+  const top = { x: 0, y: 260, width: 1280, height: 460 };
+  const low = { x: 640, y: 660, above: true };
+  assert.equal(find(page([top]), sizes, low, screen), null);
 });
 
 test("one word at the edge counts, a thin line doesn't", () => {
@@ -61,39 +78,12 @@ test("one word at the edge counts, a thin line doesn't", () => {
   assert.equal(line.empty({ x: 300, y: 90, width: 400, height: 140 }), true);
 });
 
-test("it never covers the bar or a mark", () => {
-  const text = { x: 300, y: 50, width: 640, height: 660 };
-  const mark = { x: 960, y: 0, width: 320, height: 720 };
+test("it never covers a mark", () => {
+  const text = { x: 0, y: 50, width: 560, height: 660 };
+  const mark = { x: 580, y: 50, width: 700, height: 60 };
   const at = find(page([text]), sizes, home, screen, { avoid: [mark] });
   assert.equal(over({ ...sizes[at.size], ...at }, mark), false);
-  assert.ok(at.x < 300);
-});
-
-test("on a full screen it moves only to a much emptier part, off the mouse", () => {
-  const full = { x: 0, y: 0, width: 1280, height: 720 };
-  assert.equal(find(page([full]), sizes, home, screen), null);
-  // A corner with only a few words.
-  const part = page([
-    { x: 0, y: 0, width: 1280, height: 520 },
-    { x: 0, y: 520, width: 640, height: 200 },
-    { x: 640, y: 600, width: 640, height: 10 },
-  ]);
-  const at = find(part, sizes, home, screen);
-  assert.ok(at.y > 500 && at.x > 600);
-  const mouse = { x: 640, y: 520, width: 640, height: 200 };
-  const away = find(part, sizes, home, screen, { focus: [mouse] });
-  assert.ok(!away || !over({ ...sizes[away.size], ...away }, mouse));
-});
-
-test("it keeps off the taskbar", () => {
-  const room = { x: 0, y: 0, width: 1280, height: 672 };
-  const at = find(
-    page([{ x: 0, y: 0, width: 1280, height: 470 }]),
-    sizes,
-    home,
-    room,
-  );
-  assert.ok(at.y + sizes[at.size].height <= 672);
+  assert.ok(at.y >= 110);
 });
 
 test("brightness works for both byte orders", () => {
