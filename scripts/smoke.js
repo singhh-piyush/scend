@@ -1986,7 +1986,8 @@ app
       await check('voice && $("state").textContent==="Listening"');
       await run('status("Listening…")');
       await check(
-        'bar.dataset.state === "listening" && !$("activity").inert && !$("response") && $("state").clientWidth >= $("state").scrollWidth && [...$("details").children].filter((e)=>e.offsetWidth).length===1 && $("stop").getBoundingClientRect().right <= bar.getBoundingClientRect().right',
+        // The lines stand in for the word, which stays for screen readers.
+        'bar.dataset.state === "listening" && !$("activity").inert && !$("response") && $("lines").offsetWidth>0 && $("state").classList.contains("unseen") && $("state").textContent==="Listening" && [...$("details").children].filter((e)=>e.offsetWidth && e.id!=="state").length===1 && $("stop").getBoundingClientRect().right <= bar.getBoundingClientRect().right',
       );
       if (provider === "gemini")
         await capturePointing(bar, "listening", "#stop", "#bar");
