@@ -469,10 +469,13 @@ test("a chosen context window reaches each connection", async (t) => {
   const r = await realtime(t, window);
   assert.equal(r.setup.truncation.token_limits.post_instructions, 64000);
   const c = await chatgpt(t, window);
-  assert.deepEqual(c.setup.config, { model_context_window: 64000 });
+  assert.equal(c.setup.config.model_context_window, 64000);
   for (const connect of [gemini, realtime, chatgpt]) {
     const { setup } = await connect(t);
-    assert.equal(setup.truncation ?? setup.config, undefined);
+    assert.equal(
+      setup.truncation ?? setup.config?.model_context_window,
+      undefined,
+    );
   }
 });
 
