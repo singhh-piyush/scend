@@ -50,7 +50,9 @@ test("truncated JSON text never reaches the final answer or history", async () =
   await client.ask("Summarize this page");
   assert.deepEqual(answers, []);
   assert.deepEqual(client.history, []);
-  assert.deepEqual(errors, ["The model sent an invalid response."]);
+  assert.deepEqual(errors, [
+    "Custom gateway reached its reply limit. Try a smaller request.",
+  ]);
 });
 
 function toolResponse(args, finish_reason) {
@@ -96,7 +98,9 @@ test("a truncated JSON tool reply cannot dispatch actions or capture a follow-up
   await client.ask("Show more of this article");
   assert.deepEqual(actions, []);
   assert.equal(frames, 1);
-  assert.deepEqual(errors, ["The model sent an invalid response."]);
+  assert.deepEqual(errors, [
+    "Custom gateway reached its reply limit. Try a smaller request.",
+  ]);
 });
 
 test("closed ChatCompletions client ignores late ask() and duplicate fail()", async () => {
@@ -290,7 +294,7 @@ test("an interrupted gateway stream reports an incomplete reply and discards the
 test("a stream that outlasts the request deadline reports a timeout", async () => {
   const errors = [];
   const client = makeClient(async () => {
-    // The 90-second request signal aborts the body read with this reason.
+    // The request signal aborts the body read with this reason.
     const body = new ReadableStream({
       start(controller) {
         controller.enqueue(new TextEncoder().encode(": waiting\n\n"));
@@ -684,6 +688,106 @@ test("a custom gateway streams, says what is written, and falls back once", asyn
   const refused = await run(() => new Response("no", { status: 401 }));
   assert.deepEqual(refused.asked, [true]);
   assert.equal(refused.errors.length, 1);
+});
+
+test("a reply has time while it keeps arriving, and its second try starts afresh", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise(setImmediate);
+  };
+  const line = (delta, finish_reason = null) =>
+    new TextEncoder().encode(
+      "data: " +
+        JSON.stringify({ choices: [{ delta, finish_reason }] }) +
+        "\n\n",
+    );
+  const start = () => {
+    const errors = [],
+      answers = [],
+      streams = [];
+    const client = makeClient(async (url, { signal }) => {
+      if (streams.length === 1 && client.second) return client.second(signal);
+      let body;
+      const stream = new ReadableStream({ start: (c) => (body = c) });
+      signal.addEventListener("abort", () => body.error(signal.reason));
+      streams.push(body);
+      return new Response(stream, {
+        headers: { "content-type": "text/event-stream" },
+      });
+    }, errors);
+    client.done = (answer) => answers.push(answer);
+    return { client, errors, answers, streams };
+  };
+  // Four minutes of steady writing.
+  const long = start();
+  const asked = long.client.ask("Describe this");
+  await settle();
+  for (let i = 0; i < 8; i++) {
+    long.streams[0].enqueue(line({ content: "a" }));
+    await settle();
+    t.mock.timers.tick(30000);
+  }
+  long.streams[0].enqueue(line({ content: "b" }, "stop"));
+  await settle();
+  t.mock.timers.tick(300); // no token counts follow
+  await asked;
+  assert.deepEqual(long.errors, []);
+  assert.deepEqual(long.answers, ["aaaaaaaab"]);
+  // A minute of silence.
+  const quiet = start();
+  const waiting = quiet.client.ask("Describe this");
+  await settle();
+  quiet.streams[0].enqueue(line({ content: "a" }));
+  await settle();
+  t.mock.timers.tick(60000);
+  await waiting;
+  assert.deepEqual(quiet.errors, ["Custom gateway timed out. Try again."]);
+  // Unreadable after 80 s, then a whole reply that takes 80 s more.
+  const again = start();
+  again.client.second = (signal) =>
+    new Promise((resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason));
+      setTimeout(
+        () =>
+          resolve(
+            Response.json({ choices: [{ message: { content: "Whole" } }] }),
+          ),
+        80000,
+      );
+    });
+  const both = again.client.ask("Describe this");
+  await settle();
+  t.mock.timers.tick(40000);
+  again.streams[0].enqueue(line({ content: "a" }));
+  await settle();
+  t.mock.timers.tick(40000);
+  again.streams[0].enqueue(line({ content: "b" }, "tool_calls"));
+  await settle();
+  t.mock.timers.tick(80000);
+  await both;
+  assert.deepEqual(again.errors, []);
+  assert.deepEqual(again.answers, ["Whole"]);
+});
+
+test("a reply cut off at the length limit says so and isn't asked for twice", async () => {
+  let calls = 0;
+  const errors = [];
+  const client = makeClient(async () => {
+    calls++;
+    return new Response(
+      "data: " +
+        JSON.stringify({
+          choices: [{ delta: { content: "Half" }, finish_reason: "length" }],
+        }) +
+        "\n\n",
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  }, errors);
+  await client.ask("Describe this");
+  assert.equal(calls, 1);
+  assert.deepEqual(errors, [
+    "Custom gateway reached its reply limit. Try a smaller request.",
+  ]);
 });
 
 test("a streamed Fireworks reply keeps every call, its token counts and its times", async () => {

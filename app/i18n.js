@@ -382,6 +382,8 @@ const korean = {
     "알아듣지 못했습니다. 다시 말하거나 입력하세요.",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 응답이 중간에 끊겼습니다. 연결을 확인하세요.",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 답변이 길이 한도에 도달했습니다. 더 작게 나누어 요청하세요.",
   Listening: "듣는 중",
   Working: "작업 중",
   Failed: "실패",
@@ -1126,6 +1128,8 @@ const simplifiedChinese = {
   "Didn’t catch that. Try again or type it.": "没听清。请再说一次或直接输入。",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 的回复中断了。请检查网络连接。",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 的回复达到了长度上限。请缩小请求范围。",
   Listening: "正在监听",
   Working: "正在处理",
   Failed: "失败",
@@ -1916,6 +1920,8 @@ const traditionalChinese = {
     "沒聽清楚。請再說一次或直接輸入。",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 的回覆中斷了。請檢查網路連線。",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 的回覆達到長度上限。請縮小請求範圍。",
   Listening: "正在聆聽",
   Working: "正在處理",
   Failed: "失敗",

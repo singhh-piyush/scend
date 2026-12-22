@@ -276,6 +276,20 @@ app
     desktop.focus();
     await wait(400);
     // The window closes, then the pill pops up with a light round its edge.
+    await run(
+      bar,
+      `(() => {
+        const pill = document.getElementById("bar");
+        window.seenSizes = [];
+        const look = () => {
+          if (+getComputedStyle(pill).opacity > 0)
+            seenSizes.push([pill.offsetWidth, pill.offsetHeight]);
+          requestAnimationFrame(look);
+        };
+        look();
+      })()`,
+    );
+    const box = await run(bar, "$('bar').offsetWidth");
     await send("visit https://example.com/");
     await until("the app to hide", () => !desktop.isVisible());
     await until("the pill", () => bar.isVisible());
@@ -296,6 +310,14 @@ app
         `getComputedStyle(document.getElementById("bar")).opacity === "1" &&
           !document.querySelector("#edge rect").getAnimations().length`,
       ),
+    );
+    // It shows at its full size at once: never as the wide box it starts
+    // from, and never smaller than it ends up.
+    const sizes = await run(bar, "seenSizes");
+    const [, height] = sizes.at(-1);
+    assert(
+      sizes.every(([w, h]) => w < box - 20 && h >= height),
+      "The pill changed size: " + JSON.stringify(sizes),
     );
     assert.equal(desktop.getOpacity(), 1, "The window can show again");
     console.log("The app closes and the pill pops up at", scale);

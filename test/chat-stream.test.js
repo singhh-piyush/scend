@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { readMessage } = require("../app/chat-stream");
+const { readMessage, CutOffError } = require("../app/chat-stream");
 const { OpenRouter } = require("../app/openrouter");
 const { Vercel } = require("../app/vercel");
 
@@ -58,9 +58,9 @@ test("JSON answers require a successful finish when the gateway reports one", as
     { choices: [{ ...choice, error: "private" }] },
     { choices: [{ ...choice, message: { ...message, error: "private" } }] },
     { choices: [{ ...choice, message: { ...message, tool_calls: {} } }] },
-    ...["length", "content_filter", "tool_calls", "error", null].map(
-      (finish_reason) => ({ choices: [{ ...choice, finish_reason }] }),
-    ),
+    ...["content_filter", "tool_calls", "error", null].map((finish_reason) => ({
+      choices: [{ ...choice, finish_reason }],
+    })),
   ])
     await assert.rejects(readMessage(Response.json(result)), {
       message: "The model sent an invalid response.",
@@ -88,9 +88,9 @@ test("JSON tool replies respect the finish reason and preserve gateway metadata"
     { choices: [{ ...choice, message: { ...message, function_call: {} } }] },
     { choices: [{ ...choice, message: { ...message, refusal: "private" } }] },
     { choices: [{ ...choice, message: { ...message, role: "user" } }] },
-    ...["length", "content_filter", "stop", "error", null].map(
-      (finish_reason) => ({ choices: [{ ...choice, finish_reason }] }),
-    ),
+    ...["content_filter", "stop", "error", null].map((finish_reason) => ({
+      choices: [{ ...choice, finish_reason }],
+    })),
   ])
     await assert.rejects(readMessage(Response.json(result)), {
       message: "The model sent an invalid response.",
@@ -306,6 +306,47 @@ test("an aborted stream read preserves the request deadline", async () => {
   deadline.abort(new DOMException("deadline", "TimeoutError"));
   await assert.rejects(reading, { name: "TimeoutError" });
   assert.equal(response.body.locked, false);
+});
+
+test("a reply cut off at the length limit is never used, streamed or whole", async () => {
+  for (const message of [
+    { role: "assistant", content: "Half" },
+    { role: "assistant", ...calls(tool(args)) },
+  ])
+    await assert.rejects(
+      readMessage(
+        Response.json({ choices: [{ message, finish_reason: "length" }] }),
+      ),
+      CutOffError,
+    );
+  const stream = streaming();
+  const read = readMessage(stream.response);
+  stream.send(delta({ content: "Half" }, "length"));
+  await assert.rejects(read, CutOffError);
+});
+
+test("a long reply passes, however much its events are wrapped", async () => {
+  const wrap = "x".repeat(300);
+  const line = (delta, finish_reason = null) =>
+    "data: " +
+    JSON.stringify({ id: "1", wrap, choices: [{ delta, finish_reason }] }) +
+    "\n\n";
+  const body =
+    line({ content: "a" }).repeat(9000) + line({ content: "b" }, "stop");
+  assert(body.length > 3 * 1024 * 1024);
+  let pieces = 0;
+  const message = await readMessage(
+    new Response(body, { headers }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    0,
+    () => pieces++,
+  );
+  assert.equal(message.content, "a".repeat(9000) + "b");
+  assert(pieces > 0);
 });
 
 test("oversized streams stop before buffering an unterminated event", async () => {
