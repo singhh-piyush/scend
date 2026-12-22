@@ -39,7 +39,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--fg);
-  font: 400 1.0625rem/1.6 var(--font);
+  font: 400 1rem/1.6 var(--font);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -169,7 +169,7 @@ a:hover {
   padding: 0.6rem 1.4rem;
   border-radius: 999px;
   font-weight: 600;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   text-decoration: none;
   background: var(--fg);
   color: var(--bg);
@@ -199,7 +199,7 @@ a:hover {
   justify-content: center;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin-top: 1.75rem;
+  margin-top: 2rem;
 }
 
 kbd,
@@ -216,19 +216,19 @@ code {
 
 /* Sections */
 section {
-  padding: clamp(5rem, 12vw, 9rem) 0 0;
+  padding: clamp(6rem, 14vw, 11rem) 0 0;
 }
 h2 {
   margin: 0;
-  font-size: clamp(2rem, 5vw, 3.5rem);
-  line-height: 1.05;
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+  line-height: 1.1;
   letter-spacing: -0.035em;
   font-weight: 700;
   text-wrap: balance;
 }
 h3 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -236,7 +236,7 @@ h3 {
 /* ───────────── Hero ───────────── */
 .hero {
   position: relative;
-  padding-top: clamp(2.5rem, 6vw, 4.5rem);
+  padding-top: clamp(3rem, 7vw, 5.25rem);
   overflow: hidden;
   isolation: isolate;
 }
@@ -280,8 +280,8 @@ h3 {
 }
 .hero h1 {
   margin: 0 auto;
-  font-size: clamp(2.75rem, 7.5vw, 5.25rem);
-  line-height: 0.98;
+  font-size: clamp(2.5rem, 6vw, 4.25rem);
+  line-height: 1;
   letter-spacing: -0.045em;
   font-weight: 700;
   text-wrap: balance;
@@ -295,9 +295,9 @@ h3 {
   box-decoration-break: clone;
 }
 .hero .lede {
-  margin: 1.1rem auto 0;
+  margin: 1.25rem auto 0;
   color: var(--muted);
-  font-size: clamp(1.125rem, 2.4vw, 1.375rem);
+  font-size: clamp(1.0625rem, 2vw, 1.1875rem);
 }
 
 /* The 3D stage. main.js scales the fixed-size scene to fit. */
@@ -1278,7 +1278,7 @@ h3 {
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin-top: 1.5rem;
 }
 .tries button {
   font: inherit;
@@ -1337,8 +1337,8 @@ h3 {
 }
 .bento {
   display: grid;
-  gap: 1rem;
-  margin-top: clamp(2rem, 5vw, 3.5rem);
+  gap: clamp(1rem, 1.6vw, 1.25rem);
+  margin-top: clamp(2.5rem, 6vw, 4.5rem);
 }
 @media (min-width: 44rem) {
   .bento {
@@ -1383,7 +1383,7 @@ h3 {
   border-color: var(--edge);
 }
 .tile p {
-  margin: 0.4rem 0 0;
+  margin: 0.5rem 0 0;
   color: var(--muted);
   font-size: 0.9375rem;
 }
@@ -1392,7 +1392,7 @@ h3 {
   display: grid;
   place-items: center;
   min-height: 11rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.5rem;
   border-radius: 0.9rem;
   background:
     radial-gradient(circle at 50% 120%, #ffffff12, transparent 60%), #070707;
@@ -1663,7 +1663,7 @@ h3 {
 .lanes {
   display: grid;
   gap: 1rem;
-  margin-top: clamp(2rem, 5vw, 3.5rem);
+  margin-top: clamp(2.5rem, 6vw, 4.5rem);
   align-items: stretch;
 }
 @media (min-width: 52rem) {
@@ -1736,7 +1736,7 @@ h3 {
   }
 }
 .note {
-  margin: 1.5rem auto 0;
+  margin: 2rem auto 0;
   max-width: 40rem;
   text-align: center;
   color: var(--muted);
@@ -1748,7 +1748,7 @@ h3 {
 
 /* ───────────── Download ───────────── */
 #download {
-  padding-bottom: clamp(5rem, 12vw, 9rem);
+  padding-bottom: clamp(6rem, 14vw, 11rem);
 }
 .get {
   position: relative;
@@ -1767,13 +1767,13 @@ h3 {
   pointer-events: none;
 }
 .get > p {
-  margin: 0.75rem auto 0;
+  margin: 1rem auto 0;
   color: var(--muted);
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
 .get .fine {
   max-width: 34rem;
-  margin-top: 1.25rem;
+  margin-top: 1.5rem;
   font-size: 0.875rem;
 }
 .tide-pill {
@@ -1869,18 +1869,18 @@ pre.cmd code {
 /* Prose pages (privacy, 404) */
 .prose {
   max-width: 44rem;
-  padding-top: clamp(3rem, 8vw, 5rem);
-  padding-bottom: clamp(3rem, 8vw, 5rem);
+  padding-top: clamp(3.5rem, 9vw, 6.5rem);
+  padding-bottom: clamp(4rem, 10vw, 7rem);
 }
 .prose h1 {
   margin: 0;
-  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  font-size: clamp(2rem, 4vw, 2.75rem);
   line-height: 1.1;
   letter-spacing: -0.03em;
 }
 .prose h2 {
-  margin: 2.5rem 0 0;
-  font-size: 1.375rem;
+  margin: 3rem 0 0;
+  font-size: 1.25rem;
   line-height: 1.3;
   letter-spacing: -0.01em;
   font-weight: 650;
@@ -1891,7 +1891,7 @@ pre.cmd code {
 }
 .prose .lede {
   color: var(--muted);
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
 }
 
 /* Entrances */
@@ -2009,7 +2009,6 @@ pre.cmd code {
   }
   .hero .actions .button {
     padding: 0.6rem 1rem;
-    font-size: 0.9375rem;
     white-space: nowrap;
   }
   .stage {
