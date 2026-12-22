@@ -17,10 +17,10 @@ On supported Windows builds, choose a model under **Settings → Voice → Speec
 | Model         | Download | Words wrong | Time per command | Languages   |
 | ------------- | -------- | ----------- | ---------------- | ----------- |
 | Parakeet      | 681 MB   | 17 %        | 0.2 s            | 25 European |
-| Whisper Small | 488 MB   | 27 %        | 3.7 s            | about 100   |
-| Whisper Base  | 148 MB   | 36 %        | 1.1 s            | about 100   |
+| Whisper Small | 488 MB   | 27 %        | 2.9 s            | about 100   |
+| Whisper Base  | 148 MB   | 36 %        | 0.8 s            | about 100   |
 
-Measured on 22 December 2026 with 72 English commands from the [SLURP](https://github.com/pswietojanski/slurp) test set, recorded away from the microphone, on a 4-core cloud computer without a graphics card. Your times will differ. Parakeet uses about 1 GB of memory while Scend runs. It answers at the Whisper address below, so everything here about Whisper is true for it too. `npm run test:speech -- <folder>` downloads it and reads a recorded sentence.
+Measured on 22 December 2026 with 72 English commands from the [SLURP](https://github.com/pswietojanski/slurp) test set, recorded away from the microphone, on a 4-core cloud computer without a graphics card, with 4 threads each. Your times will differ. Parakeet uses about 1 GB of memory while Scend runs. It answers at the Whisper address below, so everything here about Whisper is true for it too. `npm run test:speech -- <folder>` downloads it and reads a recorded sentence.
 You can also start a supported Whisper server yourself at the local address below.
 
 Choose a connection that supports local Whisper and click **Refresh**. Look for **Whisper ready**. The refresh checks service health without opening the mic. Pick a supported speech language or use **Automatic**, grant microphone access, and try “scroll down” in a test window. OpenRouter models marked **Voice input** receive clips directly. Use a different model if you want Whisper to handle transcription.
