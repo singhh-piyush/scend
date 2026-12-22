@@ -762,7 +762,9 @@
     '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg>';
   document.body.append(close);
   let shown = null; // { id, box } of the drawing with the X
-  close.onclick = (event) => {
+  // Not onclick: while the bar has the keyboard, Windows gives this window
+  // only the release of a click.
+  close.onpointerup = (event) => {
     if (event.isTrusted && shown) scend.send("annotate:close", shown.id);
   };
   const within = (b, p, by = 0) =>

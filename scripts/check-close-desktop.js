@@ -355,6 +355,16 @@ async function run() {
     await wait(200);
     await debug("on x " + name, spot);
     const under = hand.under(spot);
+    if (under === "bar.html") {
+      const b = pageOf("bar.html").getBounds();
+      console.log(
+        "DEBUG bar over X " +
+          JSON.stringify(spot) +
+          (await pageOf("bar.html").webContents.executeJavaScript(
+            `(() => { const r = document.getElementById("bar").getBoundingClientRect(); const e = document.elementFromPoint(${spot.x - b.x}, ${spot.y - b.y}); return JSON.stringify([r.x, r.y, r.width, r.height, e?.id, e?.className?.baseVal ?? e?.className]); })()`,
+          )),
+      );
+    }
     const style = hand.style(layer);
     await picture("on-x " + name.replace(/\W+/g, "-"));
     hand.down(spot);
