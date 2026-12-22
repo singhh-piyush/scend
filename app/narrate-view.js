@@ -3,7 +3,8 @@
 // leaves the same way. The background is as wide as the longest line. While
 // no task runs, hovering a block shows a close button (main lets the window
 // take the mouse only then). Main (app/narrate.js) decides what may be
-// shown; this only draws it, as plain text.
+// shown; this only draws it. Simple Markdown (app/markdown.js) shows as bold,
+// italic and code words and as list items, always set as text.
 const MOVE = "cubic-bezier(0.16, 1, 0.3, 1)";
 const BASE = 17; // px, the normal text size; the padding scales with it
 const AUTO_WIDTH = 420; // the widest block at the normal size, when the model gives no width
@@ -42,6 +43,130 @@ function wrap(text, max, measure) {
     lines.push(line.trimEnd());
   }
   return lines;
+}
+
+// The same for Markdown (app/markdown.js): `paras` from markdown.parse, and
+// `width` measures a line's segments, [{ text, style }]. A list item's
+// marker hangs: its later lines start under its words. Each line is
+// { segs, indent }, with the indent in px. Plain text breaks exactly where
+// wrap() breaks it.
+const MARK = 8; // a list item's marker
+// The class of a segment's span (app/narrate.css).
+function classOf(style) {
+  return [
+    [1, "b"],
+    [2, "i"],
+    [4, "c"],
+    [MARK, "mk"],
+  ]
+    .filter(([flag]) => style & flag)
+    .map(([, name]) => name)
+    .join(" ");
+}
+function wrapRich(paras, max, width) {
+  const lines = [];
+  for (const p of paras) {
+    const mark = p.marker ? [{ text: p.marker + " ", style: MARK }] : [];
+    const nest = p.depth ? width([{ text: "• ", style: MARK }]) : 0;
+    const hang = nest + (mark.length ? width(mark) : 0);
+    const room = Math.max(1, max - hang);
+    const pieces = [];
+    for (const word of segWords(p.runs)) {
+      if (width(segTrim(word)) <= room) {
+        pieces.push(word);
+        continue;
+      }
+      let part = [];
+      for (const seg of word)
+        for (const ch of seg.text) {
+          const next = segJoin(part, [{ text: ch, style: seg.style }]);
+          if (part.length && width(next) > room) {
+            pieces.push(part);
+            part = [{ text: ch, style: seg.style }];
+          } else part = next;
+        }
+      if (part.length) pieces.push(part);
+    }
+    let line = [],
+      first = true;
+    const push = () => {
+      lines.push({
+        segs: first ? segJoin(mark, segTrim(line)) : segTrim(line),
+        indent: first ? nest : hang,
+      });
+      first = false;
+    };
+    for (const piece of pieces) {
+      if (line.length && width(segTrim(segJoin(line, piece))) > room) {
+        push();
+        line = piece;
+      } else line = segJoin(line, piece);
+    }
+    push();
+  }
+  return lines;
+}
+// Words with the space after them, as segments: a word can change style
+// in the middle ("**Pro**phase").
+function segWords(runs) {
+  const out = [];
+  let word = [];
+  for (const r of runs)
+    for (const part of r.text.split(/(?<=\s)/)) {
+      if (!part) continue;
+      word = segJoin(word, [{ text: part, style: r.style }]);
+      if (/\s$/.test(part)) {
+        out.push(word);
+        word = [];
+      }
+    }
+  if (word.length) out.push(word);
+  return out;
+}
+// Segments one after the other; touching ones of one style merge.
+function segJoin(a, b) {
+  const out = a.map((s) => ({ ...s }));
+  for (const s of b) {
+    const last = out[out.length - 1];
+    if (last && last.style === s.style) last.text += s.text;
+    else if (s.text) out.push({ ...s });
+  }
+  return out;
+}
+function segTrim(segs) {
+  const out = segs.map((s) => ({ ...s }));
+  while (out.length) {
+    const last = out[out.length - 1];
+    last.text = last.text.trimEnd();
+    if (last.text) break;
+    out.pop();
+  }
+  return out;
+}
+const lineWidth = (line, width) => line.indent + width(line.segs);
+// The narrowest width that keeps the text on as few lines, as balance()
+// in app/drop.js does for plain text.
+function balanceRich(paras, max, width) {
+  const lines = wrapRich(paras, max, width);
+  if (lines.length < 2) return lines;
+  let low = 0,
+    high = 0;
+  for (const p of paras) {
+    const hang = wrapRich([{ ...p, runs: [] }], max, width)[0];
+    const lead = hang.indent + width(hang.segs);
+    for (const word of segWords(p.runs)) {
+      const w = lead + width(segTrim(word));
+      if (w <= max) low = Math.max(low, w);
+    }
+  }
+  for (const line of lines) high = Math.max(high, lineWidth(line, width));
+  high = Math.min(max, Math.ceil(high));
+  while (high - low > 1) {
+    const middle = (low + high) / 2;
+    if (wrapRich(paras, middle, width).length > lines.length) low = middle;
+    else high = middle;
+  }
+  return wrapRich(paras, high, width);
 }
 
 // Keep a block on screen and clear of the cards' area: if it overlaps, the
@@ -91,7 +216,8 @@ function clearOfCards(rect, screen, zone) {
   return options.sort((a, b) => cost(a) - cost(b))[0];
 }
 
-if (typeof module !== "undefined") module.exports = { wrap, place };
+if (typeof module !== "undefined")
+  module.exports = { wrap, wrapRich, balanceRich, place };
 else start();
 
 function start() {
@@ -195,23 +321,34 @@ function start() {
     const ink = b.el.querySelector(".ink");
     const was = ink && { width: ink.offsetWidth, height: ink.offsetHeight };
     // Direction of the text decides which way it is written.
-    b.el.textContent = m.text;
+    const paras = markdown.parse(m.text);
+    b.el.textContent = markdown.plain(m.text);
     const rtl = (b.rtl = getComputedStyle(b.el).direction === "rtl");
     b.el.classList.toggle("rtl", rtl);
     const scale = (m.size || BASE) / BASE;
     b.el.style.fontSize = m.size ? m.size + "px" : "";
     const style = getComputedStyle(b.el);
-    canvas.font = style.font;
     const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     // The model's width is the most a block may take, not what it fills.
     const max = m.w
       ? Math.max(40, (m.w / 1000) * innerWidth - pad)
       : Math.min(AUTO_WIDTH * scale, innerWidth * 0.6) - pad;
-    const measure = (t) => canvas.measureText(t).width;
-    const lines = balance(m.text, max, measure, wrap);
-    let from = changed ? lines.findIndex((l, i) => l !== b.lines[i]) : -1;
+    const width = measurer(b.el);
+    const lines = balanceRich(paras, max, width).map((line) => ({
+      indent: line.indent,
+      segs: line.segs.map((s) => ({
+        text: s.text,
+        cls: classOf(s.style),
+        whole: Boolean(s.style & (markdown.CODE | MARK)),
+      })),
+    }));
+    // Only lines that changed are written again.
+    const keys = lines.map((line) =>
+      JSON.stringify([line.indent, ...line.segs.map((s) => [s.cls, s.text])]),
+    );
+    let from = changed ? keys.findIndex((l, i) => l !== b.lines[i]) : -1;
     if (from < 0) from = lines.length;
-    b.lines = lines;
+    b.lines = keys;
     const parts = layLines(b.el, lines);
     b.el.append(b.close);
     // Scend's answer hangs from a point under the bar (`at`, in pixels),
@@ -230,6 +367,41 @@ function start() {
     if (fresh) b.anims = drop(b.el, parts, { rtl });
     else if (!same || from < lines.length)
       b.anims = drop(b.el, parts, { rtl, was, from });
+  }
+
+  // Each style's own font, read from the stylesheet, so the lines break
+  // where the words end. Code also takes its padding.
+  function measurer(el) {
+    const row = document.createElement("span");
+    row.className = "ln";
+    const styles = [0, 1, 2, 3, 4, 5, 6, 7, MARK];
+    const probes = styles.map((style) => {
+      const probe = document.createElement("span");
+      probe.className = classOf(style);
+      row.append(probe);
+      return probe;
+    });
+    el.append(row);
+    const fonts = new Map(),
+      pads = new Map();
+    styles.forEach((style, i) => {
+      const css = getComputedStyle(probes[i]);
+      fonts.set(style, css.font);
+      pads.set(
+        style,
+        parseFloat(css.paddingLeft) + parseFloat(css.paddingRight) || 0,
+      );
+    });
+    row.remove();
+    return (segs) => {
+      let total = 0;
+      for (const s of segs) {
+        if (!s.text) continue;
+        canvas.font = fonts.get(s.style) ?? fonts.get(0);
+        total += canvas.measureText(s.text).width + (pads.get(s.style) || 0);
+      }
+      return total;
+    };
   }
 
   // Place the block, gliding there if it was already showing. "far" glides

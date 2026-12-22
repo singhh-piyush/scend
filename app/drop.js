@@ -97,25 +97,39 @@ function pieces(line) {
 }
 
 // Fill `el` with its background and lines. Text is always set as text.
+// A line is a string, or styled segments from narrate-view.js:
+// { indent, segs: [{ text, cls, whole }] }. A segment's words rise one by
+// one, unless it is `whole` (a list marker, a piece of code).
 function layLines(el, lines) {
   const ink = document.createElement("i");
   ink.className = "ink";
   const box = document.createElement("div");
   box.className = "lines";
+  const textOf = (line) =>
+    typeof line === "string" ? line : line.segs.map((s) => s.text).join("");
   // Moving a word needs a box of its own, which would reorder text that
   // runs right to left. That text only fades.
   const moves = !/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/u.test(
-    lines.join(),
+    lines.map(textOf).join(),
   );
   box.classList.toggle("moves", moves);
   for (const line of lines) {
     const row = document.createElement("span");
     row.className = "ln";
-    for (const piece of pieces(line || " ")) {
-      const word = document.createElement("span");
-      word.textContent = piece;
-      row.append(word);
-    }
+    const segs =
+      typeof line === "string"
+        ? [{ text: line }]
+        : line.segs.length
+          ? line.segs
+          : [{ text: "" }];
+    if (line.indent) row.style.paddingInlineStart = line.indent + "px";
+    for (const seg of segs)
+      for (const piece of seg.whole ? [seg.text] : pieces(seg.text || " ")) {
+        const word = document.createElement("span");
+        word.textContent = piece;
+        if (seg.cls) word.className = seg.cls;
+        row.append(word);
+      }
     box.append(row);
   }
   el.replaceChildren(ink, box);
@@ -263,4 +277,4 @@ function undrop(el, rtl = false) {
 }
 
 if (typeof module !== "undefined")
-  module.exports = { balance, timing, reaches, heights, pieces };
+  module.exports = { balance, timing, reaches, heights, pieces, layLines };

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Text Scend puts on screen, its answer under the bar and its follow-up questions show simple Markdown: bold, italic, code, headings and bullet or numbered lists. Links show only their words. A marker that is still arriving no longer shows for a moment, also in the answer on Home.
 - When a request can mean two things and a wrong guess would matter, Scend asks. The question opens from the bar with two answers, or you type or say your own. The task waits without sending anything, and after a minute the question folds back into the bar until you're ready. Choose how often it asks under Settings > Control > **Follow-up questions**.
 - The app window has a new look. A sidebar holds Home, a search for any setting, and six short sections: Model, Voice, Control, Look, Instructions and App. Rarely used settings wait behind More, and most hints open when you click a name.
 - Settings apply as you change them. Only a new connection waits for a button, **Use this connection**, because it decides who gets your screenshots.

@@ -1,6 +1,9 @@
 // Model replies are untrusted. Only build the elements listed below. No HTML
 // parser, remote images, custom attributes, forms or automatic navigation.
-function renderReply(root, value, growing = false) {
+// `growing` keeps what is already shown in place; `streaming` means more is
+// still to come, so markers that aren't finished yet are settled first
+// (markdown.settle) instead of showing for a moment.
+function renderReply(root, value, growing = false, streaming = false) {
   const doc = root.ownerDocument;
   const make = (tag) => doc.createElement(tag);
   const inline = {
@@ -89,7 +92,11 @@ function renderReply(root, value, growing = false) {
   if (text && text.length <= 50000) {
     try {
       const fragment = doc.createDocumentFragment();
-      append(fragment, marked.lexer(text, { gfm: true, breaks: true }));
+      const source =
+        streaming && typeof markdown !== "undefined"
+          ? markdown.settle(text)
+          : text;
+      append(fragment, marked.lexer(source, { gfm: true, breaks: true }));
       if (fragment.textContent.trim()) {
         // Keep completed paragraphs in place while the last one grows.
         // Re-evaluate the whole document for late Markdown definitions.

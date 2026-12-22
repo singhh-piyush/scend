@@ -1,8 +1,9 @@
 // Narration (DESIGN.md, board 2): short text blocks the model places on
 // screen near what they are about. Main keeps the blocks and enforces every
 // limit here; app/narrate-view.js only draws what it is sent.
-//  - Text only, a few lines, never markup. Control and direction-override
-//    characters are dropped.
+//  - Text only, a few lines, never HTML. Simple Markdown (bold, lists) is
+//    drawn by the view and always set as text (app/markdown.js). Control
+//    and direction-override characters are dropped.
 //  - At most three blocks, each named by a short id.
 //  - Kept clear of the approval cards (the view moves a block out of the
 //    cards' area), hidden from Scend's own screenshots (main shows them only

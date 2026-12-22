@@ -70,7 +70,7 @@ function summaries() {
       : "Screenshots when needed",
   );
 }
-function renderTasks(entries, result) {
+function renderTasks(entries, result, streaming = false) {
   // The journal holds action names and timings only. Never show typed
   // values, raw prompts, or control text in the session list.
   const rows = entries.slice(0, 4).map((entry) => {
@@ -125,13 +125,15 @@ function renderTasks(entries, result) {
   });
   $("tasks").replaceChildren(...rows);
   const shown = previousReply;
-  showReply(result, false);
+  showReply(result, streaming);
   // Start a new answer at its first line, however long it is.
   if (previousReply && previousReply !== shown)
     $("answer").scrollIntoView({ block: "nearest" });
 }
 let latest = 0,
-  previousReply = "";
+  previousReply = "",
+  // The last answer was drawn while it still streamed.
+  settled = false;
 function showReply(result, streaming = false) {
   const reply = $("answer");
   reply.hidden = !result || result === tr("Done");
@@ -139,7 +141,11 @@ function showReply(result, streaming = false) {
   const continuing = !!previousReply && text.startsWith(previousReply);
   const focused = continuing && reply.contains(document.activeElement);
   reply.setAttribute("aria-busy", String(streaming));
-  if (text !== previousReply) renderReply(reply, text, continuing);
+  // Draw the finished answer once more: while it streamed, markers that
+  // weren't closed yet were settled.
+  if (text !== previousReply || (settled && !streaming))
+    renderReply(reply, text, continuing, streaming);
+  settled = streaming;
   if (focused && !reply.contains(document.activeElement))
     reply.focus({ preventScroll: true });
   previousReply = text;
@@ -162,7 +168,7 @@ async function listTasks() {
   if (id !== latest) return;
   $("editTask").hidden = !editable;
   showStep(step);
-  renderTasks(entries, result);
+  renderTasks(entries, result, streaming);
   $("answer").setAttribute("aria-busy", String(streaming));
 }
 $("answer").onclick = (e) => {
