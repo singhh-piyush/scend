@@ -289,6 +289,7 @@ test("Windows click errors distinguish preflight from dispatch without retrying 
     post,
     "foreground_unavailable: Windows did not activate exact target HWND 0x1234 (actual foreground HWND 0x5678); no mouse input was sent",
     "foreground_unavailable: exact target HWND 0x1234 disappeared before mouse input could be sent",
+    "foreground_unavailable: desktop target not active",
     "foreground_unavailable: other 0x1234",
   ]) {
     const c = new Cua(".");
@@ -331,6 +332,72 @@ test("Windows click errors distinguish preflight from dispatch without retrying 
       );
     assert.equal(calls, 1);
   }
+});
+
+test("a click the driver refused before sending it goes out after its window came to the front", async () => {
+  const { Cua } = require("../app/cua");
+  const bounds = { width: 1000, height: 1000 };
+  const refused = "foreground_unavailable: desktop target not active";
+  const run = async (answers, toFront) => {
+    const c = new Cua(".");
+    const clicks = [];
+    c.tools = new Map(
+      ["click", "get_screen_size"].map((name) => [name, { inputSchema: {} }]),
+    );
+    c.connect = c.cursor = async () => {};
+    c.client = {
+      callTool: async ({ name, arguments: args }) => {
+        if (name === "get_screen_size") return { structuredContent: bounds };
+        clicks.push([args.x, args.y]);
+        const text = answers.shift();
+        return text
+          ? { isError: true, content: [{ type: "text", text }] }
+          : { structuredContent: { effect: "unverifiable" } };
+      },
+    };
+    const result = await nativeStep(
+      c,
+      { action: "click", x: 100, y: 200 },
+      null,
+      bounds,
+      new AbortController().signal,
+      async () => {},
+      undefined,
+      false,
+      null,
+      { x: -1000, y: 0, ...bounds },
+      toFront,
+    ).catch((error) => error);
+    return { result, clicks };
+  };
+  const asked = [];
+  const yes = async ({ x, y }) => asked.push([x, y]);
+  const once = await run([refused], yes);
+  assert.deepEqual(once.result, { effect: "unverifiable" });
+  assert.deepEqual(once.clicks, [
+    [-900, 200],
+    [-900, 200],
+  ]);
+  assert.deepEqual(asked, [[-900, 200]]);
+  // Refused twice, or the window could not come to the front: nothing sent.
+  for (const [answers, toFront, tries] of [
+    [[refused, refused], yes, 2],
+    [[refused], async () => false, 1],
+    [[refused], null, 1],
+  ]) {
+    const { result, clicks } = await run(answers, toFront);
+    assert.equal(result.code, "CUA_NO_MOUSE_INPUT");
+    assert.equal(result.refused, true);
+    assert.equal(clicks.length, tries);
+  }
+  // A click that may have gone out is never sent again.
+  asked.length = 0;
+  for (const text of [
+    "foreground_unavailable: other",
+    "foreground_unavailable: exact target HWND 0x1 or a verified same-process post-action window was not foreground after the click (actual foreground HWND 0x2)",
+  ])
+    assert.equal((await run([text], yes)).clicks.length, 1);
+  assert.deepEqual(asked, []);
 });
 
 test("an interrupted input is told apart from other refusals", async () => {

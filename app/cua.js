@@ -184,16 +184,22 @@ function unpack(result, name) {
         error.code = "CUA_CLICK_SENT_FOCUS_CHANGED";
         throw error;
       }
+      // "desktop target not active": the driver asks Windows for the window
+      // under the click before it sends anything, and gives up if another one
+      // stays in front (0.82.1, mouse.rs). Task View and other parts of
+      // Windows do that while they open or close.
       if (
         /no mouse input was sent|disappeared before mouse input could be sent/.test(
           text,
-        )
+        ) ||
+        (name === "click" &&
+          text.trim() === "foreground_unavailable: desktop target not active")
       )
         throw Object.assign(
           Error(
             "Paused · Windows could not activate the target. No click was sent.",
           ),
-          { code: "CUA_NO_MOUSE_INPUT" },
+          { code: "CUA_NO_MOUSE_INPUT", refused: true },
         );
       throw Object.assign(
         Error(

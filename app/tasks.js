@@ -529,9 +529,11 @@ class Recovery {
           options.sent.join(", ") +
           ". Do not repeat these actions. "
         : "") +
-      (error.look
-        ? "Nothing more was sent: the window was still changing when the input was due. The next screenshot shows it after it settled. Plan again from that screenshot. Do not retry old coordinates."
-        : "Skipped the remaining inputs because the target changed. Inspect the new screen and plan again. Do not retry old coordinates. If the intended target is unclear, ask the user.")
+      (error.refused
+        ? "Not sent: Windows kept another window in front, so the last click could not start. Remaining inputs were skipped. Inspect the new screen. If that click is still the right step there, send it again. If it is refused again, close the menu or overview that is open, or get there another way."
+        : error.look
+          ? "Nothing more was sent: the window was still changing when the input was due. The next screenshot shows it after it settled. Plan again from that screenshot. Do not retry old coordinates."
+          : "Skipped the remaining inputs because the target changed. Inspect the new screen and plan again. Do not retry old coordinates. If the intended target is unclear, ask the user.")
     );
   }
 }

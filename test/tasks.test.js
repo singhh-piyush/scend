@@ -176,6 +176,18 @@ test("a window that settles later never stops the task: input in between resets 
     { look: true },
   );
   assert.match(await recovery.replan(look, idle), /after it settled/);
+  // A click Windows refused before it was sent may be sent again.
+  const refused = Object.assign(
+    beforeInput(
+      "Paused · Windows could not activate the target. No click was sent.",
+    ),
+    { refused: true },
+  );
+  recovery.progressed();
+  assert.match(
+    await recovery.replan(refused, idle),
+    /^Not sent: .*send it again/,
+  );
 });
 test("a blocked repeat goes back to the model, twice in a row is no progress, and only repeated no progress stops", () => {
   const r = new Recovery();
