@@ -184,6 +184,8 @@ test("the reply is a block the model can change, outside the limit", () => {
   for (const id of ["a", "b", "c"])
     n.apply({ action: "narrate", id, text: "x", x: 1, y: 1 });
   assert.match(n.describe(), /"reply": "Hi there"; "a": "x"/);
+  n.landed("a", { x: 1, y: 2, w: 3, h: 4 });
+  assert.match(n.describe(), /"a" at 1,2,3,4: "x"/);
   const bigger = n.apply({ action: "narrate_resize", id: "reply", size: 34 });
   assert.equal(bigger.view.size, 34);
   assert.deepEqual(bigger.view.at, at);

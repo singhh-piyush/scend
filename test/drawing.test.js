@@ -394,3 +394,70 @@ test("older label, box and line steps become marks", () => {
   ])
     assert.doesNotThrow(() => validate([legacy(step)]));
 });
+
+// A page that moves a picture 400 to the right when `crowded` names it.
+function crowded(...ids) {
+  const d = desktop({
+    layer: async () => ({
+      send(channel, message) {
+        d.sent.push(message);
+        if (message.op !== "draw") return;
+        const list = message.marks.map((m) => {
+          const moves = ids.includes(m.id) && !m.over;
+          const area = moves ? { ...m.box, x: m.box.x + 400 } : m.box;
+          return {
+            id: m.id,
+            box: area,
+            area,
+            asked: m.box,
+            avoided: moves ? ["old", null] : [],
+            covers: [],
+          };
+        });
+        setImmediate(() => d.drawing.placed(message.seq, list));
+      },
+    }),
+  });
+  return d;
+}
+const sketch = (id, target, more) => ({
+  kind: "sketch",
+  id,
+  target,
+  strokes: [{ shape: "rect", x: 0, y: 0, w: 100, h: 100 }],
+  ...more,
+});
+
+test("a picture that had to move takes its title and parts along", async () => {
+  const d = crowded("house");
+  const said = await d.run(
+    sketch("house", { x: 100, y: 300, w: 200, h: 400 }),
+    sketch("door", { x: 150, y: 500, w: 50, h: 100 }),
+    { kind: "text", text: "Home", target: { x: 200, y: 250 } },
+    { kind: "text", text: "Far", target: { x: 900, y: 50 } },
+  );
+  const [house, door, title, far] = d.drawn();
+  assert.equal(house.over, undefined);
+  assert.equal(door.box.x, 300 + 400);
+  assert.deepEqual(door.over, ["house"]);
+  assert.equal(title.box.x, 400 + 400);
+  assert.equal(far.box.x, 1800);
+  assert.match(
+    said,
+    /"house" .*moved from where you asked, to keep clear of "old", Scend's text or bar/,
+  );
+});
+
+test("a sketch put on a picture stays there and goes with it", async () => {
+  const d = crowded("hat");
+  await d.run(sketch("man", { x: 100, y: 300, w: 200, h: 400 }));
+  await d.run(sketch("hat", { x: 150, y: 250, w: 100, h: 100 }, { on: "man" }));
+  assert.equal(d.drawn()[1].box.x, 300);
+  assert.deepEqual(d.drawing.marks.family("man"), ["man", "hat"]);
+  await d.run({ kind: "move", id: "man", target: { x: 600, y: 500 } });
+  assert.equal(d.drawn().at(-1).box.x, 1100);
+  await assert.rejects(
+    d.run(sketch("tie", { x: 1, y: 1, w: 9, h: 9 }, { on: "nobody" })),
+    /no picture called "nobody"/,
+  );
+});
