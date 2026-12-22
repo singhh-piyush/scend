@@ -45,7 +45,7 @@ function desktop(options = {}) {
           setImmediate(() =>
             d.drawing.placed(
               message.seq,
-              message.marks.map((m) => ({ id: m.id, box: m.box })),
+              message.marks.map((m) => ({ id: m.id, box: m.box, area: m.box })),
             ),
           );
       },
@@ -297,8 +297,9 @@ test("move takes a drawing and its labels along, without drawing it again", asyn
     kind: "arrow",
     id: "fin",
     label: "Fin",
-    target: { x: 450, y: 500 },
+    target: { in: "rocket", x: 25, y: 75 },
   });
+  assert.deepEqual([d.drawn()[1].box.x, d.drawn()[1].box.y], [900, 500]);
   d.drawing.begin();
   await d.run({
     kind: "move",

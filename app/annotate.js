@@ -80,6 +80,17 @@ function target(value, what = "target") {
   if (Array.isArray(t)) t = { x: t[0], y: t[1], w: t[2], h: t[3] };
   if (!object(t)) throw Error(`Give a ${what}: text, element, or x and y.`);
   const out = {};
+  if (t.in != null) {
+    if (
+      typeof t.in !== "string" ||
+      !finite(t.x, 0, 100) ||
+      !finite(t.y, 0, 100)
+    )
+      throw Error(
+        `${what} in is the id of a picture, with x and y 0 to 100 in its own frame.`,
+      );
+    return { in: t.in, x: t.x, y: t.y };
+  }
   if (t.element != null) {
     if (typeof t.element !== "string" || !t.element || t.element.length > 200)
       throw Error("element is an element_token from get_window_state.");
@@ -719,6 +730,11 @@ const about = {
   properties: {
     text: { type: "string" },
     element: { type: "string" },
+    in: {
+      type: "string",
+      description:
+        "For a part of a picture you drew: the picture's id. x and y are then 0 to 100 in the picture's own frame, as in its strokes.",
+    },
     x: place,
     y: place,
     w: place,
@@ -733,7 +749,7 @@ const annotateTool = {
   type: "function",
   name: "annotate",
   description:
-    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks where something is, asks you to show, point, circle, mark or draw, or when a mark makes your answer clearer. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and the target x,y of that part: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Marks never appear in your screenshots, and that is normal: the result says where each one landed. Everything stays on screen until the user closes it or asks you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
+    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks where something is, asks you to show, point, circle, mark or draw, or when a mark makes your answer clearer. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Marks never appear in your screenshots, and that is normal: the result says where each one landed. Everything stays on screen until the user closes it or asks you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
   parameters: {
     type: "object",
     required: ["marks", "done"],

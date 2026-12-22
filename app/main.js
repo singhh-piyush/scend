@@ -132,6 +132,8 @@ const {
   shortcutName,
 } = require("./controls/scope");
 const front = require("./controls/front");
+const { mayContinue } = require("./controls/new-window");
+const { launched } = require("./controls/early-launch");
 const { closeLabelWorker, readScreen } = require("./pointing");
 const { watchDisplays } = require("./display-events");
 const { isWorkflow, workflow } = require("./workflows");
@@ -546,6 +548,27 @@ function launchedNow(name, changed) {
     changed() ? front.frontApp() : null,
     changed() ? front.frontWindow() : null,
   );
+}
+// Settles when the driver has answered the last launch (early-launch.js).
+let answering = null;
+// Whether the steps after a launch may run without showing the model the new
+// window first (new-window.js). Resolves a note for the model, or "".
+async function goOn(step, rest, signal) {
+  const active = () => Number(driver.active());
+  const ok = await mayContinue(rest, {
+    opened: () => launchedWindow(step.text)?.hwnd,
+    active,
+    app: () => front.frontApp(),
+    blank: () => guard.access.run("blank"),
+    signal,
+  });
+  if (!ok) return "";
+  const window = active();
+  const frame = await media("frame");
+  signal.throwIfAborted();
+  if (!frame || active() !== window) return "";
+  guard.adopt(frame);
+  return step.text + " opened and was ready for typing.";
 }
 // The answer to a step the person already declined, by any route. Goes
 // back to the model like a "no" on a card (recovery budget "denied").
@@ -2281,24 +2304,26 @@ const layerWindows = () =>
   [...layers.values()].map((l) => l.win).filter((w) => !w.isDestroyed());
 let narrateWindow, narrateHide;
 const narrateOpen = () => narrateWindow && !narrateWindow.isDestroyed();
+// Text and drawings share a display's window. It takes the mouse while the
+// pointer is over either ("text" or "marks"), and lets it through otherwise.
+const mouseOver = new WeakMap(); // window -> who the pointer is over
+function takeMouse(who, on, win = narrateWindow) {
+  if (!win || win.isDestroyed()) return;
+  const over = mouseOver.get(win) ?? new Set();
+  mouseOver.set(win, over);
+  const had = over.size > 0;
+  if (on) over.add(who);
+  else over.delete(who);
+  if (over.size > 0 === had) return;
+  if (over.size) win.setIgnoreMouseEvents(false);
+  else win.setIgnoreMouseEvents(true, { forward: true });
+}
 function narrateInput(allowed) {
   if (!narrateOpen()) return;
-  mouseWanted.clear();
+  mouseOver.delete(narrateWindow);
   if (allowed) narrateWindow.setIgnoreMouseEvents(true, { forward: true });
   else narrateWindow.setIgnoreMouseEvents(true);
   narrateWindow.webContents.send("narrate", { op: "input", allowed });
-}
-// Text and drawings share a window. It takes the mouse while the pointer is
-// on something of either that can be clicked, and never during a task.
-const mouseWanted = new Map(); // window -> what wants the mouse
-function takeMouse(who, on, win = narrateWindow) {
-  if (!win || win.isDestroyed()) return;
-  const wanted = mouseWanted.get(win) ?? new Set();
-  mouseWanted.set(win, wanted);
-  if (on && !busy && !reviewing()) wanted.add(who);
-  else wanted.delete(who);
-  if (wanted.size) win.setIgnoreMouseEvents(false);
-  else win.setIgnoreMouseEvents(true, { forward: !busy });
 }
 // Shown while a block is on screen; hidden once the last has faded out.
 let narrated = false;
@@ -2368,16 +2393,18 @@ setInterval(async () => {
   }
 }, 2500).unref?.();
 const fromNarration = (event) =>
-  narrateOpen() && event.sender === narrateWindow.webContents;
+  layerWindows().find((win) => win.webContents === event.sender);
 ipcMain.on("narrate:hover", (event, on) => {
-  if (!fromNarration(event) || busy) return;
-  takeMouse("text", on === true);
+  const win = fromNarration(event);
+  if (win && !busy) takeMouse("text", on === true && !reviewing(), win);
 });
 ipcMain.on("narrate:close", (event, id) => {
-  if (!fromNarration(event) || busy || typeof id !== "string") return;
-  takeMouse("text", false);
-  if (!narrator.remove(id)) return;
-  narrateWindow.webContents.send("narrate", { op: "remove", id });
+  const win = fromNarration(event);
+  if (!win || busy || typeof id !== "string") return;
+  takeMouse("text", false, win);
+  // Whatever main still knows of it, the block the person closed goes.
+  narrator.remove(id);
+  win.webContents.send("narrate", { op: "remove", id });
   narrateShown();
 });
 // The X of a drawing. Its page is told where the mouse is while no task
@@ -2402,15 +2429,18 @@ setInterval(() => {
   }
   markPointer = win;
   win?.webContents.send("annotate", { op: "pointer", ...at });
-}, 80).unref?.();
-const layerOf = (event) =>
-  layerWindows().find((w) => w.webContents === event.sender);
+}, 40).unref?.();
 ipcMain.on("annotate:hover", (event, on) => {
-  const win = layerOf(event);
-  if (win) takeMouse("marks", on === true && win === markPointer, win);
+  const win = fromNarration(event);
+  if (win)
+    takeMouse(
+      "marks",
+      on === true && win === markPointer && !busy && !reviewing(),
+      win,
+    );
 });
 ipcMain.on("annotate:close", (event, id) => {
-  const win = layerOf(event);
+  const win = fromNarration(event);
   if (!win || busy || typeof id !== "string") return;
   drawing.close(id);
   takeMouse("marks", false, win);
@@ -3054,6 +3084,16 @@ async function execute(steps, localOnly, resolveStep, batch) {
     if (!localOnly && !resolveStep) recovery.assertFresh(s);
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
+    // The driver may queue this step behind a launch it is still answering.
+    // Input must follow its focus check at once, so wait here, before it.
+    if (
+      answering &&
+      !nativeRead &&
+      !["wait", "label", "box", "line"].includes(a)
+    ) {
+      await answering;
+      signal.throwIfAborted();
+    }
     // Bind input to the window present BEFORE the approval panel opens.
     // A native read sends no input, so the window in front doesn't matter.
     if (
@@ -3229,7 +3269,12 @@ async function execute(steps, localOnly, resolveStep, batch) {
         if (back) return back;
       }
       const topBefore = new Set(front.topWindows() ?? []);
-      const opened = await launch(
+      let sent = false;
+      const request = () => {
+        dispatch();
+        sent = true;
+      };
+      const answer = launch(
         cua,
         s.text,
         signal,
@@ -3237,13 +3282,28 @@ async function execute(steps, localOnly, resolveStep, batch) {
         browserContext(checkFocus),
         async (name) => {
           await review("Open " + name + "?");
-          dispatch();
+          request();
         },
         async () => {
           if (!localOnly) await review(s.text);
-          dispatch();
+          request();
         },
       );
+      const settled = answer
+        .catch(() => {})
+        .then(() => {
+          if (answering === settled) answering = null;
+        });
+      answering = settled;
+      const opened =
+        localOnly || process.platform !== "win32"
+          ? await answer
+          : await launched(answer, s.text, {
+              front: front.frontWindow,
+              before: topBefore,
+              sent: () => sent,
+              signal,
+            });
       if (!localOnly) await guard.settle(220);
       signal.throwIfAborted();
       // A packaged app (Notepad, Calculator) can take a second or more to
@@ -3256,11 +3316,19 @@ async function execute(steps, localOnly, resolveStep, batch) {
             ? opened.windows.length
             : null,
           active: opened?.active ?? null,
+          ...(opened?.early && { early: true }),
         },
       });
       if (!localOnly && !opened?.active)
         await surface(opened, topBefore, changed, signal);
       launchedNow(s.text, changed);
+      if (!localOnly && !resolveStep && changed()) {
+        const note = await goOn(s, steps.slice(index + 1), signal);
+        if (note) {
+          result = [result, note].filter(Boolean).join(" ");
+          continue;
+        }
+      }
       if (!localOnly && changed()) return guard.focusChanged(s);
       if (!localOnly && noWindow(opened)) {
         nothingRan = true;
@@ -3340,6 +3408,13 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (!localOnly) await guard.settle(220);
       if (!localOnly) await surface(null, topBefore, changed, signal);
       launchedNow(s.text, changed);
+      if (!localOnly && !resolveStep && changed()) {
+        const note = await goOn(s, steps.slice(index + 1), signal);
+        if (note) {
+          result = [result, note].filter(Boolean).join(" ");
+          continue;
+        }
+      }
       await verify();
       signal.throwIfAborted();
       if (!localOnly && changed()) return guard.focusChanged(s);

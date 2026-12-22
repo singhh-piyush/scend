@@ -402,6 +402,7 @@ class Drawing {
     const said = [],
       failed = [],
       used = new Set();
+    const called = new Map(); // names in this call -> the ids they got
     // Whether everything asked for is on screen (task-run.js).
     step.drawn = false;
     for (const m of step.marks.flatMap((m) => this.moved(m, failed))) {
@@ -431,10 +432,15 @@ class Drawing {
         }
         continue;
       }
-      if (!m.still) m.id = this.marks.name(m, used);
+      if (!m.still) {
+        const name = m.id;
+        m.id = this.marks.name(m, used);
+        called.set(name, m.id);
+      }
       used.add(m.id);
       let ready, placed;
       try {
+        this.onPicture(m, called);
         ready = await this.prepare(m, look);
         if (turn !== this.turn) throw Error("Cancelled");
         const before = this.marks.marks.get(m.id);
@@ -463,6 +469,9 @@ class Drawing {
         this.toModel({ ...b, x: b.x + bounds.x, y: b.y + bounds.y });
       const landed = placed && box(placed.box);
       if (kept && landed) kept.landed = landed;
+      // Where the picture itself is: it keeps its proportions in its box.
+      if (kept && placed?.area && PICTURES.has(m.kind))
+        kept.place = box(placed.area);
       said.push(
         `${m.kind} "${m.id}"` +
           (id !== this.desktop.shared().id
@@ -479,6 +488,18 @@ class Drawing {
     step.drawn = !failed.length;
     return [...said, ...failed].join(" ");
   }
+  // A place in a picture's own 0 to 100 frame, as a place on the screen.
+  onPicture(m, called) {
+    for (const key of ["target", "from"]) {
+      const t = m[key];
+      if (t?.in == null) continue;
+      const id = called.get(t.in) ?? t.in;
+      const picture = this.marks.marks.get(id);
+      if (!picture?.place) throw Error(`there is no picture called "${t.in}".`);
+      const { x, y, w, h } = picture.place;
+      m[key] = { x: x + (t.x * w) / 100, y: y + (t.y * h) / 100 };
+    }
+  }
   // A move as the marks it means: the drawing at its new place, and what
   // belongs to it along with it. Other marks pass through.
   moved(m, failed) {
@@ -489,24 +510,25 @@ class Drawing {
       failed.push(`There is no drawing called "${m.id}".`);
       return [];
     }
-    const { x, y } = m.target;
-    const w = m.target.w || old.w,
-      h = m.target.h || old.h;
-    const to = m.target.w ? { x, y, w, h } : { x: x - w / 2, y: y - h / 2 };
-    const kx = old.w ? w / old.w : 1,
-      ky = old.h ? h / old.h : 1;
+    // It keeps its proportions, in the middle of the box it was given.
+    const t = m.target;
+    const k = t.w ? Math.min(t.w / (old.w || t.w), t.h / (old.h || t.h)) : 1;
+    const to = {
+      x: t.x + ((t.w || 0) - old.w * k) / 2,
+      y: t.y + ((t.h || 0) - old.h * k) / 2,
+    };
     const edge = (v) => Math.max(0, Math.min(1000, v));
     const at = (p) => ({
-      x: edge(to.x + (p.x - old.x) * kx),
-      y: edge(to.y + (p.y - old.y) * ky),
+      x: edge(to.x + (p.x - old.x) * k),
+      y: edge(to.y + (p.y - old.y) * k),
     });
     const area = (t) => {
       const next = at(t);
       return t.w
         ? {
             ...next,
-            w: Math.min(t.w * kx, 1000 - next.x),
-            h: Math.min(t.h * ky, 1000 - next.y),
+            w: Math.min(t.w * k, 1000 - next.x),
+            h: Math.min(t.h * k, 1000 - next.y),
           }
         : next;
     };

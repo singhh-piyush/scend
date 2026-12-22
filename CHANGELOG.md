@@ -12,11 +12,18 @@
 - Hover the bar for an X that closes it. The X stays away while a task runs or is paused, so Stop is always in reach.
 - The bar no longer shows an "Auto" tag. Auto mode is marked in the app window instead.
 - The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
-- Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.
+- Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about and follow that window. Text never covers other text or what it points at.
+- Drawings and labels stay on screen, also after your next message and after Stop. Hover one for its X, say "clear the drawings", or use **Clear drawings** in the tray menu. The X of a picture takes its labels along. A bare pointer still goes when Scend clicks or types.
+- Scend stops as soon as a drawing is complete. It used to look again, and a picture with more than six labels never counted as finished because the seventh pushed out the first.
+- A picture, its title and all its labels arrive in one go, with the labels beside the parts they name. "Move it to the left" or "make it smaller" moves the same drawing with its labels.
+- Text Scend writes on the screen now counts when it checks its work. It used to miss it, clear it and write it into the open app instead.
 - Ask for a drawing and Scend draws it over whatever is open. It uses Paint or another app only when you name it. It can also lay out flowcharts and mock-ups of a screen.
 - Scend now finishes what it starts. It writes a short done-contract for anything longer than one action, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
 - Repeating the same action three times forces a new plan. Running out of steps ends as "Budget used up" (30 actions by default).
 - "Continue" resumes the last unfinished task, even after restarting Scend. The task state stays on your computer and holds no typed text.
+- On Windows, opening an app no longer waits for the driver to report back, which took more than four seconds. Scend goes on when the new window is in front.
+- On Windows, "open Notepad and type hello" can run in one go. Scend types into a window it just opened only if that window has an empty text field in focus. Otherwise it looks first, as before.
+- On Windows, the check of the control or text field before a click or typing is faster. Its PowerShell helper stays open instead of starting again for each check.
 - The finish check also covers Gemini Live, ChatGPT and OpenAI Realtime. On every connection a single action needs no plan and skips the check, so short commands stay quick.
 - If the reviewer can't be reached, Scend shows "Check result" and leaves the work alone. It used to send the model back to change it.
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.

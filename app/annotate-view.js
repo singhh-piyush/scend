@@ -359,6 +359,43 @@
   }
   const state = { zone: null, cursor: null };
 
+  // The label of a part of a picture goes in a column beside the picture,
+  // level with the part, as in a textbook. A part in the middle takes the
+  // side with fewer labels.
+  const COLUMN = 36;
+  function callout(m, size, target, screen) {
+    const picture = marks.get(m.part)?.area;
+    if (!picture) return null;
+    const middle = picture.x + picture.width / 2;
+    const at = centre(target);
+    const off = at.x - middle;
+    let right = off > 0;
+    if (Math.abs(off) < picture.width * 0.12) {
+      let balance = 0;
+      for (const o of marks.values())
+        if (o !== m && o.part === m.part && o.text)
+          balance += centre(o.text.box).x > middle ? 1 : -1;
+      right = balance <= 0;
+    }
+    if (m.side === "left" || m.side === "right") right = m.side === "right";
+    const x = (r) =>
+      r ? picture.x + picture.width + COLUMN : picture.x - COLUMN - size.width;
+    const fits = (r) => x(r) >= 8 && x(r) + size.width <= screen.width - 8;
+    if (!fits(right) && fits(!right)) right = !right;
+    const spot = { ...size, x: x(right), y: at.y - size.height / 2 };
+    // Up or down first, so the column stays a column.
+    const busy = taken(m);
+    const free = (y) =>
+      y >= 8 &&
+      y + size.height <= screen.height - 8 &&
+      !busy.some((o) => placement.overlap({ ...spot, y }, o, 8));
+    if (fits(right))
+      for (let d = 0; d < screen.height; d += 4)
+        for (const y of [spot.y + d, spot.y - d])
+          if (free(y)) return { ...spot, y };
+    return nearestFree(spot, busy, screen);
+  }
+
   const canvas = document.createElement("canvas").getContext("2d");
   const arrivals = new WeakMap();
   function words(m, className) {
@@ -444,17 +481,16 @@
     const label = (around, options = {}) => {
       if (!m.label) return null;
       const el = words(m, "label");
-      const spot = beside(
-        { width: el.offsetWidth, height: el.offsetHeight },
-        around,
-        {
+      const size = { width: el.offsetWidth, height: el.offsetHeight };
+      const spot =
+        callout(own, size, around, screen) ??
+        beside(size, around, {
           screen,
           obstacles: taken(own),
           light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
           side: m.side,
           ...options,
-        },
-      );
+        });
       const box = put(el, spot);
       own.anims.push(...appear(el, 160));
       own.text = { el, box };
@@ -604,12 +640,13 @@
             taken(own),
             screen,
           )
-        : beside(size, target, {
+        : (callout(own, size, target, screen) ??
+          beside(size, target, {
             screen,
             obstacles: taken(own),
             light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
             side: m.side,
-          });
+          }));
       const box = put(el, spot);
       own.anims.push(...appear(el));
       own.text = { el, box };
@@ -664,6 +701,7 @@
     return {
       id: m.id,
       box: box || m.text.box,
+      area: m.area,
       text: m.text?.box ?? null,
       tip: m.tip ?? null,
     };
