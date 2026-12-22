@@ -10,7 +10,7 @@ A model request can contain what you typed or said, screenshots, earlier message
 
 To check whether a task is done, Scend can look at a file the task names (does it exist, does it hold a given text) and at the titles of open windows. This happens on your computer. A model can learn that a file is missing or still there, but never gets the file's text or a window title from this check.
 
-When a task looks finished, Scend sends one more screenshot, your request and a short list of its steps to the same connection and model, to check the result. This counts toward your usage. If Scend has drawn on the screen, that screenshot includes its drawings, with a line saying what they are.
+When a task looks finished, Scend sends one more screenshot, your request and a short list of its steps to the same connection and model, to check the result. This counts toward your usage. On long tasks with the automatic step limit, it sends the same kind of request after every 30 actions, to check for progress. If Scend has drawn on the screen, that screenshot includes its drawings, with a line saying what they are.
 
 To put a mark on the right button or word, Scend may take an extra screenshot and read its text on your computer. That screenshot isn't sent anywhere. The model is told where the mark landed, or where the words were found if they appear more than once.
 

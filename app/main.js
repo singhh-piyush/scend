@@ -347,6 +347,7 @@ const {
   Journal,
   stopReason,
   Recovery,
+  clearlyWorked,
   preview,
   revise,
   voiceRevision,
@@ -1328,6 +1329,8 @@ function settings() {
     memories: config.memories || {},
     slow: !!config.slow,
     stepLimit: config.stepLimit || 0,
+    autoSteps: config.autoSteps || 0,
+    autoTokens: config.autoTokens || 0,
     contextWindow: config.contextWindow || 0,
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
@@ -2746,12 +2749,12 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     const result = targetWindow
       ? await executeBound(steps, batch, signal, targetWindow)
       : await execute(steps, localOnly, resolveStep, batch);
-    if (
-      token === epoch &&
-      !localOnly &&
-      (guard.awaitingScreen || guard.unverified)
-    )
-      recovery.protect(batch.inputs);
+    if (token === epoch && !localOnly) {
+      // Before protect, so this batch never releases its own input.
+      if (clearlyWorked(batch, guard.resultPending)) recovery.worked();
+      if (guard.awaitingScreen || guard.unverified)
+        recovery.protect(batch.inputs);
+    }
     if (batch.entry?.state === "Dispatching")
       batch.entry.state =
         guard.unverified || guard.awaitingScreen ? "Unconfirmed" : "Sent";
@@ -2777,7 +2780,10 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     // gone out. The model gets a plain account and a new screen, and the
     // task only stops after repeated blocks with no progress (tasks.js).
     if (error.code === "ALREADY_SENT" && !localOnly && !resolveStep) {
-      if (batch.entry) batch.entry.state = "Duplicate skipped";
+      if (batch.entry) {
+        batch.entry.state = "Duplicate skipped";
+        batch.entry.reason = error.rule;
+      }
       if (batch.inputs.length && (guard.unverified || guard.awaitingScreen))
         recovery.protect(batch.inputs);
       // Keep all existing protections. Only a new observation unlocks input.
@@ -3584,6 +3590,7 @@ function connect() {
       const hint = bound
         ? workspace.instructions(bound)
         : await guard.observe(frame, share && config.shareControls === true);
+      recovery.observed();
       const recent =
         voice && share && interruption && Date.now() - interruption.at < 30000
           ? "Previous request interrupted. Only use this to avoid duplicate input, never to resume without instructions. " +
