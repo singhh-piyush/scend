@@ -151,7 +151,7 @@ async function runPage() {
       reply = {
         box: at(105, 330),
         area: at(435, 330),
-        lines: [0, 1, 2].map((i) => [
+        lines: [0, 1, 2, 3].map((i) => [
           [at(180 + 10 * i, 290), at(180 + 10 * i, 340)],
           [at(230 + 16 * i, 340), at(280 + 16 * i, 300)],
         ]),
@@ -498,16 +498,14 @@ async function run() {
     toX: to.x,
     toY: to.y,
   });
-  // With the agent cursor in the screenshots, each line is a task of its own.
-  // The cursor arriving near the next target can hold a second stroke, and
-  // the model then plans again. This is about noticing the line.
-  const rounds = linesOnly
-    ? places.lines.flat().map((line) => [line])
-    : places.lines.slice(0, 1);
-  for (const lines of rounds) {
+  // With the agent cursor in the screenshots, more rounds, in one call and in
+  // two: the cursor arriving near the second line must not hold it.
+  const rounds = linesOnly ? places.lines : places.lines.slice(0, 1);
+  for (const [round, lines] of rounds.entries()) {
+    const calls = round % 2 ? lines.map((line) => [line]) : [lines];
     const thin = await task("thin", "draw thin lines", [
       ["plan", { conditions: ["The lines"], todo: ["Draw the lines"] }],
-      ["desktop", { steps: lines.map(across) }],
+      ...calls.map((some) => ["desktop", { steps: some.map(across) }]),
     ]);
     report(
       "thin lines are noticed",

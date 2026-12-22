@@ -783,6 +783,7 @@ module.exports = {
   makeInput,
   nativeStep,
   PaintStroke,
+  isPaint,
   launch,
   modelTool,
   elementFrame,

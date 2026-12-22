@@ -145,6 +145,7 @@ module.exports = {
   samePatch,
   strokeRect,
   sameEnds,
+  cut,
   strokeShows,
   changedElsewhere,
   ARROW,

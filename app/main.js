@@ -55,6 +55,7 @@ const {
 const {
   nativeStep,
   PaintStroke,
+  isPaint,
   launch,
   modelTool,
   guide,
@@ -1088,6 +1089,13 @@ const guard = new Guard({
       : screen.dipToScreenRect(null, display.bounds);
   },
   clickPatch,
+  cleanScreen,
+  sameTool: (click, drag) => {
+    if (process.platform !== "win32") return false;
+    const { bounds } = primary();
+    const [a, b] = [click, drag].map((step) => stepWindow(step, bounds));
+    return !!a?.hwnd && a.hwnd === b?.hwnd && isPaint(a.app);
+  },
   screenChanged,
   strokeDrawn: (...pictures) => withoutArrow() && strokeDrawn(...pictures),
   showLabel: mark,
@@ -2362,8 +2370,9 @@ const leftOut = () => [
   ...driver.windowsOf(cua.client?.transport?.pid),
 ];
 // The area around a click or a stroke without the agent cursor
-// (click-patch.js). One small area is quick; whole screenshots this way take about 45 ms longer
-// than the shared stream, so those only do it for "Show Scend in recordings".
+// (click-patch.js). One small area is quick; whole screenshots this way take
+// about 45 ms longer than the shared stream, so those only do it for "Show
+// Scend in recordings".
 // Each area opens a new control in the helper, and it may open 32.
 const clickPatches = () =>
   process.platform === "win32" &&
@@ -2388,6 +2397,15 @@ async function clickPatch(step) {
       step,
       screen.dipToScreenRect(null, primary().bounds),
     ),
+    leftOut(),
+  );
+}
+// The whole screen the same way, once after the last stroke of a call.
+async function cleanScreen() {
+  if (!clickPatches()) return null;
+  clickShot ??= new CleanShot(captureHelper, 30);
+  return clickShot.grab(
+    screen.dipToScreenRect(null, primary().bounds),
     leftOut(),
   );
 }
