@@ -37,7 +37,9 @@
   function nearestFree(rect, obstacles, screen, gap = GAP) {
     const want = clamp(rect, screen);
     const near = obstacles.filter(Boolean);
-    if (!near.some((o) => overlap(want, o, gap))) return want;
+    // A spot that touches an edge exactly is free, whatever the rounding.
+    const meets = (r, o) => overlap(r, o, gap - 0.01);
+    if (!near.some((o) => meets(want, o))) return want;
     const xs = new Set([want.x, MARGIN, screen.width - rect.width - MARGIN]);
     const ys = new Set([want.y, MARGIN, screen.height - rect.height - MARGIN]);
     for (const o of near) {
@@ -51,7 +53,7 @@
         const r = { ...rect, x, y };
         if (!inside(r, screen)) continue;
         const cost = Math.hypot(x - want.x, y - want.y);
-        if (!near.some((o) => overlap(r, o, gap))) {
+        if (!near.some((o) => meets(r, o))) {
           if (!best || cost < best.cost) best = { r, cost };
           continue;
         }
@@ -60,6 +62,100 @@
         if (!least || covered < least.covered) least = { r, covered };
       }
     return best?.r ?? least?.r ?? want;
+  }
+
+  // Room for a picture. Where it was asked for if nothing is there, else the
+  // nearest free spot, a step smaller each time none is left, down to `least`
+  // of its size. `free` is false when even that covers something.
+  const AIR = 16; // between a picture and anything else
+  function room(rect, obstacles, screen, least = 0.5) {
+    const near = obstacles.filter(Boolean);
+    const clear = (r, gap) => !near.some((o) => overlap(r, o, gap));
+    if (clear(rect, 0)) return { ...rect, k: 1, free: true };
+    let r;
+    for (const k of [1, 0.85, 0.7, 0.6, 0.5, least]) {
+      if (k < least) continue;
+      const width = rect.width * k,
+        height = rect.height * k;
+      const spot = nearestFree(
+        {
+          x: rect.x + (rect.width - width) / 2,
+          y: rect.y + (rect.height - height) / 2,
+          width,
+          height,
+        },
+        near,
+        screen,
+        AIR,
+      );
+      r = { ...spot, k, free: inside(spot, screen) && clear(spot, AIR - 0.02) };
+      if (r.free) break;
+    }
+    return r;
+  }
+
+  // The words inside one picture. Words that fit in a shape belong there.
+  // Words that run over other words, or over a shape too small for them, go
+  // beside it. Both lists are boxes. Returns a box for each text, the same
+  // one when it stays.
+  function apart(texts, shapes) {
+    const size = (b) => b.width * b.height;
+    const holds = (s, t) =>
+      t.width <= s.width * 1.25 &&
+      t.height <= s.height * 1.25 &&
+      Math.abs(t.x + t.width / 2 - s.x - s.width / 2) <= s.width / 2 &&
+      Math.abs(t.y + t.height / 2 - s.y - s.height / 2) <= s.height / 2;
+    // A thin shape is a line under the words, not something they hide.
+    const hides = (t, s) =>
+      !holds(s, t) &&
+      s.height > t.height * 0.4 &&
+      shared(t, s) > size(s) * 0.25;
+    const out = texts.slice();
+    const settled = [];
+    const order = texts.map((t, i) => ({ t, i, over: false }));
+    for (const o of order) o.over = shapes.some((s) => hides(o.t, s));
+    order.sort((a, b) => a.over - b.over);
+    for (const { t, i, over } of order) {
+      // The same words twice are a shadow.
+      const others = settled.filter((s) => s.text !== t.text);
+      const hit = others.some(
+        (s) => shared(t, s) > Math.min(size(t), size(s)) * 0.15,
+      );
+      if (over || hit) {
+        const small = shapes.filter(
+          (s) => !holds(s, t) && (hides(t, s) || size(s) < 6 * size(t)),
+        );
+        const gap = t.height * 0.3;
+        const near = [...others, ...small];
+        // Level with where it was, if that is close: names of parts in a
+        // column stay a column.
+        const level = near
+          .flatMap((o) => [o.x + o.width + gap, o.x - t.width - gap])
+          .map((x) => ({ ...t, x }))
+          .filter(
+            (r) =>
+              Math.abs(r.x - t.x) <= t.width * 1.5 &&
+              !near.some((o) => overlap(r, o, gap - 0.01)),
+          )
+          .sort((a, b) => Math.abs(a.x - t.x) - Math.abs(b.x - t.x))[0];
+        if (level) {
+          settled.push((out[i] = level));
+          continue;
+        }
+        // It may leave the picture's frame, so the space has no edges.
+        const far = 1e5;
+        const move = (b) => ({ ...b, x: b.x + far, y: b.y + far });
+        const spot = nearestFree(
+          move(t),
+          near.map(move),
+          { width: 2 * far, height: 2 * far },
+          gap,
+        );
+        out[i] = { ...t, x: spot.x - far, y: spot.y - far };
+      }
+      settled.push(out[i]);
+    }
+    return out;
   }
 
   const SIDES = ["right", "left", "below", "above"];
@@ -137,6 +233,8 @@
     clamp,
     distance,
     nearestFree,
+    room,
+    apart,
     beside,
     edgeToward,
   };

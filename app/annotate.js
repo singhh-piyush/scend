@@ -323,6 +323,8 @@ function mark(value, index) {
     out.until = value.until;
   }
   out.until ??= "auto";
+  // The picture this one is meant to lie on.
+  if (PICTURES.has(kind) && value.on != null) out.on = String(value.on);
   if (value.label != null && kind !== "text" && kind !== "path") {
     const label = clean(value.label, MAX.label);
     if (label) out.label = label;
@@ -602,7 +604,10 @@ class Annotations {
     const all = [...this.marks];
     const alone = !all.some(
       ([other, m]) =>
-        other !== id && PICTURES.has(m.kind) && m.request === main.request,
+        other !== id &&
+        PICTURES.has(m.kind) &&
+        m.on !== id &&
+        m.request === main.request,
     );
     return [
       id,
@@ -610,9 +615,13 @@ class Annotations {
         .filter(
           ([other, m]) =>
             other !== id &&
-            !PICTURES.has(m.kind) &&
-            (m.part === id ||
-              (alone && !m.part && !m.anchor && m.request === main.request)),
+            (m.on === id ||
+              (!PICTURES.has(m.kind) &&
+                (m.part === id ||
+                  (alone &&
+                    !m.part &&
+                    !m.anchor &&
+                    m.request === main.request)))),
         )
         .map(([other]) => other),
     ];
@@ -749,7 +758,7 @@ const annotateTool = {
   type: "function",
   name: "annotate",
   description:
-    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks where something is, asks you to show, point, circle, mark or draw, or when a mark makes your answer clearer. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Marks never appear in your screenshots, and that is normal: the result says where each one landed. Everything stays on screen until the user closes it or asks you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
+    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks where something is, asks you to show, point, circle, mark or draw, or when a mark makes your answer clearer. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Nothing may overlap by accident: give each picture its own part of the screen, away from what is already drawn there and from what the user is looking at. A picture that would cover another drawing or text moves to free space, smaller if it must, and the result says so. Marks never appear in your screenshots, and that is normal: the result says where each one landed. Everything stays on screen until the user closes it or asks you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
   parameters: {
     type: "object",
     required: ["marks", "done"],
@@ -773,6 +782,11 @@ const annotateTool = {
               description: "Short name. The same id replaces the mark.",
             },
             target: about,
+            on: {
+              type: "string",
+              description:
+                "Only for a sketch or path that belongs on a picture you drew, such as a hat on a person: that picture's id. It then stays where you put it.",
+            },
             label: {
               type: "string",
               description: "A few words beside the mark.",
@@ -804,7 +818,7 @@ const annotateTool = {
               type: "array",
               maxItems: MAX.strokes,
               description:
-                "For sketch: the picture in its own 100 by 100 frame, y down, drawn in order, so big filled shapes first and details last. Work out where each part goes so that parts meet, such as a head on its body. Draw everything the user named. Use the whole frame, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes.",
+                "For sketch: the picture in its own 100 by 100 frame, y down, drawn in order, so big filled shapes first and details last. Work out where each part goes so that parts meet, such as a head on its body. Draw everything the user named. Use the whole frame, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes. Name parts with arrow marks, not text strokes. A text stroke must fit inside its shape or stand clear of every shape and other text. Steps of a process are a diagram, not a sketch.",
               items: {
                 type: "object",
                 required: ["shape"],
