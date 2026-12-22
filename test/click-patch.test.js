@@ -231,3 +231,33 @@ test("after a stroke the guard looks along it without the arrow", async () => {
   const without = { after: line(picture(), from, to), patches: false };
   assert.equal((await drag(without)).unverified, true);
 });
+
+test("without a separate picture the screenshots decide, if they leave the arrow out", async () => {
+  const step = stroke(...strokes[0]);
+  const after = async (frame, strokeDrawn) => {
+    let now = "before";
+    const guard = new Guard({
+      access: { run: async () => null, close() {} },
+      bounds: () => display,
+      read: async () => now,
+      patchMatches: () => true,
+      approve: async () => true,
+      delay: async () => {},
+      ...(strokeDrawn && { strokeDrawn }),
+    });
+    await guard.observe("before");
+    await guard.recheck({ frame: "before" }, step, { check: async () => {} });
+    now = frame;
+    await guard.after(step, true, true);
+    return guard.unverified;
+  };
+  const asked = [];
+  const drawn = (...args) => asked.push(args) > 0;
+  assert.equal(await after("after", drawn), false);
+  assert.deepEqual(asked, [["before", "after", step]]);
+  assert.equal(await after("after", () => false), true);
+  assert.equal(await after("after"), true, "the arrow may be in them");
+  // The same screenshot shows nothing new.
+  assert.equal(await after("before", drawn), true);
+  assert.equal(asked.length, 1);
+});

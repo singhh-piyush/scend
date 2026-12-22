@@ -153,6 +153,7 @@ const {
   approve,
   ask: askCard,
   patchMatches,
+  strokeDrawn,
   screenChanged,
   reviewing,
   reviewCount,
@@ -1088,6 +1089,7 @@ const guard = new Guard({
   },
   clickPatch,
   screenChanged,
+  strokeDrawn: (...pictures) => withoutArrow() && strokeDrawn(...pictures),
   showLabel: mark,
   read: (fresh = false) => media("frame", fresh ? "next" : undefined),
   approve: async (proposal) => {
@@ -2368,6 +2370,8 @@ const clickPatches = () =>
   process.arch === "x64" &&
   config.showCursor !== false &&
   !recordable();
+// Whether whole screenshots leave the agent cursor out by themselves.
+const withoutArrow = () => config.showCursor === false || recordable();
 // The helper starts with a task, so the first click needn't wait for it, and
 // goes with it.
 function readyClickPatch(on) {

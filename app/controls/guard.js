@@ -88,11 +88,15 @@ class Guard {
     // isn't available (click-patch.js).
     clickPatch = async () => null,
     screenChanged = () => true,
+    // Whether a stroke shows in two screenshots, where those leave the agent
+    // cursor out by themselves.
+    strokeDrawn = () => false,
   }) {
     Object.assign(this, {
       windowArea,
       clickPatch,
       screenChanged,
+      strokeDrawn,
       access,
       bounds,
       read,
@@ -791,8 +795,13 @@ class Guard {
     const untouched = this.untouched;
     this.untouched = null;
     // A thin line changes too little around its ends. Look along the stroke.
-    const drew = async () => {
-      if (step.action !== "drag" || !untouched) return false;
+    const drew = async (frame) => {
+      if (step.action !== "drag" || !local) return false;
+      if (!untouched)
+        return (
+          frame !== observation.frame &&
+          this.strokeDrawn(observation.frame, frame, step)
+        );
       const display = this.bounds();
       const patch =
         display && (await this.clickPatch(middle(step)).catch(() => null));
@@ -804,7 +813,7 @@ class Guard {
         frame === observation.frame ||
         (local && this.patchMatches(observation.frame, frame, step))
       )
-        return !(await drew());
+        return !(await drew(frame));
       // Only the agent cursor may have arrived. Look again without it.
       if (!local || !untouched || step.action === "drag") return false;
       const patch = await this.clickPatch(step).catch(() => null);

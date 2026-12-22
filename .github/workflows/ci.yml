@@ -120,6 +120,9 @@ jobs:
       - name: Verify drawing, dragging and recordings on hosted Windows
         if: runner.os == 'Windows'
         run: node scripts/start.js scripts/check-drawing-desktop.js drawing-check
+      - name: Verify thin lines with Scend left out of recordings on hosted Windows
+        if: runner.os == 'Windows'
+        run: node scripts/start.js scripts/check-drawing-desktop.js drawing-check/lines --lines
       - name: Verify clicks that do nothing are noticed on hosted Windows
         if: runner.os == 'Windows'
         run: node scripts/start.js scripts/check-capture.js
