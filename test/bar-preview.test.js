@@ -509,6 +509,34 @@ test("Drawing leaves the bar once Scend waits for the model again", async () => 
   await ui("status", "Looking…");
   assert.equal(word(), "Thinking");
 });
+test("a step stays on the bar while the model works out the next one", async () => {
+  const { elements, ui } = loadBar();
+  const word = () => elements.get("state").textContent;
+  const sign = () => elements.get("bar").dataset.step;
+  await ui("busy", true);
+  await ui("status", "Thinking…");
+  assert.equal(word(), "Thinking");
+  assert.equal(sign(), "");
+  const pill = { sign: "web", text: "Going to youtube.com" };
+  await ui("progress", { action: "visit", index: 1, pill });
+  await ui("status", "Checking…");
+  assert.equal(word(), "Going to youtube.com");
+  assert.equal(sign(), "web");
+  // Reading the screen shows no step of its own.
+  await ui("progress", { action: "get_window_state", index: 2, pill: null });
+  await ui("status", "Thinking…");
+  assert.equal(word(), "Going to youtube.com");
+  await ui("writing", "annotate");
+  assert.equal(word(), "Drawing");
+  assert.equal(sign(), "");
+  await ui("progress", { action: "annotate", index: 3, pill: null });
+  await ui("status", "Thinking…");
+  assert.equal(word(), "Thinking");
+  await ui("progress", { action: "visit", index: 4, pill });
+  await ui("busy", false);
+  await ui("busy", true);
+  assert.equal(word(), "Thinking");
+});
 test("Auto mode shows nothing on the bar", async () => {
   const { elements, ui } = loadBar({ prefs: { reviewMode: "auto" } });
   await ui("busy", true);

@@ -56,6 +56,7 @@ let reviewing = false,
   generation = 0,
   restTimer,
   doneTimer;
+const stepLine = new StepLine(() => refresh());
 function cancelResult() {
   clearTimeout(doneTimer);
   outcome = "";
@@ -154,7 +155,7 @@ function refresh() {
   if (text || !invoked || voice) $("command").classList.remove("submitted");
   const state = barState({
     busy: busy || released,
-    progress,
+    progress: progress ?? (stepLine.now && { action: "step" }),
     voice,
     hearing: hearing && !released,
     speaking: playback.active,
@@ -184,7 +185,7 @@ function refresh() {
           ? tr("Starting mic…")
           : wording?.listening || tr("Listening"),
     thinking: tr("Thinking"),
-    working: tr("Working"),
+    working: stepLine.now?.text ?? tr("Working"),
     drawing: tr("Drawing"),
     paused: tr("Paused"),
     asking: tr("Waiting for you"),
@@ -196,6 +197,9 @@ function refresh() {
   const hears =
     state === "listening" && !playback.active && audioReady && !muted;
   bar.dataset.sign = playback.active ? "speaks" : "hears";
+  // A new step rolls in from below, and so does the word after the last one.
+  const before = bar.dataset.step;
+  bar.dataset.step = (state === "working" && stepLine.now?.sign) || "";
   $("lines").hidden = !hears;
   $("lines").classList.toggle("waiting", !hearing);
   $("state").classList.toggle("unseen", hears);
@@ -209,7 +213,7 @@ function refresh() {
     progressText ||
     progress?.label ||
     (ended ? markdown.plain(message) : "");
-  motion.label($("state"), label);
+  motion.label($("state"), label, !!(before || bar.dataset.step));
   motion.update(
     state,
     invoked || busy || voice || paused || playback.active,
@@ -780,6 +784,9 @@ scend.on("ui", async (name, data, token) => {
     case "progress":
       if (!data && busy && outcome) break;
       progress = data;
+      if (data?.pill) stepLine.set(data.pill);
+      else if (barState({ busy: true, progress }) === "drawing")
+        stepLine.clear();
       refresh();
       break;
     case "scope":
@@ -819,6 +826,7 @@ scend.on("ui", async (name, data, token) => {
       break;
 
     case "busy":
+      stepLine.clear();
       if (data) {
         if (playback.reading) silenceReply();
         cancelResult();
@@ -834,6 +842,7 @@ scend.on("ui", async (name, data, token) => {
       break;
     case "asking":
       asking = !!data;
+      stepLine.clear();
       refresh();
       break;
     case "questionMic":
@@ -842,12 +851,16 @@ scend.on("ui", async (name, data, token) => {
       break;
     case "paused":
       paused = !!data;
-      if (paused) busy = false;
+      if (paused) {
+        busy = false;
+        stepLine.clear();
+      }
       refresh();
       break;
     case "reset":
       progressText = notice = "";
       progress = null;
+      stepLine.clear();
       reset();
       if (!outcome && !dismissed) stay();
       else if (!outcome) leave();
