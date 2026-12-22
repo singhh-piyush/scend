@@ -202,7 +202,17 @@ function requested(tools, name, args) {
   if (name === narrateTool.name) return narrateSteps(args);
   if (name === "ask") return askSteps(args);
   if (name === annotateTool.name)
-    return [{ action: "annotate", marks: args?.marks ?? args }];
+    return [
+      {
+        action: "annotate",
+        marks: args?.marks ?? args,
+        ...(args?.done === true && {
+          done: true,
+          say:
+            typeof args.say === "string" ? args.say.trim().slice(0, 300) : "",
+        }),
+      },
+    ];
   if (!args || typeof args !== "object" || Array.isArray(args))
     throw Error("Invalid Cua arguments");
   return [

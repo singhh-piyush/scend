@@ -169,3 +169,21 @@ test("a mic opened for the answer hears its first words, but not noise", () => {
   assert.equal(hears({ opened: true }, false), false);
   assert.equal(hears({}, true), false, "older speech isn't the answer");
 });
+
+test("a question needs no done-check, but hides no failed drawing", () => {
+  const { TaskRun } = require("../app/task-run");
+  const review = (drawn) => {
+    const run = new TaskRun(
+      { persist: {}, platform: "win32" },
+      "label the sun",
+    );
+    run.plan({ conditions: ["The sun has labels"], todo: ["Label it"] });
+    const mark = [{ action: "annotate" }];
+    run.intent(mark);
+    mark[0].drawn = drawn;
+    run.intent([{ action: "ask", question: "Where?", options: [] }]);
+    return run.needsReview("Done.");
+  };
+  assert.equal(review(true), false);
+  assert.equal(review(false), true);
+});

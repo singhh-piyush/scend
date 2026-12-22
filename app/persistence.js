@@ -60,7 +60,7 @@ const planTool = {
   },
 };
 
-const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
+const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. Drawing or writing on the screen with annotate or narrate needs no plan. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
 
 const clip = (value, n) =>
   typeof value === "string"

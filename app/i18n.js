@@ -768,6 +768,7 @@ const korean = {
   "Auto mode": "자동 모드",
   Auto: "자동",
   "Turn off Auto mode": "자동 모드 끄기",
+  "Clear drawings": "그림 지우기",
   Responding: "답변 중",
   "Model changed. Approvals are back to risky actions.":
     "모델이 바뀌어 승인이 ‘위험한 작업만 확인’으로 돌아갔습니다.",
@@ -1567,6 +1568,7 @@ const simplifiedChinese = {
   "Auto mode": "自动模式",
   Auto: "自动",
   "Turn off Auto mode": "关闭自动模式",
+  "Clear drawings": "清除绘图",
   Responding: "正在回复",
   "Model changed. Approvals are back to risky actions.":
     "模型已更改，确认已恢复为“仅询问有风险的操作”。",
@@ -2369,6 +2371,7 @@ const traditionalChinese = {
   "Auto mode": "自動模式",
   Auto: "自動",
   "Turn off Auto mode": "關閉自動模式",
+  "Clear drawings": "清除繪圖",
   Responding: "正在回覆",
   "Model changed. Approvals are back to risky actions.":
     "模型已變更，確認已恢復為「僅詢問有風險的操作」。",

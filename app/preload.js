@@ -23,6 +23,8 @@ contextBridge.exposeInMainWorld("scend", {
         "openDesktop",
         "narrate:hover",
         "narrate:close",
+        "annotate:hover",
+        "annotate:close",
         "layer:placed",
         "question",
       ].includes(name)

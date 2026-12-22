@@ -11,10 +11,12 @@ const {
 const { instructions } = require("./realtime");
 const { localTools, validate, LocalCommands } = require("./commands");
 const timing = require("./step-timing");
+const { setTimeout: delay } = require("node:timers/promises");
 const persistence = require("./persistence");
 const {
   readOnly,
   pointing,
+  onlyShown,
   reviewView,
   stepName,
   asks,
@@ -88,6 +90,42 @@ function requestFailure(error) {
 const spend = (usage) =>
   usage.total_tokens ??
   (usage.prompt_tokens || 0) + (usage.completion_tokens || 0);
+
+// Answers that a second try can get past. A 400 counts only once the same
+// kind of request has worked: some gateways send it when the model's own
+// reply went wrong.
+const passing = [408, 500, 502, 503, 504, 529];
+const noStream = [400, 415, 422, 501];
+
+// Why a request was refused, in the gateway's words, for the local task log
+// only. It can quote the request. That log never holds typed text, so quoted
+// text, JSON, pictures and the key are taken out.
+async function refusal(res, key) {
+  let timer;
+  const text = await Promise.race([
+    Promise.resolve(res.text?.()).catch(() => ""),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, 2000, "");
+    }),
+  ]);
+  clearTimeout(timer);
+  let why = text || "";
+  try {
+    const body = JSON.parse(why);
+    why = body.error?.message ?? body.message ?? body.detail ?? body.error;
+    if (typeof why !== "string") why = JSON.stringify(why ?? body);
+  } catch {
+    // Not JSON: a proxy's page, or plain text.
+  }
+  if (key) why = why.replaceAll(key, "[key]");
+  return why
+    .replace(/data:[^\s"']+/g, "[picture]")
+    .replace(/"[^"]*"|`[^`]*`|(?<!\w)'[^']*'(?!\w)/g, "[quoted]")
+    .replace(/["`{].*$/s, "[quoted]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
 
 // How long to wait for a reply: `first` ms for its start, then up to a minute
 // between pieces, and ten minutes in all.
@@ -205,7 +243,9 @@ class ChatCompletions {
       if (!dialogue) timing.newTask();
       let steps = 0,
         // Single inputs, not calls: one call can hold many.
-        inputs = 0;
+        inputs = 0,
+        // Whether the last drawing is on screen in full.
+        drawn = true;
       // The done-contract, todo list and resume snapshot of this task.
       const resume = dialogue ? null : this.persist?.takeResume?.(text);
       const state =
@@ -296,8 +336,10 @@ class ChatCompletions {
           this.status("Thinking…");
           const { stream } = this.constructor;
           let message,
-            whole = this.whole;
+            whole = this.whole,
+            retried = false;
           while (true) {
+            const asked = performance.now();
             const streamed = stream && !whole;
             // Each try has its own time. A reply that keeps arriving goes on.
             const patience = new Patience(streamed ? 90000 : 180000);
@@ -340,14 +382,33 @@ class ChatCompletions {
             // way. Nothing has run yet, so ask once more for a whole reply.
             const again = streamed && stream === "try";
             counted = false;
-            if (again && [400, 415, 422, 501].includes(res.status)) {
-              patience.end();
-              timing.note({ whole: res.status });
-              whole = true;
-              continue;
-            }
             if (!res.ok) {
+              const after = Math.round(performance.now() - asked);
+              const { status } = res;
+              const why = await refusal(res, this.key);
               patience.end();
+              if (turn.signal.aborted) return;
+              timing.note({ refused: status });
+              this.persist?.store?.event(state?.id, "refused", {
+                status,
+                after,
+                why,
+              });
+              // No tool has run for this step, so asking again is safe. A
+              // long task shouldn't end on one bad answer.
+              if (
+                !retried &&
+                (passing.includes(status) || (status === 400 && this.replied))
+              ) {
+                retried = true;
+                await delay(1000, undefined, { signal: turn.signal });
+                continue;
+              }
+              if (again && noStream.includes(status)) {
+                timing.note({ whole: status });
+                whole = true;
+                continue;
+              }
               throw Error(
                 {
                   401: "Check your " + label + " API key.",
@@ -395,6 +456,7 @@ class ChatCompletions {
               if (again && !counted) this.uncounted = true;
               // Remembered only once it helped.
               this.whole = whole;
+              this.replied = true;
               break;
             } catch (error) {
               if (
@@ -424,6 +486,7 @@ class ChatCompletions {
             if (
               state &&
               !asks(message.content) &&
+              !onlyShown(state, inputs, drawn) &&
               (state.contract.length || state.resumed
                 ? state.steps
                 : inputs > 1)
@@ -598,6 +661,29 @@ class ChatCompletions {
             state?.hear(batch, result);
             if (state) this.persist?.store?.save(state);
             results.set(calls[n].id, result || "Executed");
+            const mark = batch[0]?.action === "annotate" ? batch[0] : null;
+            if (mark) drawn = mark.drawn !== false;
+            // The model said these marks finish the request, and they are all
+            // up. Asking it again would only have it draw them once more.
+            if (
+              state &&
+              mark?.done &&
+              mark.drawn &&
+              n === batches.length - 1 &&
+              onlyShown(state, inputs, true)
+            ) {
+              const answer = mark.say || (this.tr?.("Done") ?? "Done");
+              state.status = "done";
+              this.history = [
+                ...this.history,
+                { role: "user", content: text || "Previous spoken request" },
+                { role: "assistant", content: answer },
+              ].slice(-8);
+              timing.note({ tool: calls[n].function?.name, ran });
+              timing.end({ answer: true });
+              this.done(answer, true);
+              return;
+            }
             // A client that can't tell gets a new screen after every call.
             if (this.needsScreen?.() ?? true) break;
           }
