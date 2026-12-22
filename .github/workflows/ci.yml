@@ -117,6 +117,9 @@ jobs:
           path: look-check
           if-no-files-found: ignore
           retention-days: 7
+      - name: Verify typing where Windows or Chrome suggests something
+        if: runner.os == 'Windows'
+        run: node scripts/start.js scripts/check-typing-desktop.js dialogs notepad chrome
       - name: Verify drawing, dragging and recordings on hosted Windows
         if: runner.os == 'Windows'
         run: node scripts/start.js scripts/check-drawing-desktop.js drawing-check

@@ -2,6 +2,7 @@ const { normalize, resolveApp, suggestApp } = require("./cua");
 const { beforeInput } = require("./tasks");
 const { reads, cuaKind, describeCua } = require("./approvals");
 const { unclaim, unclaimAll } = require("./approval-claims");
+const { typeText, dropCompletion, isEnter } = require("./typing");
 const studioOnly = new Set([
   "run_script",
   "install_extension",
@@ -212,6 +213,7 @@ class PaintStroke {
   }
 }
 // first: click on a drag's path before sending it (see PaintStroke).
+// typing: checks between pieces of text and before Enter (typing.js).
 async function nativeStep(
   cua,
   step,
@@ -221,6 +223,7 @@ async function nativeStep(
   check,
   item,
   first = false,
+  typing = null,
 ) {
   const tools = await cua.connect();
   if (
@@ -274,6 +277,17 @@ async function nativeStep(
       await cua.call("click", pathClick(args), signal);
       signal?.throwIfAborted();
     }
+    if (typing && step.action === "type")
+      return await typeText(cua, args, signal, typing);
+    if (
+      typing?.last &&
+      isEnter(step) &&
+      !(await dropCompletion(cua, typing.last, signal, typing))
+    )
+      throw Object.assign(
+        Error("Paused · The app completed the text. Enter was not sent."),
+        { code: "CUA_ENTER_NOT_SENT" },
+      );
     const ripple =
       click && lands != null
         ? cua.ripple?.(pos ?? { x: step.x / 1000, y: step.y / 1000 }, lands)
