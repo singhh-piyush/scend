@@ -214,7 +214,7 @@ test("launch-at-login preferences are localized without changing the English cop
     "utf8",
   );
   const labels = [
-    /for="startAtLogin"\s*>\s*<span class="text"\s*>\s*<b>([^<]+)</,
+    /for="startAtLogin"[^>]*>\s*<span class="text"\s*>\s*<b>([^<]+)</,
     /<small class="tip" id="loginHint"\s*>([^<]+)</,
     /<small id="loginUnavailable" hidden\s*>([^<]+)</,
   ].map((pattern) => html.match(pattern)[1].trim().replace(/\s+/g, " "));

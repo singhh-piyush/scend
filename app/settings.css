@@ -63,6 +63,12 @@
 .card > :first-child > .row:first-child {
   box-shadow: none !important;
 }
+#settings :is(.row, .fold > summary) > .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
 #settings .text {
   flex: 1;
   min-width: 0;
@@ -109,6 +115,73 @@
 #settings .risk,
 #shell.auto #reviewMode {
   color: var(--quit);
+}
+/* Auto mode carries the risk mark, here and in the list of choices. */
+#settings .row > .icon[data-name="risk"],
+#reviewMode option[value="auto"] {
+  color: var(--quit);
+}
+#settings option .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* Computer access: each check with its result, under one Check all. */
+#settings .permission {
+  padding: 10px 0;
+  align-items: flex-start;
+}
+#settings .permission b,
+#settings .word {
+  display: inline;
+}
+#settings .permission .text {
+  display: block;
+  padding-top: 5px;
+}
+#settings .permission small {
+  display: block;
+}
+#settings .permission .word {
+  display: inline;
+  margin-left: 8px;
+}
+.state {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 7px;
+  color: var(--muted);
+}
+.state svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+.state[data-state="ready"] {
+  color: var(--fg);
+}
+.state[data-state="unknown"] {
+  opacity: 0.55;
+}
+.state[data-state="checking"] svg {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+.state[data-state="problem"],
+#settings .problem {
+  color: var(--quit);
+}
+#settings .problem {
+  margin-top: 4px;
+}
+#inputHelp {
+  min-height: 32px;
 }
 .field {
   display: flex;
@@ -213,6 +286,9 @@
 }
 .fold {
   padding: 6px 0;
+}
+#settings .fold > summary {
+  gap: 14px;
 }
 .fold > :not(summary) {
   margin-bottom: 10px !important;
@@ -567,7 +643,7 @@
   /* A long choice drops under its name instead of being cut off. */
   #settings .row:has(select) .text {
     flex: 1 0 auto;
-    max-width: 100%;
+    max-width: calc(100% - 26px);
   }
   #settings .row select {
     max-width: 100%;
@@ -576,7 +652,7 @@
     flex-basis: 100%;
   }
   #settings .row:has(.pair) .text {
-    flex-basis: 100%;
+    flex-basis: calc(100% - 26px);
   }
   #settingsActions {
     padding: 10px 14px 14px;
