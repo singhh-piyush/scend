@@ -1,7 +1,16 @@
 const { createParser } = require("eventsource-parser");
+// One event may hold this much, and a whole reply maxStream. Gateways wrap
+// each token in 200 bytes or more, so a long drawing alone passes 1 MB.
 const maxBytes = 1024 * 1024;
+const maxStream = 32 * maxBytes;
 
 class IncompleteResponseError extends Error {}
+// The reply hit the model's length limit. Asking again would hit it again.
+class CutOffError extends Error {
+  constructor() {
+    super("The model reached its reply limit.");
+  }
+}
 
 function invalid() {
   throw Error("The model sent an invalid response.");
@@ -21,13 +30,14 @@ const object = (value) =>
 
 // SSE events end on a blank line. A transport chunk can split a UTF-8
 // character, a CRLF, a field, or the middle of a tool argument.
-async function* events(body, signal, onUsage) {
+async function* events(body, signal, onUsage, onData) {
   if (!body?.getReader) invalid();
   const reader = body.getReader();
   const cancel = () => reader.cancel().catch(() => {});
   signal?.addEventListener("abort", cancel, { once: true });
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let size = 0;
+  let open = 0; // bytes since the last whole event
   let trailingCR = false;
   const messages = [];
   const parser = createParser({ onEvent: (message) => messages.push(message) });
@@ -47,8 +57,10 @@ async function* events(body, signal, onUsage) {
       signal?.throwIfAborted();
       const { done, value } = chunk;
       if (done) break;
+      onData?.();
       size += value.byteLength;
-      if (size > maxBytes) throw Error("The model response was too large.");
+      open += value.byteLength;
+      if (size > maxStream) throw Error("The model response was too large.");
       let text = decoder.decode(value, { stream: true });
       if (!text) continue;
       // The parser holds a final CR for a possible LF. A provider can end
@@ -56,6 +68,8 @@ async function* events(body, signal, onUsage) {
       if (trailingCR && text.startsWith("\n")) text = text.slice(1);
       trailingCR = text.endsWith("\r");
       parser.feed(trailingCR ? text + "\n" : text);
+      if (messages.length) open = 0;
+      if (open > maxBytes) throw Error("The model response was too large.");
       // Some gateways put accounting in a separate event in the same read.
       // Never wait on an open stream once we have a complete answer.
       if (onUsage) {
@@ -136,6 +150,8 @@ async function readMessage(
   onTool,
   // How long to wait for token counts sent after the reply, in ms.
   usageWait = 0,
+  // Called for every piece that arrives.
+  onData,
 ) {
   const type = response.headers?.get?.("content-type") ?? "";
   if (!/^\s*text\/event-stream\s*(?:;|$)/i.test(type)) {
@@ -152,6 +168,7 @@ async function readMessage(
     const choice = result?.choices?.[0];
     const message = choice?.message;
     if (!message) return message;
+    if (choice.finish_reason === "length") throw new CutOffError();
     // Some gateways omit finish_reason. When present, it must match the
     // reply before we save an answer in history or dispatch a tool.
     const expected = message.tool_calls?.length ? "tool_calls" : "stop";
@@ -189,6 +206,7 @@ async function readMessage(
         counted = true;
         onUsage(usage);
       }),
+    onData,
   );
   for await (const chunk of stream) {
     signal?.throwIfAborted();
@@ -244,6 +262,7 @@ async function readMessage(
     // Even valid JSON may be followed by another tool, an error, or more
     // arguments. Only an explicit, matching finish reason commits the choice.
     if (choice.finish_reason == null) continue;
+    if (choice.finish_reason === "length") throw new CutOffError();
     if (calls.length) {
       if (
         choice.finish_reason !== "tool_calls" ||
@@ -274,4 +293,4 @@ async function readMessage(
   throw new IncompleteResponseError("The model response ended early.");
 }
 
-module.exports = { readMessage, IncompleteResponseError };
+module.exports = { readMessage, IncompleteResponseError, CutOffError };

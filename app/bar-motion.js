@@ -210,7 +210,8 @@ function barMotion(bar, send) {
     hot = false,
     away,
     visible = false,
-    covered = false;
+    covered = false,
+    steady = 0; // until then it takes a new size at once
   function queue() {
     if (!frame) frame = requestAnimationFrame(draw);
   }
@@ -218,8 +219,10 @@ function barMotion(bar, send) {
     if (!anchor) return;
     // Natural size, independent of the animated clip. Never scale glyphs.
     const row = (state === "input" ? form : details).getBoundingClientRect();
-    const width = Math.ceil(row.width),
-      height = Math.ceil(row.height);
+    // Measured as it is at rest: while it pops up, the pill is drawn smaller.
+    const scale = Number(getComputedStyle(bar).scale) || 1;
+    const width = Math.ceil((row.width / scale).toFixed(2)),
+      height = Math.ceil((row.height / scale).toFixed(2));
     if (target?.width === width && target.height === height) return;
     target = { width, height };
     queue();
@@ -244,7 +247,7 @@ function barMotion(bar, send) {
   function draw(now) {
     frame = null;
     if (!anchor || !target) return;
-    const jump = !size || reduced.matches || !visible;
+    const jump = !size || reduced.matches || !visible || now < steady;
     if (jump) {
       size = { ...target };
       spring.stop();
@@ -339,6 +342,7 @@ function barMotion(bar, send) {
     activity.inert = input || !show || review;
     bar.classList.toggle("visible", show);
     fit();
+    if (ready && !input) reveal();
     queue();
   }
   // Hold each item at its previous centre as the row reflows. Animate
@@ -460,16 +464,36 @@ function barMotion(bar, send) {
     });
   // Held clear until the task can show. Then the bar pops up in place and a
   // light runs once round its edge.
-  let arriving = false;
+  // A task sent from the app. The pill stays clear until it shows that task:
+  // the box it starts from is wider, and would be seen shrinking.
+  let arriving = false,
+    ready = false,
+    revealTimer;
   function arrive(wait) {
-    if (arriving === wait) return;
-    arriving = wait;
-    bar.classList.toggle("arriving", wait);
-    if (wait || !visible || covered) return;
+    if (wait) {
+      ready = false;
+      clearTimeout(revealTimer);
+      arriving = true;
+      bar.classList.add("arriving");
+      return;
+    }
+    if (!arriving || ready) return;
+    ready = true;
+    // A task that never started leaves the box, which must come back.
+    revealTimer = setTimeout(reveal, 600);
+    if (state !== "input") reveal();
+  }
+  function reveal() {
+    clearTimeout(revealTimer);
+    arriving = ready = false;
+    bar.classList.remove("arriving");
+    if (!visible || covered) return;
+    steady = performance.now() + 450;
     size = null;
+    fit();
     if (!reduced.matches) {
-      bar.animate([{ scale: 0.6 }, { scale: 1 }], {
-        duration: 420,
+      bar.animate([{ scale: 0.85 }, { scale: 1 }], {
+        duration: 320,
         easing: "cubic-bezier(0.34, 1.56, 0.64, 1)",
       });
       bar.animate([{ opacity: 0 }, { opacity: 1 }], 110);

@@ -3,7 +3,11 @@ const { unconfirmed, skipped } = require("./turn-result");
 const native = require("./driver-tools");
 const { conversation } = require("./conversation");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
-const { readMessage, IncompleteResponseError } = require("./chat-stream");
+const {
+  readMessage,
+  IncompleteResponseError,
+  CutOffError,
+} = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { localTools, validate, LocalCommands } = require("./commands");
 const timing = require("./step-timing");
@@ -48,6 +52,8 @@ function requestFailure(error) {
   if (error?.name === "TimeoutError") return "{provider} timed out. Try again.";
   if (error instanceof IncompleteResponseError)
     return "{provider} stopped mid-reply. Check your connection.";
+  if (error instanceof CutOffError)
+    return "{provider} reached its reply limit. Try a smaller request.";
   switch (error?.cause?.code) {
     case "ENOTFOUND":
     case "EAI_AGAIN":
@@ -82,6 +88,34 @@ function requestFailure(error) {
 const spend = (usage) =>
   usage.total_tokens ??
   (usage.prompt_tokens || 0) + (usage.completion_tokens || 0);
+
+// How long to wait for a reply: `first` ms for its start, then up to a minute
+// between pieces, and ten minutes in all.
+class Patience {
+  constructor(first, gap = 60000, total = 600000) {
+    this.gap = gap;
+    this.control = new AbortController();
+    this.signal = this.control.signal;
+    this.whole = this.wait(total);
+    this.next = this.wait(first);
+  }
+  wait(ms) {
+    const timer = setTimeout(
+      () => this.control.abort(new DOMException("Too slow", "TimeoutError")),
+      ms,
+    );
+    timer.unref?.();
+    return timer;
+  }
+  more() {
+    clearTimeout(this.next);
+    this.next = this.wait(this.gap);
+  }
+  end() {
+    clearTimeout(this.next);
+    clearTimeout(this.whole);
+  }
+}
 
 class ChatCompletions {
   constructor(key, callbacks, request = fetch) {
@@ -259,15 +293,17 @@ class ChatCompletions {
             : [...driverTools, ...(state ? [persistence.planTool] : [])];
           if (turn.signal.aborted) return;
           this.status("Thinking…");
-          const requestSignal = AbortSignal.any([
-            turn.signal,
-            AbortSignal.timeout(90000),
-          ]);
           const { stream } = this.constructor;
           let message,
             whole = this.whole;
           while (true) {
             const streamed = stream && !whole;
+            // Each try has its own time. A reply that keeps arriving goes on.
+            const patience = new Patience(streamed ? 90000 : 180000);
+            const requestSignal = AbortSignal.any([
+              turn.signal,
+              patience.signal,
+            ]);
             const res = await timing
               .time("request", () =>
                 requestModel(this.request, endpoint, {
@@ -296,6 +332,7 @@ class ChatCompletions {
                 }),
               )
               .catch((e) => {
+                patience.end();
                 throw Error(this.failure(e));
               });
             // A gateway of the person's own may not stream, or stream in its own
@@ -303,10 +340,13 @@ class ChatCompletions {
             const again = streamed && stream === "try";
             counted = false;
             if (again && [400, 415, 422, 501].includes(res.status)) {
+              patience.end();
+              timing.note({ whole: res.status });
               whole = true;
               continue;
             }
-            if (!res.ok)
+            if (!res.ok) {
+              patience.end();
               throw Error(
                 {
                   401: "Check your " + label + " API key.",
@@ -318,6 +358,7 @@ class ChatCompletions {
                     res.status +
                     ". Check model availability.",
               );
+            }
             try {
               message = await timing.time("response", () =>
                 readMessage(
@@ -347,6 +388,7 @@ class ChatCompletions {
                   // Some send token counts just after the reply. One that
                   // didn't isn't waited for again.
                   again && !this.uncounted ? 250 : 0,
+                  () => patience.more(),
                 ),
               );
               if (again && !counted) this.uncounted = true;
@@ -358,10 +400,14 @@ class ChatCompletions {
                 !again ||
                 requestSignal.aborted ||
                 error instanceof IncompleteResponseError ||
+                error instanceof CutOffError ||
                 !/event-stream/i.test(res.headers?.get?.("content-type") ?? "")
               )
                 throw error;
+              timing.note({ whole: error.message });
               whole = true;
+            } finally {
+              patience.end();
             }
           }
           if (turn.signal.aborted) return;
@@ -386,7 +432,6 @@ class ChatCompletions {
                 state,
                 message.content,
                 turn.signal,
-                requestSignal,
               );
               if (turn.signal.aborted) return;
               if (verdict.unavailable) {
@@ -586,7 +631,9 @@ class ChatCompletions {
       timing.end({ error: String(e?.message).slice(0, 120) });
       if (turn.signal.aborted) return;
       this.fail(
-        e?.name === "TimeoutError" || e instanceof IncompleteResponseError
+        e?.name === "TimeoutError" ||
+          e instanceof IncompleteResponseError ||
+          e instanceof CutOffError
           ? this.failure(e)
           : e.message,
       );
