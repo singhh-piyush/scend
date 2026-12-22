@@ -49,6 +49,17 @@ function command() {
   );
 }
 
+// Some models get tools of Codex's own: a terminal, sub-agents and a way to ask
+// the user that Scend can't show. The model then used that one, and nobody saw
+// the question. isolatedDynamicTools (Codex 0.179) leaves only Scend's tools.
+// Earlier versions ignore it, so their own question tools are turned off too.
+// It refuses a thread without developer instructions.
+const none = "Use only what this conversation gives you.";
+const onlyOurs = (config) => ({
+  isolatedDynamicTools: true,
+  config: { "tools.experimental_request_user_input.enabled": false, ...config },
+});
+
 class Server {
   constructor() {
     const [program, args] = command();
@@ -269,11 +280,11 @@ class Subscription {
         " Only use the provided desktop and native Cua functions. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests.",
       developerInstructions:
         [this.preferences, this.persist && guide].filter(Boolean).join("\n") ||
-        null,
+        none,
       // Codex caps this at the model's own window and compacts before it.
-      ...(this.contextWindow
-        ? { config: { model_context_window: this.contextWindow } }
-        : {}),
+      ...onlyOurs(
+        this.contextWindow && { model_context_window: this.contextWindow },
+      ),
       dynamicTools: [...this.tools, ...(this.persist ? [planTool] : [])].map(
         (tool) => ({
           type: "function",
@@ -422,6 +433,8 @@ class Subscription {
       approvalPolicy: "never",
       environments: [],
       baseInstructions: system,
+      developerInstructions: none,
+      ...onlyOurs(),
       dynamicTools: [],
     });
     if (this.closed || g !== this.generation) throw Error("Stopped");
@@ -616,7 +629,14 @@ class Subscription {
         });
         return;
       }
-      const planned = modelSteps(steps);
+      let planned;
+      try {
+        planned = modelSteps(steps);
+      } catch (e) {
+        // A question that can't be shown is no reason to end the task.
+        if (p.tool !== "ask") throw e;
+        return reply("Nobody was asked: " + e.message + ".", false);
+      }
       const held = run?.hold(planned);
       if (held) return reply(held, false);
       const key = run?.intent(planned, active.said);
