@@ -1,8 +1,8 @@
 // The X on text, labels and pictures, pressed with a real mouse over another
-// app's window. Scend runs with an empty profile and a stand-in model on
+// app's window, and with Scend's bar in front. Scend runs with an empty profile and a stand-in model on
 // 127.0.0.1. It moves the mouse and clicks: do not use the computer while it
 // runs, and never run it on a computer someone is working on.
-//   node scripts/start.js scripts/check-close-desktop.js <output-folder> [--scale=1.5]
+//   node scripts/start.js scripts/check-close-desktop.js <output-folder>
 const { app, BrowserWindow, desktopCapturer, screen } = require("electron");
 const fs = require("node:fs"),
   http = require("node:http"),
@@ -12,8 +12,6 @@ const { spawn } = require("node:child_process");
 const { setTimeout: wait } = require("node:timers/promises");
 const args = process.argv.slice(2);
 const isPage = process.env.SCEND_CHECK_PAGE === "1";
-const scale = args.find((a) => a.startsWith("--scale="))?.slice(8);
-if (scale) app.commandLine.appendSwitch("force-device-scale-factor", scale);
 app.commandLine.appendSwitch("force-prefers-no-reduced-motion");
 
 // The other app: a window over the whole desktop that counts its clicks.
@@ -286,7 +284,7 @@ async function run() {
     );
   await inLayer(`globalThis.heard = [];
     for (const kind of ["pointerdown", "pointerup", "click"])
-      addEventListener(kind, (e) => heard.push(kind + " on " + (e.target.className?.baseVal ?? e.target.className ?? e.target.tagName)), true); 1`);
+      addEventListener(kind, (e) => heard.push(kind + " on " + e.target.tagName), true); 1`);
   const origin = layer.getBounds();
   const point = (x, y) => ({
     x: Math.round(origin.x + x),
@@ -301,39 +299,8 @@ async function run() {
       await wait(16);
     }
   };
-  const debug = async (what, p) =>
-    console.log(
-      "DEBUG " +
-        what +
-        " " +
-        JSON.stringify({
-          sent: p,
-          cursor: screen.getCursorScreenPoint(),
-          physical: screen.dipToScreenPoint(p),
-          layer: layer.getBounds(),
-          content: layer.getContentBounds(),
-          page: await inLayer(
-            "[innerWidth, innerHeight, devicePixelRatio, document.body.className, [...document.querySelectorAll('.close')].map((e) => { const r = e.getBoundingClientRect(); return [e.className, e.parentElement.className, r.x, r.y]; })]",
-          ),
-          display: screen.getPrimaryDisplay().bounds,
-          factor: screen.getPrimaryDisplay().scaleFactor,
-          style: hand.style(layer),
-          visible: layer.isVisible(),
-        }),
-    );
   const press = async (name, find, keepFocus) => {
     if (!keepFocus) await front();
-    console.log(
-      "DEBUG focus " +
-        (BrowserWindow.getFocusedWindow()
-          ?.webContents.getURL()
-          .split("/")
-          .pop() || "elsewhere") +
-        ", bar " +
-        JSON.stringify(pageOf("bar.html").getBounds()) +
-        " " +
-        pageOf("bar.html").isVisible(),
-    );
     await picture("before " + name.replace(/\W+/g, "-"));
     const box = await boxOf(find);
     report(name + " is on the screen", !!box, JSON.stringify(box));
@@ -341,7 +308,6 @@ async function run() {
     const middle = point(box.x + box.width / 2, box.y + box.height / 2);
     await glide(point(5, 5), middle);
     await wait(250);
-    await debug("rest " + name, middle);
     const x = JSON.parse(
       await inLayer(
         `JSON.stringify([...document.querySelectorAll(".close")].filter((e) => Number(getComputedStyle(e).opacity) > 0.9).map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }))`,
@@ -353,18 +319,7 @@ async function run() {
     const clicks = await ask("clicks");
     await glide(middle, spot);
     await wait(200);
-    await debug("on x " + name, spot);
     const under = hand.under(spot);
-    if (under === "bar.html") {
-      const b = pageOf("bar.html").getBounds();
-      console.log(
-        "DEBUG bar over X " +
-          JSON.stringify(spot) +
-          (await pageOf("bar.html").webContents.executeJavaScript(
-            `(() => { const r = document.getElementById("bar").getBoundingClientRect(); const e = document.elementFromPoint(${spot.x - b.x}, ${spot.y - b.y}); return JSON.stringify([r.x, r.y, r.width, r.height, e?.id, e?.className?.baseVal ?? e?.className]); })()`,
-          )),
-      );
-    }
     const style = hand.style(layer);
     await picture("on-x " + name.replace(/\W+/g, "-"));
     hand.down(spot);

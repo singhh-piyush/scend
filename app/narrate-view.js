@@ -246,6 +246,8 @@ function start() {
       { width: innerWidth, height: innerHeight },
       b.at ? null : zone,
       [
+        // Making room for a drawing must not push it under the pill.
+        b.at && zone?.pill,
         ...[...blocks.values()].filter((o) => o !== b).map(boxOf),
         ...(globalThis.layerMarks?.() ?? []),
       ],

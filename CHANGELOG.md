@@ -15,6 +15,7 @@
 - Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about and follow that window. Text never covers other text or what it points at.
 - Drawings and labels stay on screen, also after your next message and after Stop. Hover one for its X, say "clear the drawings", or use **Clear drawings** in the tray menu. The X of a picture takes its labels along. A bare pointer still goes when Scend clicks or types.
 - Scend stops as soon as a drawing is complete. It used to look again, and a picture with more than six labels never counted as finished because the seventh pushed out the first.
+- The X on text and drawings also works right after you typed in the bar. Windows passed on only half of that click. An answer that makes room for a drawing no longer slides under the bar, where its X was out of reach.
 - A picture, its title and all its labels arrive in one go, with the labels beside the parts they name. "Move it to the left" or "make it smaller" moves the same drawing with its labels.
 - Text Scend writes on the screen now counts when it checks its work. It used to miss it, clear it and write it into the open app instead.
 - Ask for a drawing and Scend draws it over whatever is open. It uses Paint or another app only when you name it. It can also lay out flowcharts and mock-ups of a screen.
