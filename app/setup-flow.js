@@ -57,7 +57,7 @@ function beginSetup() {
   skipped = !!prefs.setupSkipped;
   group = null;
   $("settings").classList.add("setup");
-  $("sidebar").hidden = true;
+  $("navigation").hidden = true;
   $("setupProgress").hidden =
     $("setupActions").hidden =
     $("setupFlow").hidden =
@@ -76,7 +76,7 @@ function beginSetup() {
 function leaveSetup() {
   if (!setupActive()) return;
   $("settings").classList.remove("setup");
-  $("sidebar").hidden = false;
+  $("navigation").hidden = false;
   $("setupProgress").hidden =
     $("setupActions").hidden =
     $("setupFlow").hidden =
@@ -90,8 +90,9 @@ function setupStep(step) {
   const model = step === 0 && group !== null;
   const voice = step === 1;
   for (const id of Object.values(pages)) $(id).hidden = true;
-  $("connectionPage").hidden = !model && !voice;
-  $("voicePage").hidden = !voice || skipped;
+  $("connectionPage").hidden = !model;
+  $("voicePage").hidden = !voice;
+  $("settings").classList.toggle("skipped", skipped);
   $("setupGroups").hidden = model;
   $("setupProviders").hidden = !model;
   $("skipRow").hidden = model || !!prefs.configured;

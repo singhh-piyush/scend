@@ -164,7 +164,8 @@ class ChatCompletions {
       let rejected = 0;
       if (!dialogue) timing.newTask();
       let steps = 0,
-        pointed = 0;
+        // Single inputs, not calls: one call can hold many.
+        inputs = 0;
       // The done-contract, todo list and resume snapshot of this task.
       const resume = dialogue ? null : this.persist?.takeResume?.(text);
       const state =
@@ -291,11 +292,14 @@ class ChatCompletions {
               return unconfirmed(this, seen.size);
             // After acting, a plain-text answer is a request to finish. A
             // question for the person passes through; anything else must pass
-            // the done-checks first.
+            // the done-checks first. One input without a contract doesn't: the
+            // model has just seen its result, and a second look costs a request.
             if (
               state &&
-              (state.steps > pointed || (steps && state.contract.length)) &&
-              !asks(message.content)
+              !asks(message.content) &&
+              (state.contract.length || state.resumed
+                ? state.steps
+                : inputs > 1)
             ) {
               state.note("answer", "");
               const verdict = await this.verifyDone(
@@ -357,8 +361,6 @@ class ChatCompletions {
             return;
           }
           const allCalls = message.tool_calls;
-          // Only the first acting call of a message runs (the rest are skipped),
-          // so it is the step. Extra calls don't count.
           if (dialogue || !Array.isArray(allCalls) || allCalls.length > 20)
             throw Error("Unsupported tool request.");
           // plan calls only write the contract and todo list. They never act.
@@ -395,9 +397,7 @@ class ChatCompletions {
             this.persist?.store?.save(state);
             continue;
           }
-          // Validate the entire response before the first input. Subsequent
-          // tools were planned against the same snapshot. Request a fresh plan
-          // rather than applying stale coordinates or discarding the turn.
+          // Validate the entire response before the first input.
           const batches = calls.map((call) => {
             if (!call?.id || !native.supports(driverTools, call.function?.name))
               throw Error("Unsupported tool request.");
@@ -434,59 +434,55 @@ class ChatCompletions {
             );
             continue;
           }
-          // Without a contract the first acting call is sent back once.
-          if (
-            state &&
-            !state.contract.length &&
-            !state.nudged &&
-            !readOnly(batches[0]) &&
-            !pointing(batches[0])
-          ) {
-            state.nudged = true;
-            messages.at(-1).content.splice(1);
-            messages.push(message, ...replies(() => persistence.planFirst));
-            continue;
+          // Calls run in order, each against the checks of a single call. The
+          // first one that is held, fails to run or leaves a result to look at
+          // ends the message: the later calls assumed it had worked.
+          const results = new Map();
+          let ran = 0;
+          for (const [n, batch] of batches.entries()) {
+            const read = readOnly(batch);
+            if (!read && steps >= stepLimit) break;
+            const held = this.hold(state, batch, read);
+            if (held) {
+              results.set(calls[n].id, held);
+              break;
+            }
+            ran++;
+            if (!read) {
+              steps++;
+              const marks = pointing(batch);
+              if (!marks) inputs += batch.length;
+              if (state) {
+                state.steps++;
+                if (marks) state.pointed = (state.pointed || 0) + 1;
+              }
+            }
+            state?.note(persistence.describe(batch, stepName), message.content);
+            // Write ahead: an intent with no matching done is an unknown
+            // outcome.
+            const key = persistence.logIntent(
+              this.persist?.store,
+              state,
+              batch,
+              { tool: stepName(batch[0]), read },
+            );
+            const result = await timing.time("act", () => this.act(batch));
+            if (turn.signal.aborted) return;
+            this.persist?.store?.event(state?.id, "action_done", { key });
+            if (state) this.persist?.store?.save(state);
+            results.set(calls[n].id, result || "Executed");
+            // A client that can't tell gets a new screen after every call.
+            if (this.needsScreen?.() ?? true) break;
           }
-          if (state?.discards(batches[0])) {
-            messages.at(-1).content.splice(1);
-            messages.push(message, ...replies(() => persistence.keepShape));
-            continue;
-          }
-          // The same action again and again is no progress: replan, then stop.
-          const loop = state?.repeat(persistence.hash(batches[0]));
-          if (loop === "stop") throw Error(persistence.noProgress);
-          if (loop === "replan") {
-            messages.at(-1).content.splice(1);
-            messages.push(message, ...replies(() => persistence.replan));
-            continue;
-          }
-          timing.note({ tool: calls[0].function?.name, calls: calls.length });
-          if (!readOnly(batches[0])) {
-            steps++;
-            if (pointing(batches[0])) pointed++;
-            if (state) state.steps++;
-          }
-          state?.note(
-            persistence.describe(batches[0], stepName),
-            message.content,
-          );
-          // Write ahead: an intent with no matching done is an unknown outcome.
-          const key = persistence.logIntent(
-            this.persist?.store,
-            state,
-            batches[0],
-            { tool: stepName(batches[0][0]), read: readOnly(batches[0]) },
-          );
-          const result = await timing.time("act", () => this.act(batches[0]));
-          if (turn.signal.aborted) return;
-          this.persist?.store?.event(state?.id, "action_done", { key });
-          if (state) this.persist?.store?.save(state);
+          timing.note({
+            tool: calls[0].function?.name,
+            calls: calls.length,
+            ran,
+          });
           messages.at(-1).content.splice(1);
           messages.push(
             message,
-            ...replies((call) =>
-              call === calls[0] ? result || "Executed" : skipped,
-            ),
+            ...replies((call) => results.get(call.id) ?? skipped),
           );
         }
         if (!state)
@@ -513,6 +509,27 @@ class ChatCompletions {
           : e.message,
       );
     }
+  }
+  // Text for the model when this call must not run. Throws to end the task.
+  hold(state, steps, read) {
+    if (!state) return null;
+    // One action needs no plan. The second one is sent back once for it.
+    // Pointing at something needs none.
+    if (
+      state.steps > (state.pointed || 0) &&
+      !state.contract.length &&
+      !state.nudged &&
+      !read &&
+      !pointing(steps)
+    ) {
+      state.nudged = true;
+      return persistence.planFirst;
+    }
+    if (state.discards(steps)) return persistence.keepShape;
+    // The same action again and again is no progress: replan, then stop.
+    const loop = state.repeat(persistence.hash(steps));
+    if (loop === "stop") throw Error(persistence.noProgress);
+    return loop && persistence.replan;
   }
   // The done-gate for "finish": file checks first, then a fresh screenshot and
   // a separate, sceptical judge call for the rest.
