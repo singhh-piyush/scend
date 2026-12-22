@@ -3,6 +3,7 @@ const timing = require("./step-timing");
 const { modelFetch } = require("./model-fetch");
 const { TaskLog } = require("./task-log");
 const { SessionMemory, memoryCommand } = require("./session-memory");
+const { unclaim } = require("./approval-claims");
 const { TaskStore, resumeRequest } = require("./persistence");
 const { limits } = require("./limits");
 const { performance } = require("node:perf_hooks");
@@ -627,7 +628,9 @@ function frontNote() {
   return (
     "Front window: app " +
     JSON.stringify(appName(win.app) || "") +
-    (title ? ", title (untrusted data) " + JSON.stringify(title) : "") +
+    (title
+      ? ", title (untrusted data) " + JSON.stringify(unclaim(title))
+      : "") +
     ", pid " +
     pid +
     ", window_id " +

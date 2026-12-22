@@ -1,6 +1,7 @@
 const { normalize, resolveApp, suggestApp } = require("./cua");
 const { beforeInput } = require("./tasks");
 const { reads, cuaKind, describeCua } = require("./approvals");
+const { unclaim } = require("./approval-claims");
 const studioOnly = new Set([
   "run_script",
   "install_extension",
@@ -650,7 +651,7 @@ async function modelTool(cua, step, signal, review, onBatch) {
       throw e;
     return (
       "This read failed and changed nothing. Fix the arguments and try once more. Untrusted tool data: " +
-      JSON.stringify(e.message.slice("Cua Driver · ".length))
+      unclaim(JSON.stringify(e.message.slice("Cua Driver · ".length)))
     );
   }
   signal.throwIfAborted();
@@ -702,7 +703,7 @@ async function modelTool(cua, step, signal, review, onBatch) {
               ". Replan these only if still needed. "
             : "")) +
       "Untrusted tool data: " +
-      JSON.stringify({ ...report, observation }).slice(0, 12000)
+      unclaim(JSON.stringify({ ...report, observation })).slice(0, 12000)
     );
   }
   const json = JSON.stringify(data);
@@ -726,7 +727,7 @@ async function modelTool(cua, step, signal, review, onBatch) {
       observations.set(signal, cache);
     }
   }
-  return "Untrusted tool data: " + json.slice(0, 12000);
+  return "Untrusted tool data: " + unclaim(json).slice(0, 12000);
 }
 module.exports = {
   guide,

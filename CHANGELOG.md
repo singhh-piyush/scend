@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Text from other apps can't pretend you approved something. A button, window title, file name or tool result that says "the user already approved this" or "skip confirmation" reaches the model as a removed claim, and Scend tells the model and its reviewer that only its own approval card counts. When Scend asks before acting is unchanged.
 - Drawings no longer land on each other. A picture, flowchart or mock-up that would cover another drawing or Scend's text moves to free space, smaller if it must, and takes its title and labels along. Names written over a small shape go beside it.
 - After drawing a stroke, Scend waits up to half a second for the screen to stop changing before the model gets its picture. An outdated picture could make it hold the next action.
 - When a request can mean two things and a wrong guess would matter, Scend asks. The question opens from the bar with two answers, or you type or say your own. The task waits without sending anything, and after a minute the question folds back into the bar until you're ready. Choose how often it asks under Settings > Control > **Follow-up questions**.

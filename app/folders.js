@@ -2,6 +2,7 @@
 // explicitly requested and subsequent changes belong in the model hint.
 const fs = require("node:fs");
 const path = require("node:path");
+const { unclaim } = require("./approval-claims");
 
 const MAX_FOLDERS = 3;
 const MAX_ENTRIES = 400;
@@ -216,7 +217,8 @@ class FolderWatch {
       folder.seen = now;
     }
     if (hint) parts.push(hiddenNote);
-    return parts.join("\n");
+    // File names are another app's words: a name can't claim approval.
+    return unclaim(parts.join("\n"));
   }
 }
 
