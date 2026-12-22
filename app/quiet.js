@@ -10,7 +10,8 @@
   const AIR = 20; // px kept free around the text
   const MARGIN = 12; // px from the edges of the room
   const STRIDE = 10; // px between the spots that are tried
-  const FEWER = 0.7; // moving to a spot that isn't empty must pay off this much
+  const ASIDE = 240; // px an answer may move sideways from its place at the bar
+  const DOWN = 140; // px it may move down (up from a bar at the bottom)
 
   // NativeImage bytes (BGRA or RGBA) to brightness.
   function luma(bytes) {
@@ -94,10 +95,11 @@
   // Where an answer goes. `sizes` are the same text at several widths, the
   // usual one first. `home` is where it hangs from the bar: the middle of its
   // top edge, or of its bottom edge with `above`. `room` is the part of the
-  // screen to use, `avoid` what it must never cover, `focus` what the person
-  // is busy with, kept clear when it moves. Returns { x, y, size }, or null to stay at the bar: nothing
-  // is there, or no other spot is much better.
-  function find(map, sizes, home, room, { avoid = [], focus = [] } = {}) {
+  // screen to use, `avoid` what it must never cover. It only steps aside a
+  // little: people look for it at the bar, not in a corner of the screen.
+  // Returns { x, y, size }, or null to stay at the bar: nothing is there, or
+  // no spot close by is empty.
+  function find(map, sizes, home, room, { avoid = [] } = {}) {
     const hung = (s) => ({
       ...s,
       x: home.x - s.width / 2,
@@ -112,16 +114,19 @@
       height: usual.height + 10,
     };
     if (map.empty(below) && !avoid.some((o) => meets(usual, o))) return null;
-    const weigh = (r) => map.ink(grow(r, 10)) * r.width * r.height;
-    const taken = [...avoid, ...focus];
-    let free = null,
-      least = null;
+    let free = null;
     sizes.forEach((s, size) => {
       const start = hung(s);
-      const left = room.x + MARGIN,
-        top = room.y + MARGIN,
-        right = room.x + room.width - s.width - MARGIN,
-        bottom = room.y + room.height - s.height - MARGIN;
+      const left = Math.max(room.x + MARGIN, start.x - ASIDE),
+        top = Math.max(room.y + MARGIN, start.y - DOWN),
+        right = Math.min(
+          room.x + room.width - s.width - MARGIN,
+          start.x + ASIDE,
+        ),
+        bottom = Math.min(
+          room.y + room.height - s.height - MARGIN,
+          start.y + DOWN,
+        );
       const xs = [start.x],
         ys = [start.y];
       for (let x = left; x <= right; x += STRIDE) xs.push(x);
@@ -133,17 +138,11 @@
           const far = Math.hypot(x - start.x, y - start.y) + size * 40;
           if (free && far >= free.far) continue;
           const r = { x, y, width: s.width, height: s.height };
-          if (taken.some((o) => meets(r, o))) continue;
+          if (avoid.some((o) => meets(r, o))) continue;
           if (map.empty(grow(r, AIR))) free = { x, y, size, far };
-          else if (!free) {
-            const cost = weigh(r) + far * 0.5;
-            if (!least || cost < least.cost) least = { x, y, size, cost };
-          }
         }
     });
-    if (free) return { x: free.x, y: free.y, size: free.size };
-    if (!least || least.cost > weigh(usual) * FEWER) return null;
-    return { x: least.x, y: least.y, size: least.size };
+    return free && { x: free.x, y: free.y, size: free.size };
   }
 
   const quiet = { luma, look, find };

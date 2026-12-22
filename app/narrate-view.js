@@ -413,7 +413,7 @@ function start() {
       options,
       m.at,
       m.room || { x: 0, y: 0, width: innerWidth, height: innerHeight },
-      { avoid: inTheWay(b, true), focus: m.focus || [] },
+      { avoid: inTheWay(b, true) },
     );
     if (!spot) return null;
     const { lines, width, height } = options[spot.size];
