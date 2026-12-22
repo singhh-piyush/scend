@@ -28,7 +28,7 @@ async function run() {
   };
 
   let shown = "nothing",
-    said = "Finished.";
+    finalText = "Finished.";
   const calls = [
     ["plan", { conditions: ["The list is on screen"], todo: ["Write it"] }],
     // Asks for a far wider block than the words need.
@@ -41,7 +41,7 @@ async function run() {
     // What Scend answered to the text it was asked to show.
     const told = body.messages?.findLast((m) => m.role === "tool")?.content;
     if (told) shown = JSON.stringify(told);
-    let message = { role: "assistant", content: said };
+    let message = { role: "assistant", content: finalText };
     if (!body.tools)
       message.content = JSON.stringify({
         verdicts: [{ met: true, evidence: "stand-in" }],
@@ -286,7 +286,7 @@ async function run() {
     page.showInactive();
     await wait(800);
     const reply = async (text, ask) => {
-      said = text;
+      finalText = text;
       const done = new Promise((resolve) =>
         bench.events.once("answer", resolve),
       );
