@@ -52,3 +52,15 @@ test("the helper starts over after many window changes", async () => {
   assert.equal(started[0].killed, true);
   assert.equal(shot.available, true);
 });
+
+test("a helper that can't start never stops the task", async () => {
+  let starts = 0;
+  const shot = new CleanShot(() => {
+    starts++;
+    throw new Error("no helper");
+  });
+  for (let i = 0; i < CRASHES + 2; i++) shot.ready();
+  assert.equal(starts, CRASHES);
+  assert.equal(shot.available, false);
+  assert.equal(await shot.grab(rect, [handle(1)]), null);
+});
