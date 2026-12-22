@@ -1277,7 +1277,7 @@ app
     assert(!overlay.isVisible());
     assert.equal(bar.getBounds().width, 560);
     await check(
-      'bar.offsetWidth===320 && bar.offsetHeight===34 && $("activity").inert && document.activeElement===input',
+      'Math.abs(bar.offsetWidth-$("command").offsetWidth)<=1 && bar.offsetHeight===34 && $("activity").inert && document.activeElement===input',
     );
     await check(
       '["#prompt","#go"].every(selector=>{const r=document.querySelector(selector).getBoundingClientRect(),p=bar.getBoundingClientRect();return r.left>=p.left+5 && r.right<=p.right-5 && r.bottom<=p.bottom-4 && r.top>=p.top+4})',
@@ -1347,7 +1347,9 @@ app
       ),
     );
     await run('input.value="";input.oninput()');
-    await check("bar.offsetWidth === 320 && bar.offsetHeight === 34");
+    await check(
+      'Math.abs(bar.offsetWidth-$("command").offsetWidth)<=1 && bar.offsetHeight === 34',
+    );
     await run(
       'input.value="label PromptReady";input.oninput();input.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter",cancelable:true}))',
     );
@@ -1413,7 +1415,7 @@ app
     invokeBar();
     await check("document.activeElement===input");
     await check(
-      'bar.offsetWidth === 320 && bar.offsetHeight === 34 && !$("settings") && document.activeElement===input',
+      'Math.abs(bar.offsetWidth-$("command").offsetWidth)<=1 && bar.offsetHeight === 34 && !$("settings") && document.activeElement===input',
     );
     console.log(
       "Compact input, hidden idle, Home replies and settings round trip passed",
