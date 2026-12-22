@@ -435,6 +435,35 @@ test("a finishing plan with no action left is the answer, not another request", 
   assert.equal(h.done[0].message, "Ticked it.");
 });
 
+test("the development log counts local checks without what they say", async (t) => {
+  const timing = require("../app/step-timing");
+  const { file: log, write } = timing;
+  const lines = [];
+  timing.file = "timing.jsonl";
+  timing.write = (_, line) => lines.push(line);
+  t.after(() => Object.assign(timing, { file: log, write }));
+  const file = path.join(tmp(t), "private-name.txt");
+  fs.writeFileSync(file, "x");
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    together(
+      call("plan", {
+        conditions: [{ text: "Private wording", file }, "Box ticked"],
+        finish: "Ticked the box.",
+      }),
+      call("desktop", click),
+    ),
+    text("Ticked the box."),
+  ]);
+  f.judge.push({ met: true, evidence: "a" }, { met: true, evidence: "b" });
+  await f.client.ask("Tick the box");
+  const steps = lines.map((line) => JSON.parse(line));
+  const counted = steps.find((s) => s.checks);
+  // The file was there before the task, so it proves nothing yet.
+  assert.deepEqual(counted.checks, { conditions: 2, local: 1, sure: 0 });
+  assert.equal(counted.finish, "acting");
+  assert.doesNotMatch(lines.join(""), /private/i);
+});
+
 test("an early finish waits when part of the reply did not run", async (t) => {
   const f = fixture(t, new p.TaskStore(tmp(t)), [
     together(

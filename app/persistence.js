@@ -10,6 +10,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { setTimeout: delay } = require("node:timers/promises");
 const local = require("./local-checks");
+const timing = require("./step-timing");
 
 const MAX_CONDITIONS = 6,
   MAX_TODO = 8,
@@ -403,6 +404,16 @@ async function gate(state, { judge, env }) {
     await delay(300);
     wrong = look();
   }
+  // Counts only, never what a condition says. For the development log.
+  timing.note({
+    checks: {
+      conditions: state.contract.length,
+      local: state.contract.filter(
+        (c) => c.file || c.gone || c.open || c.closed,
+      ).length,
+      sure: state.contract.length - open.length,
+    },
+  });
   // Already known to be unfinished, so there is nothing to ask a model.
   if (wrong.length) return unfinished(wrong);
   if (open.length) {
