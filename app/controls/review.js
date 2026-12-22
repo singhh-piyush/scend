@@ -2,6 +2,7 @@ const path = require("node:path");
 const { keepAboveApps } = require("../visibility");
 const { review, reviewBounds, reviewHeight, inside } = require("../bar-bounds");
 const { describeStep } = require("../approvals");
+const { inline } = require("../markdown");
 const {
   BrowserWindow,
   ipcMain,
@@ -608,6 +609,8 @@ function show(
         panel.webContents.send("proposal", {
           locale,
           action,
+          // A question is the model's words: its Markdown is drawn, as text.
+          actionRuns: asking ? inline(step.question) : null,
           reason,
           details,
           picture,
@@ -616,7 +619,11 @@ function show(
           pause,
           answers: asking
             ? {
-                options: step.options,
+                options: step.options.map((o) => ({
+                  ...o,
+                  labelRuns: inline(o.label),
+                  detailRuns: o.detail ? inline(o.detail) : null,
+                })),
                 own: tr("Or type your own"),
                 send: tr("Send answer"),
                 speak: tr("Speak your answer"),

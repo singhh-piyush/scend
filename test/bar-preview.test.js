@@ -153,7 +153,7 @@ function loadBar(options = {}) {
     path.join(__dirname, "..", "app", "bar.js"),
     "utf8",
   );
-  for (const file of ["tide.js", "bar-state.js"])
+  for (const file of ["tide.js", "bar-state.js", "markdown.js"])
     vm.runInNewContext(
       fs.readFileSync(path.join(__dirname, "..", "app", file), "utf8"),
       sandbox,
