@@ -844,6 +844,16 @@ class Guard {
       frame = await next();
       same = await unchanged(frame);
     }
+    // The model looks next. Right after a stroke Windows and the app are
+    // still redrawing, and a picture from then no longer matches a moment
+    // later, so the next input would be held. Strokes inside one call keep
+    // the first picture: a window that opens in between must still hold them.
+    if (step.action === "drag" && !more && !same) {
+      const whole = { action: "look" };
+      const area = this.windowArea() || undefined;
+      frame = (await this.steady(whole, area, 500)) || (await next());
+      signal.throwIfAborted();
+    }
     const pinnedField =
       same &&
       more &&

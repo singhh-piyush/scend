@@ -18,12 +18,16 @@ const when = {
   often:
     "Use it whenever the request can mean two different things and the screen and the conversation don't settle which. Don't ask about details that make no real difference.",
 };
+// Goes with the instructions wherever the tool is offered.
+const askGuide =
+  "To ask the user something, call ask. Never write the question as your answer: that ends the task, and they have to start again to reply. When they tell you to ask them questions or to check with them first, do it with ask, one question at a time, before you act.";
 function askTool(level) {
   return {
     type: "function",
     name: "ask",
     description:
       "Ask the user one short question on screen and wait for the answer. " +
+      "Always use it when the user tells you to ask them something. Otherwise: " +
       when[level === "often" ? "often" : "matters"] +
       " For example, labels for a picture that is open in Paint can go over the screen or into the picture itself. Ask before you start on that part, as the only tool call in the reply. Offer the two likeliest answers, the likeliest first; the user can also give their own. Never use it for permission, for passwords or codes, or to say how it is going. Leave what is already on the screen as it is while you are unsure.",
     parameters: {
@@ -87,7 +91,8 @@ function check(step, count = 1) {
       label: line(typeof o === "string" ? o : o?.label, LONGEST.label),
       detail: line(o?.detail, LONGEST.detail),
     }))
-    .filter((o) => o.label);
+    .filter((o) => o.label)
+    .slice(0, 2);
   const [a, b] = step.options.map((o) => bare(o.label));
   if (step.options.length !== 2 || a === b)
     throw Error("Offer two different answers");
@@ -136,6 +141,7 @@ module.exports = {
   defaultLevel,
   questionLevel,
   MOST,
+  askGuide,
   askTool,
   askSteps,
   check,

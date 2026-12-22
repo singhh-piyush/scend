@@ -53,7 +53,6 @@ test("a question becomes one clean step on its own", () => {
     { ...args, question: "" },
     { ...args, options: [options[0]] },
     { ...args, options: ["Yes", "yes!"] },
-    { ...args, options: ["A", "B", "C"] },
   ])
     assert.throws(() => native.actions(tools, "ask", bad));
   assert.throws(
@@ -186,4 +185,22 @@ test("a question needs no done-check, but hides no failed drawing", () => {
   };
   assert.equal(review(true), false);
   assert.equal(review(false), true);
+});
+
+test("the model is told to ask through the tool, only where it has it", () => {
+  const { createAgent } = require("../app/agent");
+  const cua = { available: false };
+  const made = (questions, bound = false) =>
+    createAgent("key", cua, {
+      provider: "custom",
+      baseUrl: "http://127.0.0.1:1/v1",
+      model: "m",
+      preferences: "Mine.",
+      questions,
+      bound,
+    }).preferences;
+  assert.equal(made("matters"), q.askGuide + "\nMine.");
+  assert.equal(made("off"), "Mine.");
+  for (const level of ["matters", "often"])
+    assert.match(q.askTool(level).description, /when the user tells you to/);
 });
