@@ -143,30 +143,6 @@ function muteMic(value) {
   refresh();
 }
 
-// Auto mode acts without asking. An "Auto" tag shows beside the state word
-// for 2.5 s when a task starts and again every 30 s while it runs: a
-// reminder that comes and goes, not a permanent tag.
-const AUTO_WORD_MS = 2500,
-  AUTO_EVERY_MS = 30000;
-let autoUntil = 0,
-  autoTimer,
-  autoAgain;
-function autoWord() {
-  clearTimeout(autoTimer);
-  clearTimeout(autoAgain);
-  autoUntil = Date.now() + AUTO_WORD_MS;
-  autoTimer = setTimeout(refresh, AUTO_WORD_MS);
-  autoAgain = setTimeout(() => {
-    if (!busy || prefs?.reviewMode !== "auto") return;
-    autoWord();
-    refresh();
-  }, AUTO_EVERY_MS);
-}
-function autoQuiet() {
-  clearTimeout(autoTimer);
-  clearTimeout(autoAgain);
-  autoUntil = 0;
-}
 function refresh() {
   const text = !!input.value.trim();
   if (text || !invoked || voice) $("command").classList.remove("submitted");
@@ -213,28 +189,14 @@ function refresh() {
   $("dismiss").hidden = state !== "notice";
   $("state").title =
     spoken || progressText || progress?.label || (ended ? message : "");
-  const auto =
-    prefs?.reviewMode === "auto" &&
-    ["listening", "thinking", "working", "drawing", "paused"].includes(state);
-  // Paused and Listening keep their own word; the reminder waits.
-  const word =
-    auto &&
-    Date.now() < autoUntil &&
-    ["thinking", "working", "drawing"].includes(state);
-  bar.classList.toggle("autoWord", word);
-  $("autoTag").hidden = !word;
-  if (auto)
-    $("state").title = [
-      $("state").title,
-      tr("Auto mode · Scend acts without asking"),
-    ]
-      .filter(Boolean)
-      .join(" · ");
   motion.label($("state"), label);
   motion.update(
     state,
     invoked || busy || voice || paused || playback.active,
     reviewing,
+    // Never while a task runs or waits: Stop is the only way out then, so
+    // Scend can't be put away while it still uses the computer.
+    !busy && !paused && state !== "notice",
   );
 }
 function showApprovalReset(requested, saved) {
@@ -294,6 +256,15 @@ input.onkeydown = (event) => {
 };
 
 $("dismiss").onclick = focusInput;
+// Puts the bar away, and ends listening or a spoken reply with it.
+function close() {
+  if (busy || paused) return;
+  cancelResult();
+  dismissed = true;
+  scend.send("hide");
+  leave();
+}
+$("close").onclick = close;
 $("result").onclick = () => {
   leave();
   scend.send("openDesktop", "home");
@@ -521,12 +492,7 @@ document.onkeydown = (e) => {
   if (e.key === "Escape") {
     if (voice || busy || changing || paused || playback.active)
       scend.send("stop");
-    else {
-      cancelResult();
-      dismissed = true;
-      scend.send("hide");
-      leave();
-    }
+    else close();
   }
 };
 function capture() {
@@ -680,6 +646,9 @@ scend.on("ui", async (name, data, token) => {
     case "focus":
       focusInput();
       break;
+    case "pointerLeft":
+      motion.hover(false);
+      break;
     case "dismiss":
       cancelResult();
       leave();
@@ -734,7 +703,6 @@ scend.on("ui", async (name, data, token) => {
 
     case "busy":
       if (data) {
-        if (!busy && prefs?.reviewMode === "auto") autoWord();
         if (playback.reading) silenceReply();
         cancelResult();
         invoked = true;
@@ -753,7 +721,6 @@ scend.on("ui", async (name, data, token) => {
       refresh();
       break;
     case "reset":
-      autoQuiet();
       progressText = notice = "";
       progress = null;
       reset();

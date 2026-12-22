@@ -4473,6 +4473,7 @@ else
       screen,
       method: hitMethod(process.platform, x11, region),
       region,
+      left: () => ui("pointerLeft"),
     });
     position();
     bar.webContents.on("did-finish-load", position);

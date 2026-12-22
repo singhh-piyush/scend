@@ -1,8 +1,7 @@
 const { app, BrowserWindow, screen, systemPreferences } = require("electron");
 const path = require("node:path");
 const { token } = require("./tokens");
-
-const { ease } = require("./bar-motion");
+const { ease } = require("./ease");
 
 // The taskbar window has its own lifetime. Closing it must never tear down
 // the bar (which owns the voice and display streams) or an active review.

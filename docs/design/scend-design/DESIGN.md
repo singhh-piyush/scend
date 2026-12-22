@@ -2,7 +2,7 @@
 
 ## Command bar
 
-The bar floats above the active app. It is hidden at idle. The registered shortcut and the tray's **Control computer** action open it. The non-interactive parts of the window let the pointer pass through. During a task the Tide mark, short status, and Stop button stay together. A short answer can appear below the bar. The app window holds the longer result and recent work.
+The bar floats above the active app. It is hidden at idle. The registered shortcut and the tray's **Control computer** action open it. The non-interactive parts of the window let the pointer pass through. During a task the Tide mark, short status, and Stop button stay together. The bar is as wide as its content, from 190 to 440 px while typing, and then adds lines. Its size moves on a spring ([bar motion](../../../app/bar-motion.js)). Hovering shows a close button on the top right corner, only while no task runs or is paused. The mark shows Tide while Scend thinks, works or draws, level bars while it listens, a tick when done, and a dot when paused. A short answer can appear below the bar. The app window holds the longer result and recent work.
 
 See [bar markup](../../../app/bar.html), [bar state](../../../app/bar-state.js), and [hit regions](../../../app/bar-hit.js). [Tide](mockups/Tide.dc.html) records the mark's motion. [Cursor](mockups/Cursor.dc.html) documents the pointer study. Use the existing Tide paths and rendered app mark for visual assets.
 
@@ -20,7 +20,7 @@ The app window and bar use separate preloads. Keep microphone, command, and plac
 
 ## Narration and overlays
 
-Narration is passive while a task is running. It can show short text near a target without taking focus. Its lifetime is separate from labels, boxes, and numbered overlays. Use the existing [narration view](../../../app/narrate-view.js) and [overlay](../../../app/overlay.html).
+Narration is passive while a task is running. It can show short text near a target without taking focus. Text arrives as a ball of its background colour that stretches into the box while the words rise, and the box is only as wide as its longest line ([drop](../../../app/drop.js)). Its lifetime is separate from labels, boxes, and numbered overlays. Use the existing [narration view](../../../app/narrate-view.js) and [overlay](../../../app/overlay.html).
 
 ## Approval and pause cards
 
