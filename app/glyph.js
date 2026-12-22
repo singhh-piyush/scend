@@ -82,4 +82,27 @@ function glyph({ data, width, height }, at, unit = 1) {
   return Math.max(box.width, box.height) < SMALL * unit ? null : box;
 }
 
-module.exports = { glyph };
+// Where something is drawn or written on the screen, as a coarse grid of 0 and
+// 1, so a label can go where nothing is. step: image pixels per cell.
+function busy({ data, width, height }, step) {
+  const cols = Math.floor(width / step),
+    rows = Math.floor(height / step);
+  const cells = new Array(cols * rows).fill(0);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      let low = 255,
+        high = 0;
+      const x0 = Math.round(c * step),
+        y0 = Math.round(r * step);
+      for (let y = y0; y < Math.min(height, y0 + step); y++)
+        for (let x = x0; x < Math.min(width, x0 + step); x++) {
+          const v = data[(y * width + x) * 4 + 1];
+          if (v < low) low = v;
+          if (v > high) high = v;
+        }
+      if (high - low > 36) cells[r * cols + c] = 1;
+    }
+  return { cols, rows, cells };
+}
+
+module.exports = { busy, glyph };

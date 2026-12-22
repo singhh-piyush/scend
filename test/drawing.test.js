@@ -371,6 +371,7 @@ test("a new request while the screen is being read cancels the drawing", async (
     controls: () => new Promise((resolve) => (release = resolve)),
   });
   const running = d.run(circle("Save"));
+  await new Promise(setImmediate);
   d.drawing.begin();
   release([control("Save", 100, 200)]);
   await assert.rejects(running, /^Error: Cancelled$/);
@@ -459,5 +460,78 @@ test("a sketch put on a picture stays there and goes with it", async () => {
   await assert.rejects(
     d.run(sketch("tie", { x: 1, y: 1, w: 9, h: 9 }, { on: "nobody" })),
     /no picture called "nobody"/,
+  );
+});
+
+// A picture with one 16 by 16 icon at `box`, white on grey.
+const icons = (...boxes) => ({
+  pixels: async (r) => {
+    const width = Math.round(r.w * 2),
+      height = Math.round(r.h);
+    const data = Buffer.alloc(width * height * 4, 40);
+    for (const [x, y] of boxes)
+      for (let j = 0; j < 16; j++)
+        for (let i = 0; i < 16; i++) {
+          const px = x + i - Math.round(r.x * 2),
+            py = y + j - Math.round(r.y);
+          if (px >= 0 && py >= 0 && px < width && py < height)
+            data.fill(230, (py * width + px) * 4, (py * width + px) * 4 + 4);
+        }
+    return { width, height, data };
+  },
+});
+
+test("a bare point on an icon becomes the icon's own box", async () => {
+  const d = desktop(icons([600, 300]));
+  await d.run({ kind: "arrow", label: "Undo", target: { x: 303, y: 306 } });
+  const [m] = d.drawn();
+  assert.equal(m.exact, false, "so the arrow stops at its edge");
+  assert.deepEqual(m.box, { x: 600, y: 300, width: 16, height: 16 });
+  // Nothing there: the point stays as it is.
+  await d.run({ kind: "arrow", label: "Here", target: { x: 700, y: 700 } });
+  assert.equal(d.drawn()[1].exact, true);
+});
+
+test("pixels given for thousandths are put right when only they fit", async () => {
+  const shotSize = () => ({ width: 1440, height: 720 });
+  // The icon at 600,300 of 2000 x 1000 is at 432,216 of the screenshot.
+  const undo = { box: [428, 212, 448, 232] };
+  const d = desktop({ ...icons([600, 300]), shotSize });
+  await d.run({ kind: "arrow", label: "Undo", target: undo });
+  const [m] = d.drawn();
+  assert.ok(Math.abs(m.box.x - 594) < 2 && Math.abs(m.box.y - 294) < 2);
+  // Something at the place as given: that is the one.
+  const both = desktop({ ...icons([600, 300], [868, 214]), shotSize });
+  await both.run({ kind: "arrow", label: "Undo", target: undo });
+  assert.equal(both.drawn()[0].box.x, 856);
+  // Its name at the place as given.
+  const named = desktop({
+    ...icons([600, 300]),
+    shotSize,
+    controls: () => [control("Undo", 428, 212, 20, 20)],
+  });
+  await named.run({ kind: "arrow", label: "Undo", target: undo });
+  assert.equal(named.drawn()[0].box.x, 856);
+});
+
+test("the name above a field does not take the frame from the field", async () => {
+  const d = desktop({
+    words: async () => ({
+      words: [word("Surname", 300, 480)],
+      width: 1000,
+      height: 1000,
+    }),
+  });
+  const field = { text: "Surname", box: [300, 510, 500, 550] };
+  await d.run({ kind: "highlight", target: field });
+  assert.deepEqual(d.drawn()[0].box, {
+    x: 600,
+    y: 510,
+    width: 400,
+    height: 40,
+  });
+  await assert.rejects(
+    d.run({ kind: "highlight", target: { box: [500, 1, 300, 9] } }),
+    /left, top, right, bottom/,
   );
 });

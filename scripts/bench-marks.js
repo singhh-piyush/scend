@@ -205,7 +205,7 @@ function run([name, picture, text, box, next, also]) {
     controls: () => [],
     still: async () => false,
     words: async (r) => readScreen(crop(r).toDataURL()),
-    sent: () => display.bounds,
+    shotSize: () => display.bounds,
     pixels: async (r) => {
       const img = crop(r);
       return { ...img.getSize(), data: img.toBitmap() };

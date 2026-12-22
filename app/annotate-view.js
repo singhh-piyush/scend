@@ -570,6 +570,7 @@
           screen,
           obstacles: taken(own),
           light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
+          map: m.map,
           side: m.side,
           ...options,
         });
@@ -680,7 +681,7 @@
       const at = centre(target);
       const away = Math.hypot(aim.x - at.x, aim.y - at.y) || 1;
       const tip = !m.exact
-        ? edgeToward(target, aim, 5)
+        ? edgeToward(target, aim, 8)
         : m.part
           ? at
           : {
@@ -761,6 +762,7 @@
             screen,
             obstacles: taken(own),
             light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
+            map: m.map,
             side: m.side,
           }));
       const box = put(el, spot);

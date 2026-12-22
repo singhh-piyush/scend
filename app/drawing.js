@@ -16,12 +16,13 @@ const {
   loose,
   paint,
 } = require("./annotate");
-const { glyph } = require("./glyph");
+const { busy, glyph } = require("./glyph");
 const { edgeToward } = require("./place");
 
 const FOLLOW = 250; // ms between looks at the windows marks belong to
 const COVERED = 4; // looks before a covered mark hides: a tooltip may pass
 const ACK = 1500;
+const CELL = 10; // px, one cell of the map of what is on the screen
 const AROUND = 72; // px looked at around a bare point, to each side
 const FAR = 200; // thousandths between the model's point and the words
 
@@ -290,7 +291,7 @@ class Drawing {
   // mark is about is there, and not at the first place.
   async meant(m, look) {
     const t = m.target,
-      size = this.desktop.sent?.();
+      size = this.desktop.shotSize?.();
     if (!size || t.x == null || t.element) return t;
     const kx = 1000 / size.width,
       ky = 1000 / size.height;
@@ -333,6 +334,18 @@ class Drawing {
   async icon(found) {
     const rect = await this.iconAt(centre(found.rect));
     return rect ? { ...found, exact: false, rect } : found;
+  }
+  // What is on the screen, read once per call, for labels to keep off it.
+  map(look) {
+    return (look.map ??= Promise.resolve(
+      this.desktop.pixels?.({ x: 0, y: 0, w: 1000, h: 1000 }),
+    )
+      .then((image) => {
+        if (!image) return null;
+        const unit = image.width / this.desktop.shared().bounds.width;
+        return { cell: CELL, ...busy(image, CELL * unit) };
+      })
+      .catch(() => null));
   }
   async iconAt(c) {
     const area = this.desktop.shared().bounds;
@@ -475,10 +488,12 @@ class Drawing {
       );
       view.from = { x, y };
     }
-    if (here && !part && (m.label || m.kind === "text"))
+    if (here && !part && (m.label || m.kind === "text")) {
       view.near = (await this.controls(look))
         .map((c) => local(this.toScreen(c)))
         .slice(0, 60);
+      view.map = await this.map(look);
+    }
     // Marks about something in a window follow that window.
     const about =
       !part && (POINTING.has(m.kind) || (m.kind === "text" && !found.exact));

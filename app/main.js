@@ -2769,7 +2769,7 @@ const drawing = new Drawing({
   },
   words: async (region) =>
     readScreen(await media("crop", region), guard.signal),
-  sent: () => sentSize,
+  shotSize: () => sentSize,
   // The same look as `words`, as pixels. It stays in memory.
   async pixels(region) {
     const img = nativeImage.createFromDataURL(await media("crop", region));

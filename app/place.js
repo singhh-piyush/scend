@@ -177,17 +177,60 @@
       ["above", left, above],
     ].map(([side, x, y]) => ({ side, x, y, ...size }));
   }
-  // Text beside a target: eight spots at two distances, the cheapest that is
-  // on screen and covers nothing. `light` is what it may cover if it must
-  // (other controls). Falls back to the nearest free spot.
+  // How much of what is on the screen a box covers, 0 to 1, and how much of it
+  // a line to the target crosses. map: see busy() in glyph.js.
+  const at = (map, x, y) => {
+    const c = Math.floor(x / map.cell),
+      r = Math.floor(y / map.cell);
+    return c >= 0 && r >= 0 && c < map.cols && r < map.rows
+      ? map.cells[r * map.cols + c]
+      : 0;
+  };
+  function covers(map, box) {
+    let n = 0,
+      hit = 0;
+    const step = map.cell / 2;
+    for (let y = box.y; y <= box.y + box.height; y += step)
+      for (let x = box.x; x <= box.x + box.width; x += step) {
+        n++;
+        hit += at(map, x, y);
+      }
+    return hit / n;
+  }
+  function crosses(map, box, target) {
+    const c = (b) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    const from = edgeToward(box, c(target)),
+      to = edgeToward(target, c(box), map.cell);
+    const n = 12;
+    let hit = 0;
+    for (let i = 0; i <= n; i++)
+      hit += at(
+        map,
+        from.x + ((to.x - from.x) * i) / n,
+        from.y + ((to.y - from.y) * i) / n,
+      );
+    return hit / (n + 1);
+  }
+  // Text beside a target: eight spots at up to three distances, the cheapest
+  // that is on screen and covers no other text of Scend's. `light` and `map`
+  // are what it may cover if it must: other controls, and whatever else is on
+  // the screen. Falls back to the nearest free spot.
   function beside(
     size,
     target,
-    { screen, obstacles = [], light = [], side = "auto", near = 12, far = 40 },
+    {
+      screen,
+      obstacles = [],
+      light = [],
+      map = null,
+      side = "auto",
+      near = 12,
+      far = 40,
+    },
   ) {
     const solid = [...obstacles.filter(Boolean), target];
     let best = null;
-    [near, far].forEach((d, ring) =>
+    [near, far, ...(map ? [far + 60] : [])].forEach((d, ring) =>
       spots(size, target, d).forEach((r, i) => {
         if (!inside(r, screen)) return;
         if (solid.some((o) => o !== target && overlap(r, o, GAP))) return;
@@ -195,7 +238,8 @@
           ring * 30 +
           i * 4 +
           (SIDES.includes(side) && r.side !== side ? 200 : 0) +
-          light.reduce((sum, o) => sum + shared(r, o) / 100, 0);
+          light.reduce((sum, o) => sum + shared(r, o) / 100, 0) +
+          (map ? 150 * covers(map, r) + 40 * crosses(map, r, target) : 0);
         if (!best || cost < best.cost) best = { r, cost };
       }),
     );
