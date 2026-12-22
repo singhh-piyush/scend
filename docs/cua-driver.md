@@ -20,4 +20,4 @@ The app's **Advanced** view provides access to driver and task diagnostics. The 
 
 Run `npm ci` and `npm run driver` from the checkout. The driver script downloads the matching archive and checks its pinned SHA-256 digest. `npm run test:driver` checks the local driver, including its catalog, access, and cursor theme. The theme check can install the Scend theme in the driver's user theme store.
 
-See [Linux status](linux.md) for the current Scend targets. The [Cua reference](https://cua.ai/docs/cua-driver/reference) and [platform matrix](https://cua.ai/docs/cua-driver/concepts/platform-support) describe the driver itself.
+Scend is Windows only for now, Linux on hold. See the [Linux notes](linux.md). The [Cua reference](https://cua.ai/docs/cua-driver/reference) and [platform matrix](https://cua.ai/docs/cua-driver/concepts/platform-support) describe the driver itself.

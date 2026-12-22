@@ -1,6 +1,6 @@
 # Security
 
-Once Scend is public and private vulnerability reporting is enabled, [submit security reports through GitHub](https://github.com/singhh-piyush/scend/security/advisories/new). Include the affected version, desktop setup, expected result, actual result, and a way to reproduce it with sample data. Keep credentials, private screenshots, and vulnerability details out of public issues.
+[Report security problems privately through GitHub](https://github.com/singhh-piyush/scend/security/advisories/new). Include the affected version, desktop setup, expected result, actual result, and a way to reproduce it with sample data. Keep credentials, private screenshots, and vulnerability details out of public issues.
 
 ## Desktop access
 
@@ -43,4 +43,4 @@ From a clean clone, run `npm ci` and `npm run audit:deps`. CI checks the locked 
 
 Use the Scend GitHub release for desktop downloads. The Windows installer is unsigned. Verify the downloaded file against the release's `SHA256SUMS`. The unsigned Windows release does not include automatic Windows update metadata. Update checks notify before a user decides whether to proceed.
 
-On Linux, use the permissions of your desktop session. See [Linux development status](docs/linux.md) for limitations. Run Scend as your regular user with the Chromium sandbox enabled.
+Windows only for now, Linux on hold. If you run Scend from source on Linux, it uses the permissions of your desktop session. See the [Linux notes](docs/linux.md) for limitations. Run Scend as your regular user with the Chromium sandbox enabled.

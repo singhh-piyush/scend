@@ -5,4 +5,4 @@ contact_links:
     about: Get help with setup, compare workflows or discuss a proposal.
   - name: Report a security vulnerability privately
     url: https://github.com/singhh-piyush/scend/security/advisories/new
-    about: Use private reporting once Scend is public. Keep vulnerability details out of public threads.
+    about: Keep vulnerability details out of public issues and discussions.

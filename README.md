@@ -7,7 +7,7 @@
 
 ## Download
 
-Get [Scend 0.1.0 for Windows](https://github.com/singhh-piyush/scend/releases/tag/v0.1.0): the [x64 installer](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/Scend-0.1.0-win-x64-Setup.exe) for most PCs or the [ARM64 installer](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/Scend-0.1.0-win-arm64-Setup.exe) for Arm PCs. Portable ZIPs are on the same release. Download [`SHA256SUMS`](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/SHA256SUMS) too. On Linux, [build from source](#build-from-source).
+Get [Scend 0.1.0 for Windows](https://github.com/singhh-piyush/scend/releases/tag/v0.1.0): the [x64 installer](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/Scend-0.1.0-win-x64-Setup.exe) for most PCs or the [ARM64 installer](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/Scend-0.1.0-win-arm64-Setup.exe) for Arm PCs. Portable ZIPs are on the same release. Download [`SHA256SUMS`](https://github.com/singhh-piyush/scend/releases/download/v0.1.0/SHA256SUMS) too. Windows only for now, Linux on hold.
 
 The Windows installer is **unsigned**. Check its SHA256 hash before opening it.
 
@@ -44,7 +44,7 @@ npm run driver
 npm start
 ```
 
-[KDE Plasma on Wayland](docs/linux.md) is in development. Desktop control on Linux depends on your session.
+Windows only for now, Linux on hold. The [Linux notes](docs/linux.md) say what works today, including on KDE Plasma.
 
 ## Quick start
 
@@ -97,7 +97,7 @@ With the command bar focused, press **Ctrl+D** to start voice input or toggle th
 | What to check | Scend | Closed desktop agents |
 | --- | --- | --- |
 | Source and review | Inspect the code and build it yourself | Source access depends on the vendor |
-| Desktop support | Windows, with KDE Plasma in development | Check supported systems and sessions |
+| Desktop support | Windows only for now, Linux on hold | Check supported systems and sessions |
 | Offline use | Built-in commands and local models | Check which features require a service |
 | Approvals | Inspect the rules and test them locally | Check the vendor's controls and defaults |
 | Testing | [Run the Windows tasks](docs/benchmarks/desktop-bench.md) with `npm run bench:desktop` | Look for reproducible tests |
@@ -114,6 +114,9 @@ Exact built-in commands run locally. A hosted model can receive your request, sc
 
 - **Show Scend in recordings** does not fully work in OBS.
 - Scend’s windows can disappear while the agent drags an item.
+- Long drawings in Paint can stop early or lose a stroke.
+
+The [known failures](docs/failures/) describe real tasks that went wrong, what caused them and what is still open.
 
 [Report a bug](https://github.com/singhh-piyush/scend/issues/new/choose) · [Changelog](CHANGELOG.md)
 
@@ -121,7 +124,9 @@ Exact built-in commands run locally. A hosted model can receive your request, sc
 
 Start with a [good first issue](https://github.com/singhh-piyush/scend/labels/good%20first%20issue) or read the [contributor guide](CONTRIBUTING.md). Bring questions and ideas to [Discussions](https://github.com/singhh-piyush/scend/discussions).
 
-Current priorities include KDE Plasma Wayland support and better local models.
+Windows only for now, Linux on hold. The current priorities are Windows bugs and better local models.
+
+Much of the code is written with Claude and reviewed by the maintainer. [AI-assisted pull requests](CONTRIBUTING.md#ai-assisted-changes) are welcome if you tested and understand them.
 
 ## Credits
 

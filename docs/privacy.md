@@ -22,4 +22,4 @@ The state of the last 20 tasks is kept so "continue" works after a restart. It h
 
 Settings, workflow templates, preference notes, and task summaries can be stored as plain text. Home shows the requests in the local task log, with their actions and times. Clear them in **Settings > App > More > Task logs**. The log also keeps the reason a service gives for refusing a request, without your API key, pictures or anything it quotes. Saved API keys use system encryption where available. Remove saved keys and clear history before sharing an app profile. A hosted service has its own retention policy for data Scend sends.
 
-Report model output with a redacted example and the Scend version. See [Security](../SECURITY.md) for private vulnerability reporting at launch.
+Report model output with a redacted example and the Scend version. See [Security](../SECURITY.md) to report a vulnerability privately.
