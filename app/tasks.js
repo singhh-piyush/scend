@@ -313,6 +313,28 @@ function nativeInputs(step, limit) {
       window_id: args.window_id,
     }));
 }
+// Clicks and key presses may be sent again later in a task (Recovery.worked).
+// Typing, drags, launches, websites and recordings stay protected.
+const clickKeys = new Set([
+  "click",
+  "right_click",
+  "double_click",
+  "hotkey",
+  "press_key",
+]);
+function clickOrKey(step) {
+  if (step.action.includes("click") || step.action === "press") return true;
+  if (step.action !== "cua") return false;
+  try {
+    const { tool, arguments: args = {} } = JSON.parse(step.text);
+    const tools = tool === "run_steps" ? args.steps.map((s) => s.tool) : [tool];
+    return tools.length > 0 && tools.every((t) => clickKeys.has(t));
+  } catch {
+    return false;
+  }
+}
+const near = (ax, ay, bx, by) =>
+  ax == null || bx == null || Math.hypot(ax - bx, ay - by) < 5;
 // What a blocked input was, in a few words for the model.
 function describeInput(step) {
   if (step.action === "cua") {
@@ -381,6 +403,8 @@ class Recovery {
   }
   protectedSteps = [];
   uncertain = [];
+  // Protected inputs that a new screenshot has followed.
+  seen = new Set();
   lastBlocked = null;
   noProgress = 0;
   // Holds in a row (Recovery.replan) with no input sent in between.
@@ -389,6 +413,20 @@ class Recovery {
   progressed() {
     this.lastBlocked = null;
     this.holds = 0;
+  }
+  // A new screenshot was taken for the model.
+  observed() {
+    this.seen = new Set([...this.protectedSteps, ...this.uncertain]);
+  }
+  // A later action clearly worked. Clicks and keys from before the last
+  // screenshot may be sent again. Everything else stays protected.
+  worked() {
+    this.protectedSteps = this.protectedSteps.filter(
+      (s) => !(this.seen.has(s) && clickOrKey(s)),
+    );
+    this.uncertain = this.uncertain.filter(
+      (i) => !(this.seen.has(i) && clickKeys.has(i.tool)),
+    );
   }
   blocked(step) {
     const key = JSON.stringify([step.action, step.text, step.x, step.y]);
@@ -447,11 +485,12 @@ class Recovery {
       this.protectedSteps.some(
         (s) =>
           s.action === step.action &&
-          (s.action.includes("click") || s.action === "drag"
-            ? step.x == null ||
-              s.x == null ||
-              Math.hypot(step.x - s.x, step.y - s.y) < 5
-            : s.text === step.text),
+          (s.action.includes("click")
+            ? near(step.x, step.y, s.x, s.y)
+            : s.action === "drag"
+              ? near(step.x, step.y, s.x, s.y) &&
+                near(step.toX, step.toY, s.toX, s.toY)
+              : s.text === step.text),
       )
     )
       throw Object.assign(
@@ -465,7 +504,7 @@ class Recovery {
           rule: partial
             ? "Part of this call was already sent."
             : step.action === "drag"
-              ? "A drag from this spot was already sent."
+              ? "The same drag was already sent."
               : step.action.includes("click")
                 ? "A click at this spot was already sent."
                 : "The same input was already sent.",
@@ -507,7 +546,23 @@ async function sameForeground(active, expected, signal, sleep = delay) {
   }
   return false;
 }
+// Whether a finished batch shows that input clearly works again: the driver
+// checked a result, or the screen changed where a click or drag went. A
+// change after a key press or scroll could be a blinking cursor.
+function clearlyWorked(batch, resultPending) {
+  if (batch.entry?.state === "Verified") return true;
+  return (
+    !resultPending &&
+    batch.inputs.some(
+      (s) =>
+        (s.action.includes("click") || s.action === "drag") &&
+        Number.isFinite(s.x) &&
+        Number.isFinite(s.y),
+    )
+  );
+}
 module.exports = {
+  clearlyWorked,
   FAILURES,
   toolName,
   heldReason,
