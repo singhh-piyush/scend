@@ -136,7 +136,7 @@ test("the Approvals setting and its warnings are translated", () => {
     .match(/<small id="autoHint"[^>]*>([^<]+)<\/small\s*>/)[1]
     .trim()
     .replace(/\s+/g, " ");
-  assert.match(warning, /types, sends, pays and deletes without asking/);
+  assert.match(warning, /whole task without asking/);
   // Settings, Home and the setup say the same.
   const source = require("node:fs").readFileSync(
     require.resolve("../app/desktop.js"),
@@ -145,9 +145,11 @@ test("the Approvals setting and its warnings are translated", () => {
   const block = /levelHints = \{([^]+?)\};/.exec(source)[1];
   const hints = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   assert.equal(hints.length, 2);
-  assert.equal(hints[0], warning);
+  assert.equal(hints[1], warning);
   const page = html.replace(/\s+/g, " ");
-  for (const hint of hints) assert(page.includes(hint), hint);
+  assert.equal(page.split(warning).length, 3);
+  // Hidden for now (approvals.js).
+  assert.doesNotMatch(html, /value="auto" data-icon|name="level" value="auto"/);
   const strings = [
     warning,
     "Approvals",

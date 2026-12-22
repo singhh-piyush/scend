@@ -3,7 +3,7 @@ const { localModel, studioId } = require("./local-services");
 const { normalizeBaseUrl } = require("./gateway-url");
 const { saveLimits, saveReasoning, reasoningChoices } = require("./limits");
 const { questionLevel } = require("./question");
-const { levels: reviewModes, availableLevel, unasked } = require("./approvals");
+const { levels: reviewModes, offeredLevel, unasked } = require("./approvals");
 const names = {
   api: "OpenAI",
   vercel: "Vercel AI Gateway",
@@ -188,7 +188,7 @@ function saveOptions(
     voiceApproval: prefs.voiceApproval === true,
     questions: questionLevel(prefs.questions ?? config.questions),
     preferences: prefs.preferences.slice(0, 3000),
-    reviewMode: availableLevel(
+    reviewMode: offeredLevel(
       reviewModes.includes(prefs.reviewMode)
         ? prefs.reviewMode
         : config.reviewMode,

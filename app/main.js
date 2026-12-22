@@ -149,6 +149,7 @@ const {
 const { Guard, needsReview } = require("./controls/guard");
 const {
   availableLevel,
+  offeredLevel,
   approvalLevel,
   levelNames,
   unasked,
@@ -5323,10 +5324,8 @@ else
         console.warn("Could not read preferences. Using defaults.");
       }
     }
-    if (
-      approvalLevel(config.reviewMode) !== availableLevel(config.reviewMode)
-    ) {
-      config.reviewMode = availableLevel(config.reviewMode);
+    if (approvalLevel(config.reviewMode) !== offeredLevel(config.reviewMode)) {
+      config.reviewMode = offeredLevel(config.reviewMode);
       try {
         fs.writeFileSync(configPath, JSON.stringify(config), { mode: 0o600 });
       } catch {

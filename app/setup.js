@@ -1265,9 +1265,7 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
     option.disabled = prefs.platform === "linux";
     if (option.disabled)
       option.textContent =
-        tr(option.value === "auto" ? "Ask when it matters" : "Autopilot") +
-        " · " +
-        tr("Not available on Linux yet");
+        tr("Autopilot") + " · " + tr("Not available on Linux yet");
   }
   if (prefs.platform === "linux")
     $("riskHint").textContent =

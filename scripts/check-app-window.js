@@ -30,7 +30,7 @@ fs.writeFileSync(
     onboarded: true,
     provider: "ollama",
     models: { ollama: "qwen3-vl:2b-instruct" },
-    reviewMode: "auto",
+    reviewMode: "autopilot",
     theme: "dark",
     // Screen marks can then be captured here, as in a recording.
     captureBar: true,
@@ -225,7 +225,7 @@ app
     desktop.focus();
     await until("Home", () => run(desktop, '!$("home").hidden && !!prefs'));
 
-    // "Ask when it matters" is red wherever approvals show.
+    // Autopilot is red wherever approvals show.
     for (const theme of ["dark", "light"]) {
       await run(
         desktop,

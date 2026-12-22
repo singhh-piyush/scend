@@ -1,4 +1,4 @@
-const { availableLevel, unasked } = require("./approvals");
+const { offeredLevel, unasked } = require("./approvals");
 
 function setupStep(config) {
   const step = config.setupStep;
@@ -25,7 +25,7 @@ function progress(
     setupVersion: 2,
     setupSkipped: skipped === true,
   };
-  const level = availableLevel(
+  const level = offeredLevel(
     reviewMode ?? config.setupReview ?? config.reviewMode,
     platform,
   );

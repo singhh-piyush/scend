@@ -1,9 +1,9 @@
 // When Scend asks before acting, and how it names the action in plain words.
-// Settings › Access › Approvals has four levels:
+// Settings › Access › Approvals has these levels:
 //   everything  every action that changes something asks
 //   risky       (default) only payments, sending, deleting and other costly
 //               or uncertain actions ask (controls/cost.js decides)
-//   auto        shown as "Ask when it matters": terminal commands ask, and
+//   auto        "Ask when it matters", hidden for now: terminal commands ask, and
 //               so does leaving the task's apps (controls/scope.js)
 //   autopilot   only terminal commands ask. A step that can't be undone
 //               waits a few seconds first (pauseKind), so Esc can stop it
@@ -11,6 +11,10 @@
 const { cost, runsCommand, named, looksSecret } = require("./controls/cost");
 
 const levels = ["everything", "risky", "auto", "autopilot"];
+// "Ask when it matters" (once Auto) is hidden for now: nobody can pick it, and
+// a saved one becomes the default, which asks more. The benchmark still runs in
+// it. To bring it back, take it out here and add it to desktop.html.
+const hidden = ["auto"];
 const levelNames = {
   everything: "Ask for everything",
   risky: "Ask for risky actions",
@@ -57,6 +61,12 @@ const readTools = new Set([
   "check_permissions",
 ]);
 const reads = (tool) => readTools.has(tool);
+
+// The level a saved or chosen value stands for in the app.
+function offeredLevel(value, platform = process.platform) {
+  const mode = availableLevel(value, platform);
+  return hidden.includes(mode) ? defaultLevel : mode;
+}
 
 // Whether a step that could change something should ask.
 // `kind` is cost.js's reason ("pay", "send", "unknown"…) or null.
@@ -430,6 +440,7 @@ module.exports = {
   defaultLevel,
   approvalLevel,
   availableLevel,
+  offeredLevel,
   readTools,
   reads,
   asks,

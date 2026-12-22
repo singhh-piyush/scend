@@ -4,7 +4,7 @@
 
 ## Desktop access
 
-Scend acts with the permissions of the account running it. Start with **Ask for risky actions** in **Settings → Control**. **Ask for everything** reviews more actions. Windows also offers **Ask when it matters** (called Auto mode before) and **Autopilot**. **Ask when it matters** clicks, types, sends, pays and deletes within its task scope without individual confirmation, except commands in a terminal, and asks before it leaves that scope. Before Scend presses Enter, pastes, right-clicks or types a line break in a terminal, it asks at every level. The same goes for Enter, Space, a click or a typed line break in the Windows Run box and in File Explorer's other dialog boxes. Code editors count as terminals, because they have one built in. Linux uses **Ask for risky actions** when a saved configuration requests either.
+Scend acts with the permissions of the account running it. Start with **Ask for risky actions** in **Settings → Control**. **Ask for everything** reviews more actions. Windows also offers **Autopilot**. Before Scend presses Enter, pastes, right-clicks or types a line break in a terminal, it asks at every level. The same goes for Enter, Space, a click or a typed line break in the Windows Run box and in File Explorer's other dialog boxes. Code editors count as terminals, because they have one built in. Linux uses **Ask for risky actions** when a saved configuration requests Autopilot. The earlier **Auto mode** is hidden, and a saved one becomes **Ask for risky actions**.
 
 **Autopilot** opens a card only for terminal commands and for requests from other apps over MCP. It also skips follow-up questions. In place of cards:
 

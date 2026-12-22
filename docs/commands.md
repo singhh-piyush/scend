@@ -41,7 +41,7 @@ Try `show numbers`, then `click 2`. Check the name and preview on the approval c
 
 Windows uses UI Automation. Linux uses AT-SPI on supported X11 sessions at normal scaling. Read [Linux status](linux.md) before testing. A window switch or a change near the intended target can pause the task. When Scend cannot confirm that input succeeded, check in the target app before repeating it.
 
-**Settings → Control → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, **Ask when it matters**, and **Autopilot**. **Ask when it matters** still asks for terminal commands, numbered clicks, sensitive workflow steps and apps outside the task. **Autopilot** asks only for terminal commands. Before it pays, sends or deletes, the pill counts down for 4 seconds, and Esc prevents the step. See [Security](../SECURITY.md).
+**Settings → Control → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, and **Autopilot**. **Autopilot** asks only for terminal commands. Before it pays, sends or deletes, the pill counts down for 4 seconds, and Esc prevents the step. See [Security](../SECURITY.md).
 
 ## When Scend asks what you mean
 

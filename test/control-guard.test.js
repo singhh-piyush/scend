@@ -281,7 +281,8 @@ test("approval level is saved, migrates old values and defaults to risky actions
   for (const mode of reviewModes)
     assert.equal(
       saveWindows({}, { ...prefs, reviewMode: mode }, {}, {}).reviewMode,
-      mode,
+      // Hidden for now, and never swapped for Autopilot.
+      mode === "auto" ? "risky" : mode,
     );
   const everything = saveWindows(
     {},
@@ -300,7 +301,9 @@ test("approval level is saved, migrates old values and defaults to risky actions
     ["all", "everything"],
     ["matters", "risky"],
     ["clicks", "everything"],
-    ["never", "auto"],
+    ["never", "risky"],
+    ["auto", "risky"],
+    ["autopilot", "autopilot"],
   ])
     assert.equal(
       saveWindows({ reviewMode: old }, prefs, {}, {}).reviewMode,
@@ -308,7 +311,7 @@ test("approval level is saved, migrates old values and defaults to risky actions
       old,
     );
 });
-test("a new connection or custom API root turns Auto mode off", () => {
+test("a new connection or custom API root turns Autopilot off", () => {
   const storage = {
     isEncryptionAvailable: () => true,
     encryptString: (text) => Buffer.from(text),
@@ -318,13 +321,13 @@ test("a new connection or custom API root turns Auto mode off", () => {
     provider: "chatgpt",
     model: "mock",
     preferences: "",
-    reviewMode: "auto",
+    reviewMode: "autopilot",
   };
   let saved = saveWindows({}, chatgpt, storage, {});
-  assert.equal(saved.reviewMode, "auto");
+  assert.equal(saved.reviewMode, "autopilot");
   assert.equal(
     saveWindows(saved, { ...chatgpt, slow: true }, storage, {}).reviewMode,
-    "auto",
+    "autopilot",
   );
   const custom = {
     provider: "custom",
@@ -332,15 +335,20 @@ test("a new connection or custom API root turns Auto mode off", () => {
     key: "key",
     model: "vision/model",
     preferences: "",
-    reviewMode: "auto",
+    reviewMode: "autopilot",
   };
   saved = saveWindows(saved, custom, storage, {});
   assert.equal(saved.reviewMode, "risky");
-  saved = saveWindows(saved, { ...custom, reviewMode: "auto" }, storage, {});
-  assert.equal(saved.reviewMode, "auto");
+  saved = saveWindows(
+    saved,
+    { ...custom, reviewMode: "autopilot" },
+    storage,
+    {},
+  );
+  assert.equal(saved.reviewMode, "autopilot");
   assert.equal(
     saveWindows(saved, { ...custom, slow: true }, storage, {}).reviewMode,
-    "auto",
+    "autopilot",
   );
   saved = saveWindows(
     saved,
@@ -349,10 +357,20 @@ test("a new connection or custom API root turns Auto mode off", () => {
     {},
   );
   assert.equal(saved.reviewMode, "risky");
-  saved = saveWindows(saved, { ...chatgpt, reviewMode: "auto" }, storage, {});
+  saved = saveWindows(
+    saved,
+    { ...chatgpt, reviewMode: "autopilot" },
+    storage,
+    {},
+  );
   assert.equal(saved.reviewMode, "risky");
-  saved = saveWindows(saved, { ...chatgpt, reviewMode: "auto" }, storage, {});
-  assert.equal(saved.reviewMode, "auto");
+  saved = saveWindows(
+    saved,
+    { ...chatgpt, reviewMode: "autopilot" },
+    storage,
+    {},
+  );
+  assert.equal(saved.reviewMode, "autopilot");
   // Asking for everything is kept across a new connection.
   saved = saveWindows(
     saved,

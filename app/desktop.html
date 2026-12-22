@@ -254,15 +254,6 @@
                     ></label
                   >
                   <label data-icon="risk"
-                    ><input type="radio" name="level" value="auto" /><span
-                      >Ask when it matters<small
-                        >Scend clicks, types, sends, pays and deletes without
-                        asking. It asks before terminal commands and before it
-                        leaves the task’s apps.</small
-                      ></span
-                    ></label
-                  >
-                  <label data-icon="risk"
                     ><input type="radio" name="level" value="autopilot" /><span
                       >Autopilot<small
                         >Scend does the whole task without asking, and asks you
@@ -806,9 +797,10 @@
                     ><b>Approvals</b
                     ><small id="riskHint">Reading the screen never asks.</small
                     ><small id="autoHint" class="risk" hidden
-                      >Scend clicks, types, sends, pays and deletes without
-                      asking. It asks before terminal commands and before it
-                      leaves the task’s apps.</small
+                      >Scend does the whole task without asking, and asks you no
+                      questions. It waits 4 seconds before it pays, sends or
+                      deletes, so Esc can stop it. Only terminal commands
+                      ask.</small
                     ></span
                   ><select id="reviewMode" aria-describedby="riskHint autoHint">
                     <option value="everything" data-icon="ask">
@@ -816,9 +808,6 @@
                     </option>
                     <option value="risky" data-icon="shield">
                       Ask for risky actions
-                    </option>
-                    <option value="auto" data-icon="risk">
-                      Ask when it matters
                     </option>
                     <option value="autopilot" data-icon="risk">
                       Autopilot
