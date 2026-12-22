@@ -4,7 +4,7 @@ Scend uses Cua Driver for desktop input. A local model can interpret requests or
 
 ## Ollama
 
-Install [Ollama](https://ollama.com/download), disable its cloud features, and start the local server. For a small vision model, run `ollama pull qwen3-vl:2b-instruct`. In **Settings → Connection**, choose **Ollama**, select the installed model, and save. Scend checks that the served model is local and accepts images.
+Install [Ollama](https://ollama.com/download), disable its cloud features, and start the local server. For a small vision model, run `ollama pull qwen3-vl:2b-instruct`. In **Settings → Model**, choose **Ollama**, select the installed model, and press **Use this connection**. Scend checks that the served model is local and accepts images.
 
 ## MonstarX Studio
 
@@ -12,7 +12,7 @@ Open [MonstarX Studio](https://github.com/saadkamal/monstarx-studio) on Windows 
 
 ## Add voice with Whisper
 
-On supported Windows builds, choose a Whisper model under **Settings → Connection** and use the download option. Scend verifies the downloaded service and model. You can also start a supported Whisper server yourself at the local address below.
+On supported Windows builds, choose a Whisper model under **Settings → Voice** and use the download option. Scend verifies the downloaded service and model. You can also start a supported Whisper server yourself at the local address below.
 
 Choose a connection that supports local Whisper and click **Refresh**. Look for **Whisper ready**. The refresh checks service health without opening the mic. Pick a supported speech language or use **Automatic**, grant microphone access, and try “scroll down” in a test window. OpenRouter models marked **Voice input** receive clips directly. Use a different model if you want Whisper to handle transcription.
 

@@ -78,6 +78,7 @@ function loadLanguages() {
 function updateLanguage() {
   const entry = languageEntry();
   $("languageHint").hidden = !entry && !usesWhisper();
+  $("languageHint").parentElement.classList.toggle("keep", speechBlocked());
   $("languageHint").textContent =
     selected() === "minicpm"
       ? tr("MiniCPM detects speech itself. This sets built-in commands.")
@@ -112,8 +113,6 @@ function warning(text = "") {
   if (text) $("setupError").scrollIntoView({ block: "nearest" });
 }
 function buttons() {
-  $("save").textContent = tr("Save");
-  $("secondary").textContent = tr("Cancel");
   $("save").disabled =
     checking ||
     (!pendingProviderLoad &&
@@ -128,6 +127,12 @@ function buttons() {
         "minicpm",
       ].includes(selected()));
   $("secondary").disabled = checking;
+  $("secondary").hidden = !prefs?.configured;
+  $("settingsActions").hidden =
+    setupActive() ||
+    !["Model", "Find"].includes(page) ||
+    !staged() ||
+    (page === "Find" && !prefs.configured && !$("key").value.trim());
   if (setupActive()) {
     setupButtons();
     if (setupAt === 1) setupMode();
@@ -139,28 +144,103 @@ const pages = {
   Voice: "voicePage",
   Access: "permissionPage",
   Appearance: "appearancePage",
+  Instructions: "instructionsPage",
   Advanced: "optionsPage",
 };
+let lastPage = "Model";
 function tabs(name) {
+  if (page !== name) saveText();
+  // Leaving Model drops a connection that was picked but not used, so
+  // looking around never changes where requests go.
+  if (page === "Model" && !["Model", "Guide"].includes(name)) dropStaged();
   page = name;
+  const finding = name === "Find";
+  if (!finding && name !== "Guide") lastPage = name;
   $("guidePage").hidden = name !== "Guide";
-  $("settingsTabs").hidden = $("settingsActions").hidden = name === "Guide";
-  for (const [tab, id] of Object.entries(pages)) {
-    $(id).hidden = name !== tab;
-    $("tab" + tab).setAttribute("aria-pressed", String(name === tab));
-  }
+  $("findBar").hidden = !finding;
+  $("sections").classList.toggle("finding", finding);
+  for (const [tab, id] of Object.entries(pages))
+    $(id).hidden = !finding && name !== tab;
+  here("tab" + (name === "Guide" ? "Model" : name));
   $("sections").scrollTop = 0;
   warning();
   buttons();
-  if (page === "Access")
+  if (finding || page === "Access")
     refreshPermissions().catch((e) => warning(tr(message(e))));
   // Model and Voice both follow the provider, so load it before either.
-  if (pendingProviderLoad && ["Model", "Voice"].includes(page)) {
+  if (pendingProviderLoad && (finding || ["Model", "Voice"].includes(page))) {
     pendingProviderLoad = false;
     loadProvider(false, first).catch((e) => warning(tr(message(e))));
   }
+  if (finding) {
+    find();
+    $("findText").focus();
+  } else countMore();
 }
-for (const tab of Object.keys(pages)) $("tab" + tab).onclick = () => tabs(tab);
+// From the sidebar or Home. Home reads the saved settings again.
+async function goTo(name) {
+  try {
+    if ($("settings").hidden) await openSettings(null, false, name);
+    else tabs(name);
+  } catch (e) {
+    fail(e);
+  }
+}
+for (const tab of [...Object.keys(pages), "Find"])
+  $("tab" + tab).onclick = () => goTo(tab);
+$("navStudio").onclick = () => scend.invoke("studio").catch(fail);
+
+// A hint waits behind its row's name. Hints about what is shared or risked
+// have no .tip and always show.
+for (const tip of document.querySelectorAll("#sections .tip")) {
+  const text = tip.closest(".text");
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "name";
+  button.setAttribute("aria-expanded", "false");
+  text.querySelector("b").before(button);
+  button.append(text.querySelector("b"));
+  button.insertAdjacentHTML(
+    "beforeend",
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 7.8v.2"/></svg>',
+  );
+  button.onclick = () =>
+    button.setAttribute("aria-expanded", String(text.classList.toggle("open")));
+}
+const settingRows = [
+  ...document.querySelectorAll(
+    "#sections .card :is(.row, .permission, .field, .fold)",
+  ),
+];
+function countMore() {
+  for (const more of document.querySelectorAll(".more")) {
+    const count = settingRows.filter(
+      (row) =>
+        more.contains(row) &&
+        !row.hidden &&
+        !row.parentElement.closest(".more [hidden]"),
+    ).length;
+    more.hidden = !count;
+    more.querySelector(".count").textContent = String(count);
+  }
+}
+// Find shows the real rows, so a setting can be changed right there.
+let opened = [];
+function find() {
+  const query = $("findText").value.trim().toLocaleLowerCase();
+  for (const row of settingRows) {
+    const text = (
+      row.querySelector(".text, label, summary") || row
+    ).textContent.toLocaleLowerCase();
+    const hit = !!query && !row.closest("[hidden]") && text.includes(query);
+    row.classList.toggle("hit", hit);
+    row.classList.toggle("miss", !hit);
+  }
+  for (const more of document.querySelectorAll(".more")) more.open = true;
+  $("findNone").hidden =
+    !query || settingRows.some((row) => row.classList.contains("hit"));
+}
+$("findText").oninput = find;
 // A problem with the connection: show it where it can be fixed.
 function toConnection() {
   if (setupActive()) setupStep(0);
@@ -196,7 +276,7 @@ function updateCustomRoot() {
   const saved = cred.saved && !changed && !remove;
   if (changed && root)
     hint = tr(
-      "Saving a new URL removes the old key and turns off “Listen when Scend opens”.",
+      "A new URL removes the old key and turns off “Listen when Scend opens”.",
     );
   $("baseHint").textContent =
     hint ||
@@ -209,10 +289,11 @@ function updateCustomRoot() {
     : saved
       ? tr("Saved in your key store")
       : remove
-        ? tr("Removed when you save")
+        ? tr("Removed when you use this connection")
         : tr("Leave blank if no key is required");
   $("remove").hidden = !saved || fromEnv;
   $("autoListen").disabled = changed;
+  buttons();
   if (changed) $("autoListen").checked = false;
 }
 $("baseUrl").oninput = () => {
@@ -245,11 +326,16 @@ function refreshVoice() {
       ? tr("Voice + screen")
       : tr("Text + screen");
   $("voiceOptions").hidden = !canSpeak();
+  // Streaming to a provider is said up front.
+  $("voiceNote").parentElement.classList.toggle(
+    "keep",
+    !!live || selected() === "api",
+  );
   $("micDetail").textContent = canSpeak()
     ? tr("For voice. Not needed to type.")
     : tr("To talk, choose a voice model or turn on local Whisper.");
   $("voiceNote").textContent = $("autoListen").disabled
-    ? tr("Save the new URL first.")
+    ? tr("Use the new URL first.")
     : selected() === "minicpm"
       ? tr(
           "Streams your mic and screen to the local MiniCPM server when Scend opens.",
@@ -275,6 +361,7 @@ function refreshVoice() {
                 { provider: names[selected()] },
               );
   buttons();
+  countMore();
 }
 let expandedModels = false;
 let allowCustom = false;
@@ -358,11 +445,17 @@ $("modelList").onchange = () => {
   capabilities();
   if (selected() === "openrouter") {
     $("autoListen").checked = false;
-    return checkModelSpeech();
+    return checkModelSpeech().then(saveModel);
   }
+  return saveModel();
 };
 $("model").oninput = capabilities;
-$("language").onchange = refreshVoice;
+$("speed").onchange = () => saveConnection();
+$("autoListen").onchange = () => saveConnection();
+$("language").onchange = () => {
+  refreshVoice();
+  return saveConnection();
+};
 let speechCheck = 0;
 async function checkModelSpeech() {
   const ticket = ++speechCheck;
@@ -391,7 +484,7 @@ async function checkModelSpeech() {
 }
 $("localVoice").onchange = () => {
   $("autoListen").checked = false;
-  return checkModelSpeech();
+  return checkModelSpeech().then(() => saveConnection());
 };
 function updateReplyVoices() {
   const id = selected();
@@ -412,7 +505,7 @@ function updateReplyVoices() {
   const voices =
     globalThis.speechSynthesis?.getVoices().filter((v) => v.localService) || [];
   $("systemVoice").replaceChildren(
-    new Option("Automatic · Match language", ""),
+    new Option(tr("Automatic · Match language"), ""),
     ...voices.map((v) => new Option(v.name + " · " + v.lang, v.voiceURI)),
   );
   $("systemVoice").value = voices.some((v) => v.voiceURI === prefs.systemVoice)
@@ -446,19 +539,28 @@ function updateReplyVoices() {
     $(key).value = prefs[key];
     $(key).disabled = !$("speakReplies").checked;
   }
-  $("replyHint").textContent = !enabled
-    ? "Replies stay on screen. Voice input is independent."
-    : !live
-      ? target === "system"
-        ? voices.length
-          ? "Reads answers locally. For cloud voices, first save a Gemini or OpenAI API key in Connection."
-          : "No on-device voices detected. Install a system speech voice or select a connected engine."
-        : "Sends final reply text to " +
-          (target === "api" ? "OpenAI" : "Google") +
-          " for AI speech. API charges may apply. No microphone or screenshot is sent to this reader."
-      : id === "routerlive"
-        ? "OpenRouter Live uses the provider’s default voice. Audio charges may apply."
-        : "Play AI-generated audio from your selected Live model. Audio charges may apply. Local commands stay silent.";
+  // Where the words go always shows. Reading aloud on this computer is a hint.
+  const here = target === "system";
+  $("replyHint").hidden = !enabled || (here && !!voices.length);
+  $("replyHint").textContent = !live
+    ? here
+      ? tr(
+          "No voices found on this computer. Install a system voice, or pick another reply voice.",
+        )
+      : tr(
+          "Sends final reply text to {provider} for AI speech. API charges may apply. No microphone or screenshot is sent to this reader.",
+          { provider: target === "api" ? "OpenAI" : "Google" },
+        )
+    : id === "routerlive"
+      ? tr(
+          "OpenRouter Live uses the provider’s default voice. Audio charges may apply.",
+        )
+      : tr(
+          "Plays speech from your Live model. Audio charges may apply. Built-in commands stay silent.",
+        );
+  $("readerHint").textContent = tr(
+    "Reads answers on this computer. For cloud voices, first save a Gemini or OpenAI API key in Model.",
+  );
 }
 globalThis.speechSynthesis?.addEventListener?.("voiceschanged", () => {
   if (prefs && !$("settings").hidden) updateReplyVoices();
@@ -473,6 +575,8 @@ function loadMemory(id) {
 }
 $("remember").onchange = () => {
   $("memoryField").hidden = !$("remember").checked;
+  if ($("remember").checked) $("memory").focus();
+  return saveText();
 };
 async function loadProvider(login = false, detect = false, refresh = false) {
   if (!refresh) expandedModels = false;
@@ -493,7 +597,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
       (id !== "chatgpt" || chatWhisper() === !!prefs.localVoice);
   $("controlOptions").hidden = id === "minicpm" || prefs.hypr || prefs.gnome;
   // Local models keep their own short loop.
-  $("agentLimits").hidden = localProviders.includes(id);
+  showLimits(id);
   if (!refresh)
     $("shareControls").checked = prefs.provider === id && !!prefs.shareControls;
   $("getKey").hidden = !cred || !!cred.env || id === "custom";
@@ -512,6 +616,9 @@ async function loadProvider(login = false, detect = false, refresh = false) {
   $("plan").hidden = id !== "chatgpt";
   $("chatVoice").hidden = id !== "chatgpt";
   $("localPanel").hidden = !localProviders.includes(id) && !usesWhisper();
+  $(localProviders.includes(id) ? "serviceSlot" : "whisperSlot").append(
+    $("localPanel"),
+  );
   localSpeech = false;
   $("notice").textContent = tr(descriptions[id]);
   $("fallback").hidden = true;
@@ -731,16 +838,22 @@ $("codexGuide").onclick = () =>
 $("login").onclick = () => loadProvider(true);
 $("getKey").onclick = () =>
   scend.invoke("getKey", selected()).catch((e) => warning(message(e)));
-$("provider").onchange = () => loadProvider();
+$("provider").onchange = () => {
+  if (page === "Find") tabs("Model");
+  return loadProvider();
+};
+$("key").oninput = () => buttons();
 $("remove").onclick = () => {
   remove = true;
   $("key").value = "";
-  $("key").placeholder = tr("Removed when you save");
+  $("key").placeholder = tr("Removed when you use this connection");
   $("remove").hidden = true;
+  buttons();
 };
 function isReady(name, state) {
   return state === "ready" || (state === "test" && tested.has(name));
 }
+let accessFailed = false;
 async function refreshPermissions() {
   const p = await scend.invoke("permissions");
   prefs.permissions = p;
@@ -767,15 +880,21 @@ async function refreshPermissions() {
               : tr("Test");
   }
   const desktopReady = isReady("input", p.input) && isReady("screen", p.screen);
+  // One row until something needs the person.
+  const names = ["input", "screen", "mic"];
+  $("accessRows").hidden =
+    !accessFailed && names.every((name) => ["ready", "test"].includes(p[name]));
   $("permissionStatus").textContent = checking
     ? tr("Checking access…")
-    : desktopReady
-      ? tr("Access is ready.")
-      : isReady("input", p.input)
-        ? tr("Allow screen access.")
-        : isReady("screen", p.screen)
-          ? tr("Allow desktop control.")
-          : tr("Allow screen and desktop control.");
+    : $("accessRows").hidden && !desktopReady
+      ? tr("Not checked yet")
+      : desktopReady
+        ? tr("Access is ready.")
+        : isReady("input", p.input)
+          ? tr("Allow screen access.")
+          : isReady("screen", p.screen)
+            ? tr("Allow desktop control.")
+            : tr("Allow screen and desktop control.");
   buttons();
 }
 async function checkPermission(name) {
@@ -874,6 +993,7 @@ async function checkAccess(names, recheck = false) {
     errors.push(tr(message(e)));
   } finally {
     checking = false;
+    accessFailed = errors.length > 0;
     $("checkAll").disabled = false;
     for (const tab of Object.keys(pages)) $("tab" + tab).disabled = false;
     buttons();
@@ -906,6 +1026,7 @@ navigator.mediaDevices?.addEventListener?.("devicechange", () => {
 });
 function closeSettings() {
   leaveSetup();
+  saveText();
   generation++;
   pendingProviderLoad = false;
   $("settings").hidden = true;
@@ -918,6 +1039,7 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   // Setup that was closed part way resumes at its saved step.
   first = !prefs.onboarded || Number.isInteger(prefs.setupStep);
   view("settings");
+  summaries();
   refreshActivity();
   $("shortcut").textContent = prefs.shortcut;
   $("startAtLogin").checked = !!prefs.startAtLogin;
@@ -933,8 +1055,10 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   $("cursorOptions").hidden = !prefs.showCursor;
   $("speakReplies").checked = prefs.speakReplies;
   $("cuaTheme").value = prefs.cuaTheme || "scend";
+  showAccent();
   $("theme").value = prefs.theme || "dark";
   $("pointerMode").value = prefs.pointerMode;
+  accessFailed = false;
   $("appVersion").textContent = "Scend " + prefs.version;
   $("updateRow").hidden = !prefs.packaged || prefs.windowsStore;
   if (prefs.windowsStore) {
@@ -949,10 +1073,7 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   $("preferences").value = prefs.preferences;
   memoryProvider = null;
   loadMemory(selected());
-  $("slow").checked = prefs.slow;
-  $("stepLimit").value = String(prefs.stepLimit || 0);
-  $("contextWindow").value = String(prefs.contextWindow || 0);
-  $("voiceApproval").checked = !!prefs.voiceApproval;
+  showOptions();
   const autoOption = $("reviewMode").querySelector('option[value="auto"]');
   autoOption.disabled = prefs.platform === "linux";
   if (autoOption.disabled) {
@@ -961,18 +1082,15 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
     $("riskHint").textContent =
       tr("Reading the screen never asks.") + " " + autoOption.textContent;
   }
-  $("reviewMode").value = prefs.reviewMode;
-  $("autoHint").hidden = prefs.reviewMode !== "auto";
   $("autoListen").checked = prefs.autoListen;
-  pendingProviderLoad = !["Model", "Voice"].includes(initialPage);
+  pendingProviderLoad = !["Model", "Voice", "Find"].includes(initialPage);
   if (pendingProviderLoad) {
-    $("agentLimits").hidden = localProviders.includes(selected());
+    showLimits(selected());
     $("controlOptions").hidden =
       !prefs.configured ||
       selected() === "minicpm" ||
       prefs.hypr ||
       prefs.gnome;
-    $("shareControls").checked = !!prefs.shareControls;
     autoOption.disabled ||= !prefs.configured;
     $("remember").closest("label").hidden = !prefs.configured;
   }
@@ -980,12 +1098,135 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   tabs(initialPage);
   if (!pendingProviderLoad) await loadProvider(false, first || reconnect);
 }
-$("back").onclick = overview;
 $("quit").onclick = () => scend.send("quit");
-// Turning Auto mode on shows its one-line warning.
-$("reviewMode").onchange = () => {
-  $("autoHint").hidden = $("reviewMode").value !== "auto";
+
+// Settings apply as they change. Saves run one at a time, each on top of
+// what the one before it stored.
+const optionControls = {
+  slow: "checked",
+  stepLimit: "value",
+  autoSteps: "value",
+  autoTokens: "value",
+  contextWindow: "value",
+  voiceApproval: "checked",
+  reviewMode: "value",
+  shareControls: "checked",
 };
+// Live connections and ChatGPT work in one round, so the caps don't apply.
+const oneRound = ["api", "gemini", "routerlive", "chatgpt"];
+function showLimits(id) {
+  $("agentLimits").hidden = localProviders.includes(id);
+  $("autoLimits").hidden =
+    $("stepLimit").value !== "0" || oneRound.includes(id);
+}
+const numbers = ["stepLimit", "autoSteps", "autoTokens", "contextWindow"];
+function showOptions() {
+  for (const [key, field] of Object.entries(optionControls))
+    $(key)[field] =
+      field === "checked" ? !!prefs[key] : String(prefs[key] || 0);
+  $("autoHint").hidden = prefs.reviewMode !== "auto";
+  showLimits(selected());
+}
+let saving = Promise.resolve();
+function queueSave(name, values) {
+  return (saving = saving.then(async () => {
+    try {
+      const next = values();
+      if (!next) return;
+      prefs = await scend.invoke(name, next);
+      // Approvals go back to asking when the model changes.
+      if (next.reviewMode === "auto" && prefs.reviewMode !== "auto")
+        warning(tr("Model changed. Approvals are back to risky actions."));
+    } catch (error) {
+      warning(tr(message(error)));
+    }
+    if (!setupActive()) showOptions();
+    summaries();
+    buttons();
+  }));
+}
+function saveOption(changes) {
+  return queueSave("saveOptions", () => ({
+    slow: prefs.slow,
+    stepLimit: prefs.stepLimit,
+    autoSteps: prefs.autoSteps,
+    autoTokens: prefs.autoTokens,
+    contextWindow: prefs.contextWindow,
+    preferences: prefs.preferences,
+    voiceApproval: prefs.voiceApproval,
+    reviewMode: prefs.reviewMode,
+    shareControls: prefs.shareControls,
+    memory: prefs.memories?.[prefs.provider] || "",
+    ...changes,
+  }));
+}
+for (const [key, field] of Object.entries(optionControls))
+  $(key).onchange = () => {
+    if (setupActive()) return;
+    const value = $(key)[field];
+    if (key === "reviewMode") $("autoHint").hidden = value !== "auto";
+    if (key === "stepLimit") showLimits(selected());
+    return saveOption({
+      [key]: numbers.includes(key) ? +value : value,
+    });
+  };
+// Text saves when the person leaves the field, the section or the window.
+function saveText() {
+  if (!prefs || setupActive() || $("settings").hidden) return;
+  const changes = {};
+  if ($("preferences").value !== prefs.preferences)
+    changes.preferences = $("preferences").value;
+  if (prefs.configured && memoryProvider === prefs.provider) {
+    const memory = $("remember").checked ? $("memory").value.trim() : "";
+    if (memory !== (prefs.memories?.[prefs.provider] || ""))
+      changes.memory = memory;
+  }
+  if (Object.keys(changes).length) return saveOption(changes);
+}
+$("preferences").onchange = $("memory").onchange = saveText;
+window.addEventListener("blur", saveText);
+
+// A new provider, key, address or typed model waits for one press, because
+// it decides who receives screenshots. Everything else is already saved.
+function stagedConnection() {
+  const id = selected();
+  return (
+    !prefs.configured ||
+    id !== prefs.provider ||
+    remove ||
+    !!$("key").value.trim() ||
+    (id === "custom" && customRoot !== prefs.customBaseUrl)
+  );
+}
+function staged() {
+  return (
+    stagedConnection() ||
+    (!!modelId() && modelId() !== prefs.models[selected()])
+  );
+}
+function dropStaged() {
+  if (!prefs?.configured || setupActive() || !staged()) return;
+  $("provider").value = prefs.provider;
+  $("localVoice").checked = !!prefs.localVoice;
+  loadProvider().catch((e) => warning(tr(message(e))));
+}
+// Voice, speed and language changes to the connection already in use.
+function saveConnection(model = false) {
+  if (setupActive() || pendingProviderLoad) return;
+  if (model ? stagedConnection() : staged()) return;
+  return queueSave("save", () =>
+    formPrefs(
+      $("autoListen").checked &&
+        !speechBlocked() &&
+        // Whisper may still be answering. Keep what was already on.
+        (canSpeak() || (!model && prefs.autoListen)),
+    ),
+  );
+}
+// A model picked from the list. A typed ID waits for the button.
+function saveModel() {
+  if ($("model").hidden && modelId()) return saveConnection(true);
+}
 
 // Check the connection fields before saving. Shows the problem and returns
 // true if something is missing.
@@ -1046,6 +1287,8 @@ function formPrefs(autoListen) {
       memoryProvider === id && $("remember").checked ? $("memory").value : "",
     slow: $("slow").checked,
     stepLimit: Number($("stepLimit").value),
+    autoSteps: Number($("autoSteps").value),
+    autoTokens: Number($("autoTokens").value),
     contextWindow: Number($("contextWindow").value),
     reviewMode: $("reviewMode").value,
     voiceApproval: $("voiceApproval").checked,
@@ -1056,43 +1299,24 @@ function formPrefs(autoListen) {
 async function save() {
   if (
     page === "Guide" ||
+    pendingProviderLoad ||
     checking ||
     $("save").disabled ||
-    (!pendingProviderLoad && connectionProblem())
+    connectionProblem()
   )
     return;
   try {
     $("save").disabled = true;
     const requested = $("reviewMode").value;
-    if (pendingProviderLoad) {
-      const {
-        slow,
-        stepLimit,
-        contextWindow,
-        preferences,
-        voiceApproval,
-        reviewMode,
-        shareControls,
-        memory,
-      } = formPrefs(false);
-      prefs = await scend.invoke("saveOptions", {
-        slow,
-        stepLimit,
-        contextWindow,
-        preferences,
-        voiceApproval,
-        reviewMode,
-        shareControls,
-        memory,
-      });
-    } else
-      prefs = await scend.invoke(
-        "save",
-        formPrefs(canSpeak() && $("autoListen").checked),
-      );
-    home();
+    prefs = await scend.invoke(
+      "save",
+      formPrefs(canSpeak() && $("autoListen").checked),
+    );
+    // A task that was waiting for a model can go now.
+    if ($("task").value.trim()) home();
+    else await openSettings(prefs);
     if (requested === "auto" && prefs.reviewMode !== "auto")
-      notice(tr("Model changed. Approvals are back to risky actions."));
+      fail(Error("Model changed. Approvals are back to risky actions."));
   } catch (error) {
     toConnection();
     warning(tr(message(error)));
@@ -1105,7 +1329,10 @@ $("settings").onsubmit = (e) => {
   if (setupActive()) setupNext();
   else save();
 };
-$("secondary").onclick = overview;
+$("secondary").onclick = () => {
+  dropStaged();
+  $("provider").focus();
+};
 $("checkUpdates").onclick = async () => {
   try {
     await scend.invoke("checkUpdates");
@@ -1142,6 +1369,39 @@ $("showCursor").onchange = async () => {
     toggle.disabled = false;
   }
 };
+// The glow colour: a named one, none, or the person's own from the picker.
+function showAccent() {
+  const accent = prefs.cursorAccent;
+  const named = [...$("accent").options].some((o) => o.value === accent);
+  $("accent").value = named ? accent : "custom";
+  $("accentColor").hidden = named;
+  // The picker starts from the colour in use.
+  const colour = named
+    ? getComputedStyle(document.documentElement)
+        .getPropertyValue("--cursor-" + accent)
+        .match(/#[0-9a-f]{6}/i)?.[0]
+    : accent;
+  if (colour) $("accentColor").value = colour;
+  $("accentRow").hidden = $("cuaTheme").value !== "scend";
+}
+async function saveAccent(value) {
+  $("accent").disabled = $("accentColor").disabled = true;
+  try {
+    await scend.invoke("driverSetting", "cursorAccent", value);
+    prefs.cursorAccent = value;
+  } catch (e) {
+    warning(message(e));
+  } finally {
+    $("accent").disabled = $("accentColor").disabled = false;
+    showAccent();
+  }
+}
+$("accent").onchange = () => {
+  if ($("accent").value !== "custom") return saveAccent($("accent").value);
+  $("accentColor").hidden = false;
+  $("accentColor").focus();
+};
+$("accentColor").onchange = () => saveAccent($("accentColor").value);
 $("pointerMode").onchange = async () => {
   const select = $("pointerMode");
   select.disabled = true;
@@ -1211,7 +1471,8 @@ for (const key of [
       fail(e);
     } finally {
       el.disabled = false;
-      if (key !== "cuaTheme" && key !== "theme") updateReplyVoices();
+      if (key === "cuaTheme") showAccent();
+      else if (key !== "theme") updateReplyVoices();
     }
   };
 }

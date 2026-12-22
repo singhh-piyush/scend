@@ -1,11 +1,15 @@
 // How long the agent may work and how much of a task it keeps in view.
 // 0 means automatic. A saved value outside the lists counts as automatic.
-const stepChoices = [15, 60, 100];
+const stepChoices = [15, 30, 60, 100];
+// Caps of the automatic step limit, per request. The person picks them.
+const autoStepChoices = [60, 120, 240, 480];
+const autoTokenChoices = [1000000, 2000000, 4000000, 8000000, 16000000];
 const contextChoices = [32000, 64000, 128000, 256000];
 // One round. Live connections and ChatGPT stop after it.
 const DEFAULT_STEPS = 30;
 // Automatic on hosted chat models: another round while a reviewer sees real
-// progress, up to these totals per request. A chosen step limit is a hard stop.
+// progress, up to these totals unless others are chosen. A chosen step limit is
+// a hard stop.
 const AUTO_STEPS = 120,
   AUTO_TOKENS = 4000000;
 const pick = (choices, value) => (choices.includes(value) ? value : 0);
@@ -26,7 +30,12 @@ function limits(config, provider, model) {
   const chosen = pick(stepChoices, config.stepLimit);
   return {
     stepLimit: chosen || DEFAULT_STEPS,
-    ...(chosen ? {} : { maxSteps: AUTO_STEPS, maxTokens: AUTO_TOKENS }),
+    ...(chosen
+      ? {}
+      : {
+          maxSteps: pick(autoStepChoices, config.autoSteps) || AUTO_STEPS,
+          maxTokens: pick(autoTokenChoices, config.autoTokens) || AUTO_TOKENS,
+        }),
     contextWindow:
       pick(contextChoices, config.contextWindow) ||
       defaultContext(provider, model),
@@ -36,6 +45,8 @@ function limits(config, provider, model) {
 function saveLimits(next, prefs) {
   for (const [key, choices] of [
     ["stepLimit", stepChoices],
+    ["autoSteps", autoStepChoices],
+    ["autoTokens", autoTokenChoices],
     ["contextWindow", contextChoices],
   ]) {
     if (prefs[key] === undefined) continue;

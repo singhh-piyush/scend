@@ -1,8 +1,7 @@
 const { app, BrowserWindow, screen, systemPreferences } = require("electron");
 const path = require("node:path");
 const { token } = require("./tokens");
-
-const { ease } = require("./bar-motion");
+const { ease } = require("./ease");
 
 // The taskbar window has its own lifetime. Closing it must never tear down
 // the bar (which owns the voice and display streams) or an active review.
@@ -14,14 +13,16 @@ function desktopWindow(theme) {
     fade,
     opacity = 1;
   const windows = process.platform === "win32";
+  const ground = () => token("desktop-ground", theme());
+  // The window buttons sit on the panel, so their strip stays clear.
   const colors = () => ({
-    color: token("desktop", theme()),
+    color: "rgba(0, 0, 0, 0)",
     symbolColor: token("fg", theme()),
     height: 40,
   });
   function updateTheme() {
     if (!win) return;
-    win.setBackgroundColor(colors().color);
+    win.setBackgroundColor(ground());
     if (windows) win.setTitleBarOverlay(colors());
   }
   function send(name, value) {
@@ -81,7 +82,7 @@ function desktopWindow(theme) {
       minHeight: 360,
       show: false,
       autoHideMenuBar: true,
-      backgroundColor: colors().color,
+      backgroundColor: ground(),
       ...(windows
         ? {
             titleBarStyle: "hidden",
@@ -127,6 +128,16 @@ function desktopWindow(theme) {
     hide,
     send,
     updateTheme,
+    reducedMotion,
+    // Where the page is on screen, and a picture of it (JPEG).
+    frame() {
+      const { x, y, width, height } = win.getContentBounds();
+      return { x, y, width, height, zoom: win.webContents.getZoomFactor() };
+    },
+    async picture() {
+      const image = await win.webContents.capturePage();
+      return "data:image/jpeg;base64," + image.toJPEG(88).toString("base64");
+    },
     loaded() {
       ready = true;
       present();

@@ -169,6 +169,67 @@ test("a tool may finish with its final fragment in the same event", async () => 
   assert.equal(message.tool_calls[0].function.arguments, args);
 });
 
+const second = (args, name = "desktop") => ({
+  ...tool(args, name),
+  index: 1,
+  id: "call-2",
+});
+test("a reply can hold several calls, in one event or in mixed fragments", async () => {
+  const other = JSON.stringify({ steps: [{ action: "wait" }] });
+  const expected = [tool(args), second(other)].map(
+    ({ index, ...call }) => call,
+  );
+  const rest = (index, text) => ({ index, function: { arguments: text } });
+  for (const data of [
+    delta(calls(tool(args), second(other)), "tool_calls"),
+    delta(calls(tool(args))) + delta(calls(second(other))) + finish,
+    delta(calls(tool(args.slice(0, 9)), second(other.slice(0, 5)))) +
+      delta(calls(rest(1, other.slice(5)))) +
+      delta(calls(rest(0, args.slice(9)))) +
+      finish,
+  ])
+    assert.deepEqual(await readMessage(response(data)), {
+      role: "assistant",
+      content: null,
+      tool_calls: expected,
+    });
+});
+
+test("one bad call refuses the whole reply", async () => {
+  const first = delta(calls(tool(args)));
+  const many = (n) =>
+    delta(
+      calls(
+        ...Array.from({ length: n }, (_, index) => ({
+          ...tool(args),
+          index,
+          id: "call-" + index,
+        })),
+      ),
+      "tool_calls",
+    );
+  for (const data of [
+    first + delta(calls(second('{"private":'))) + finish,
+    first + delta(calls(second("[]"))) + finish,
+    first + delta(calls({ ...second(args), id: "" })) + finish,
+    first + delta(calls({ ...second(args), id: "call-1" })) + finish,
+    first + delta(calls(second(args, ""))) + finish,
+    first + delta(calls(second(args))),
+    first + delta(calls(second(args))) + delta({}, "stop"),
+    ...[2, -1, 0.5, "1", null].map(
+      (index) => first + delta(calls({ ...second(args), index })) + finish,
+    ),
+    delta(calls(second(args))) + finish,
+    many(21),
+  ])
+    await assert.rejects(readMessage(response(data)), (error) => {
+      assert.doesNotMatch(error.message, /private/);
+      return true;
+    });
+  const message = await readMessage(response(many(20)));
+  assert.equal(message.tool_calls.length, 20);
+});
+
 test("refuses partial, conflicting and failed tool streams", async () => {
   const pending = delta(calls(tool(args)));
   for (const data of [
@@ -317,3 +378,61 @@ for (const Provider of [OpenRouter, Vercel]) {
     },
   );
 }
+
+test("a streamed plan runs with its first action, and a second action waits for a new screen", async () => {
+  const requests = [],
+    acted = [],
+    answers = [];
+  const plan = JSON.stringify({ conditions: ["The article moved"] });
+  const verdict = JSON.stringify({
+    verdicts: [{ met: true, evidence: "The article moved." }],
+  });
+  const client = new OpenRouter(
+    "test",
+    {
+      model: "example",
+      preferences: "",
+      persist: { store: null, takeResume: () => null },
+      arm() {},
+      status() {},
+      frame: async () => "screen-" + requests.length,
+      act: async (steps) => {
+        acted.push(steps);
+        return "Applied";
+      },
+      done: (text) => answers.push(text),
+      error: assert.fail,
+    },
+    async (_, { body }) => {
+      const sent = JSON.parse(body);
+      requests.push(sent);
+      // The reviewer's request has no tools.
+      if (!sent.tools)
+        return Response.json({ choices: [{ message: { content: verdict } }] });
+      if (requests.length > 1)
+        return response(delta({ content: "Scrolled." }, "stop"));
+      return response(
+        delta(
+          calls(tool(plan, "plan"), second(args), {
+            ...tool(args),
+            index: 2,
+            id: "call-3",
+          }),
+          "tool_calls",
+        ),
+      );
+    },
+  );
+  await client.ask("Show more of this article");
+  assert.deepEqual(acted, [JSON.parse(args).steps]);
+  const replies = requests[1].messages.filter((m) => m.role === "tool");
+  assert.deepEqual(
+    replies.map((m) => m.tool_call_id),
+    ["call-1", "call-2", "call-3"],
+  );
+  assert.match(replies[0].content, /Contract saved/);
+  assert.equal(replies[1].content, "Applied");
+  assert.match(replies[2].content, /Not executed/);
+  assert.deepEqual(answers, ["Scrolled."]);
+  assert.equal(requests.length, 3);
+});

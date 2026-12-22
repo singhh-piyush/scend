@@ -62,6 +62,7 @@ class BarHit {
       screen,
       method,
       region = null,
+      left = () => {},
       timers = { setTimeout, clearTimeout },
       fast = 16,
       slow = 100,
@@ -71,6 +72,7 @@ class BarHit {
     this.screen = screen;
     this.method = method;
     this.region = region;
+    this.left = left;
     this.timers = timers;
     this.fast = fast;
     this.slow = slow;
@@ -136,9 +138,14 @@ class BarHit {
 
   ignore(value) {
     if (this.ignoring === value || this.win.isDestroyed()) return;
+    const left = value && this.ignoring === false;
     this.ignoring = value;
-    if (value) this.win.setIgnoreMouseEvents(true, { forward: true });
-    else this.win.setIgnoreMouseEvents(false);
+    if (value) {
+      this.win.setIgnoreMouseEvents(true, { forward: true });
+      // The page may not hear that the pointer left: forwarded mouse moves
+      // are unreliable on Windows.
+      if (left) this.left();
+    } else this.win.setIgnoreMouseEvents(false);
   }
 
   // Check the pointer often while it's over the window, rarely otherwise,
