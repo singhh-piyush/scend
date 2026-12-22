@@ -1,27 +1,29 @@
-/* Settings detail pages share the desktop window and its title bar. */
+/* Settings: one section at a time, as cards of rows. */
 #settings {
-  width: min(100%, 632px);
-  margin: 0 auto;
-  padding: 28px 32px 22px;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  font: var(--text-14)/1.4 var(--font-sans);
-}
-/* Text */
-#settings h1,
-#settings h2 {
   margin: 0;
-  font-weight: 600;
-  outline: none;
+  font: var(--text-15)/1.45 var(--font-sans);
 }
-#settings h1 {
-  font-size: var(--text-26);
-  letter-spacing: -0.03em;
+#sections {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  padding: 4px 28px 48px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-color: var(--line) transparent;
 }
-#settings h2 {
-  font-size: var(--text-24);
-  letter-spacing: var(--title-tracking);
+#sections > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  max-width: 520px;
+  min-width: 0;
+  margin: 0 auto;
+}
+#sections > section {
+  animation: enter 0.45s var(--ease-out-expo) backwards;
 }
 #settings p {
   margin: 0;
@@ -29,144 +31,90 @@
 .sub,
 #settings small,
 #settings p {
-  font-size: var(--text-13);
+  font-size: var(--text-14);
   line-height: 1.45;
   color: var(--muted);
 }
 #settings :is(small, .sub):empty {
   display: none;
 }
-#settings button {
-  font: inherit;
-  cursor: pointer;
+.card {
+  padding: 6px 18px;
+  border-radius: 16px;
+  background: var(--desktop-card);
 }
 
-/* Header and sections */
-#settingsHead {
+/* Rows: a name, a control, and a hint that opens under the name. */
+#settings :is(.row, .permission) {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-#settingsHead h2 {
-  flex: 1;
-  font-size: var(--text-18);
-  letter-spacing: -0.01em;
-}
-#autoHint {
-  margin: -4px 0 8px;
-  font-size: var(--text-13);
-  color: var(--fg);
-}
-.segmented {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 4px;
-  padding: 4px;
-  border-radius: 18px;
-  background: var(--raised);
-}
-.segmented button {
-  height: 32px;
-  padding: 0 2px;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  color: var(--muted);
-  font-size: var(--text-13);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transition:
-    background-color var(--toggle) var(--ease-out-expo),
-    color var(--toggle) var(--ease-out-expo);
-}
-#settingsTabs {
-  letter-spacing: -0.01em;
-}
-.segmented button:hover {
-  color: var(--fg);
-  background: transparent;
-}
-.segmented :is([aria-pressed="true"], [aria-checked="true"]),
-.segmented :is([aria-pressed="true"], [aria-checked="true"]):hover {
-  background: var(--fg);
-  color: var(--bg);
-}
-.segmented button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-/* Long settings scroll without a visible scrollbar; the edges fade. */
-#sections {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    var(--fg) 14px,
-    var(--fg) calc(100% - 18px),
-    transparent 100%
-  );
-}
-#sections::-webkit-scrollbar {
-  display: none;
-}
-#sections {
-  margin: 4px -4px 0;
-  padding: 10px 4px 14px;
-}
-#sections > section {
-  display: flex;
-  flex-direction: column;
-}
-
-/* Rows: a label, an optional one-line sublabel, a control on the right. */
-#settings .row,
-#settings .permission {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+  gap: 14px;
   min-height: 56px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 6px 0;
 }
-#sections section > :last-child,
-#sections section > div:last-child > .row:last-child {
-  border-bottom: 0;
+#settings :is(.row, .permission, .field, .fold) {
+  box-shadow: 0 -1px var(--line);
+}
+/* The first thing in a card has no line above it. */
+.card {
+  clip-path: inset(0 round 16px);
+}
+.card > :first-child,
+.card > :first-child > .row:first-child {
+  box-shadow: none !important;
 }
 #settings .text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: flex-start;
 }
-#settings .text b {
-  font-size: var(--text-14);
-  font-weight: 500;
-}
-#settings .text .link {
-  align-self: flex-start;
+#settings b {
+  font-weight: 450;
 }
 #settings label {
   cursor: pointer;
+}
+#settings .name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+}
+#settings .name svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  stroke-width: 2;
+  opacity: 0.45;
+  transition: opacity 0.2s;
+}
+#settings .name:is(:hover, [aria-expanded="true"]) svg {
+  opacity: 1;
+}
+#settings .tip {
+  display: none;
+  padding-bottom: 6px;
+  animation: enter 0.35s var(--ease-out-expo);
+}
+#settings :is(.open, .keep) > .tip {
+  display: block;
+}
+#settings .risk,
+#shell.auto #reviewMode {
+  color: var(--quit);
 }
 .field {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 0;
-}
-.field > label,
-.fieldHead label {
-  font-size: var(--text-14);
-  font-weight: 500;
+  padding: 14px 0;
 }
 .fieldHead,
 .modelInfo,
@@ -175,106 +123,206 @@
   align-items: center;
   gap: 10px;
 }
-.fieldHead > :first-child {
-  flex: 1;
-}
-.modelInfo .sub {
-  flex: 1;
-}
+.fieldHead > :first-child,
+.modelInfo .sub,
 .inputRow input {
   flex: 1;
 }
+#notice,
+#fallback,
+#replyHint,
+#languageExamples {
+  padding: 0 0 12px;
+}
+#connectionDetails > p + p:not([hidden]) {
+  margin-top: -6px;
+}
+#localPanel {
+  flex-wrap: wrap;
+}
+#localPanel > span,
+#plan > span {
+  flex: 1;
+  min-width: 0;
+}
+.pair {
+  display: flex;
+  gap: 8px;
+}
+
+/* More, and what folds open inside it */
+#settings summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+#settings summary::-webkit-details-marker {
+  display: none;
+}
+#settings summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 4px;
+  border: solid var(--muted);
+  border-width: 0 1.6px 1.6px 0;
+  rotate: 45deg;
+  transition: rotate 0.3s var(--ease-out-expo);
+}
+#settings details[open] > summary::after {
+  rotate: 225deg;
+  margin-bottom: -4px;
+}
+.more {
+  margin-top: 10px;
+}
+#settings .more > summary {
+  width: fit-content;
+  padding: 0 18px;
+  color: var(--muted);
+}
+#settings .more > summary:hover {
+  color: var(--fg);
+}
+.count,
+#activityCount {
+  color: var(--muted);
+  font-size: var(--text-13);
+}
+.more[open] .count {
+  display: none;
+}
+#settings details {
+  interpolate-size: allow-keywords;
+}
+#settings details::details-content {
+  block-size: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    block-size 0.4s var(--ease-out-expo),
+    opacity 0.3s,
+    content-visibility 0.4s allow-discrete;
+}
+#settings details[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+}
+.fold {
+  padding: 6px 0;
+}
+.fold > :not(summary) {
+  margin-bottom: 10px !important;
+}
+#activityList {
+  max-height: 220px;
+  overflow: auto;
+  scrollbar-width: none;
+}
+#activityList small {
+  margin-left: auto;
+}
+#activityList p {
+  overflow-wrap: anywhere;
+}
+
+/* Find shows every section at once, with only the rows that match. */
+#sections.finding {
+  display: block;
+}
+#sections.finding > section {
+  margin-top: 12px;
+  animation: none;
+}
+#sections.finding
+  :is(
+    #sections > section > h1,
+    .more > summary,
+    .card > p,
+    #connectionDetails > p,
+    .miss
+  ) {
+  display: none !important;
+}
+#sections.finding .more {
+  margin: 0;
+}
+#sections.finding .card {
+  padding-top: 0;
+}
+#sections.finding > section:not(:has(.hit)),
+#sections.finding .card:not(:has(.hit)) {
+  display: none;
+}
+#findText {
+  margin-bottom: 8px;
+}
 
 /* Controls */
-#settings .pill,
-#settings footer button {
+#settings :is(.pill, .primary) {
   flex: none;
-  height: 34px;
+  height: 36px;
   padding: 0 16px;
-  border-radius: 17px;
-  border: 1px solid var(--line);
-  background: var(--raised);
+  border-radius: 18px;
+  background: var(--desktop-pill);
   color: var(--fg);
-  font-size: var(--text-13);
+  font-size: var(--text-14);
   font-weight: 500;
   white-space: nowrap;
 }
 #settings .pill:hover {
-  background: var(--line);
+  background: var(--desktop-pill-hover);
 }
 #settings .primary,
 #settings .primary:hover {
-  border: 0;
   background: var(--fg);
   color: var(--bg);
-  font-weight: 600;
 }
 #settings .primary:hover {
   opacity: 0.88;
 }
+#settings footer :is(.pill, .primary),
 #settings .wide {
-  width: 100%;
-  height: 48px;
-  border-radius: 24px;
-  font-size: var(--text-14);
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 22px;
 }
-#settings button:disabled,
-#settings .pill:disabled {
+#settings button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 #settings .link {
   padding: 0;
-  border: 0;
   background: none;
   color: var(--muted);
-  font-size: var(--text-13);
-  font-weight: 500;
+  font-size: var(--text-14);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
 #settings .link:hover {
   color: var(--fg);
-  background: none;
 }
-#settings .ghost {
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
-  color: var(--muted);
-}
-#settings .ghost:hover {
-  background: var(--raised);
-  color: var(--fg);
-}
-#settings svg {
-  width: 16px;
-  height: 16px;
-  stroke-width: 2.2;
-}
-#settings :is(input:not([type="checkbox"]), textarea, select) {
+#settings :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
   min-width: 0;
-  height: 40px;
+  height: 44px;
   padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--bg);
+  border-radius: 12px;
+  background: var(--desktop);
   color: var(--fg);
-  font: 500 var(--text-14) var(--font-sans);
+  font: 400 var(--text-15) var(--font-sans);
   outline: none;
-  box-shadow: none;
 }
 #settings textarea:not([hidden]) {
   height: auto;
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  resize: vertical;
-  max-height: 160px;
+  padding: 12px 14px;
+  resize: none;
+  field-sizing: content;
+  min-height: 92px;
+  max-height: 220px;
   line-height: 1.45;
 }
 #settings :is(input, textarea, select):focus-visible,
@@ -294,21 +342,32 @@
   white-space: nowrap;
   overflow: hidden;
 }
+#modelBlock select,
+#guideResult select {
+  width: 100%;
+}
 #settings .row select {
-  flex: none;
-  width: auto;
-  max-width: 55%;
-  height: 36px;
-  border-radius: 18px;
-  background: var(--raised);
-  font-size: var(--text-13);
+  flex: 0 1 auto;
+  max-width: 58%;
+  height: 40px;
+  padding: 0 4px 0 8px;
+  border-color: transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+}
+#settings .row select:is(:hover, :open) {
+  color: var(--fg);
+}
+#settings .row select:focus-visible {
+  border-color: var(--fg);
 }
 #settings .row input[type="color"] {
   flex: none;
-  width: 48px;
-  height: 36px;
-  padding: 4px;
-  border-radius: 18px;
+  width: 40px;
+  height: 28px;
+  padding: 3px;
+  border-radius: 14px;
   cursor: pointer;
 }
 #settings input[type="color"]::-webkit-color-swatch-wrapper {
@@ -316,10 +375,7 @@
 }
 #settings input[type="color"]::-webkit-color-swatch {
   border: 0;
-  border-radius: 14px;
-}
-#modelBlock select {
-  width: 100%;
+  border-radius: 11px;
 }
 @supports (appearance: base-select) {
   #settings select,
@@ -335,10 +391,10 @@
     margin-block: 6px;
     padding: 6px;
     border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    background: var(--surface);
+    border-radius: 14px;
+    background: var(--desktop);
     color: var(--fg);
-    font: 500 var(--text-13) / 1.4 var(--font-sans);
+    font: 400 var(--text-14) / 1.4 var(--font-sans);
     box-shadow: var(--shadow-pill);
     max-block-size: min(300px, 46vh);
     max-inline-size: calc(100vw - 48px);
@@ -386,30 +442,27 @@
     color: var(--muted);
   }
 }
-/* Switches */
 #settings input[type="checkbox"] {
   appearance: none;
   flex: none;
   position: relative;
-  width: 44px;
-  height: 26px;
+  width: 46px;
+  height: 28px;
   margin: 0;
-  border-radius: 13px;
-  background: var(--line);
+  border-radius: 14px;
+  background: var(--desktop-switch);
   cursor: pointer;
   transition: background-color var(--toggle) var(--ease-out-expo);
 }
 #settings input[type="checkbox"]::before {
   content: "";
   position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 10px;
-  background: var(--muted);
+  inset: 3px auto 3px 3px;
+  width: 22px;
+  border-radius: 50%;
+  background: var(--desktop-knob);
   transition:
-    transform 0.5s var(--ease-out-expo),
+    transform 0.45s var(--ease-out-expo),
     background-color var(--toggle) var(--ease-out-expo);
 }
 #settings input[type="checkbox"]:checked {
@@ -423,12 +476,10 @@
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
-#settings kbd,
-.keys kbd {
-  padding: 5px 10px;
+#settings kbd {
+  padding: 6px 10px;
   border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--raised);
+  background: var(--desktop-pill);
   font: 500 var(--text-13) var(--font-sans);
   white-space: nowrap;
 }
@@ -437,182 +488,104 @@
   gap: 6px;
 }
 
-/* Model section */
-#plan,
-#localPanel {
-  border-bottom: 0 !important;
-  min-height: 0 !important;
-  flex-wrap: wrap;
-}
-#plan > span,
-#localPanel > span {
-  flex: 1;
-  min-width: 0;
-}
-#notice,
-#fallback {
-  padding: 4px 0 8px;
-}
+/* Under the section: a problem, and the one thing that needs a button. */
 #setupError {
-  margin: 10px 0 0;
-  padding: 10px 14px;
-  border-radius: var(--radius-card);
-  background: var(--raised);
+  flex: none;
+  width: min(520px, 100% - 56px);
+  margin: 0 auto 12px !important;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--desktop-pill);
   color: var(--fg) !important;
+  animation: enter 0.35s var(--ease-out-expo);
 }
-#settings.setup #setupError {
-  margin: 0 0 12px;
-}
-
-/* Access */
-.permissionActions {
-  display: flex;
-  gap: 8px;
-}
-#reviewHint {
-  padding: 0 0 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-/* Advanced */
-.sessionCard {
-  display: flex;
-  flex-direction: column;
-}
-#windowOptions {
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--line);
-}
-#windowOptions .row {
-  border-bottom: 0;
-}
-#settings details {
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line);
-}
-#settings summary:hover {
-  background: none;
-}
-#settings summary {
-  cursor: pointer;
-  font-size: var(--text-14);
-  font-weight: 500;
-  list-style: none;
-}
-#settings summary::-webkit-details-marker {
-  display: none;
-}
-#settings summary::after {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin: 0 0 3px 10px;
-  border: solid var(--muted);
-  border-width: 0 1.6px 1.6px 0;
-  rotate: 45deg;
-}
-#settings details[open] summary::after {
-  rotate: 225deg;
-  margin-bottom: -1px;
-}
-#settings details > :not(summary) {
-  margin-top: 10px;
-}
-#activityCount {
-  color: var(--muted);
-  font-weight: 400;
-}
-#activityList {
-  max-height: 200px;
-  overflow: auto;
-  scrollbar-width: none;
-}
-#activityList details {
-  padding: 8px 0;
-}
-#activityList small {
-  display: block;
-  margin-top: 2px;
-}
-#activityList p {
-  overflow-wrap: anywhere;
-}
-#memory,
-#preferences {
-  width: 100%;
-}
-.about .lockup {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--text-18);
-  font-weight: 600;
-  letter-spacing: -0.04em;
-}
-.about .tide {
-  width: 34px;
-  height: 16px;
-}
-
-/* Footer */
 #settingsActions {
   display: flex;
+  flex: none;
   justify-content: flex-end;
   gap: 10px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-#settings footer button {
-  height: 40px;
-  padding: 0 22px;
-  border-radius: 20px;
-  font-size: var(--text-14);
+  padding: 10px max(28px, 50% - 260px) 22px;
+  animation: enter 0.35s var(--ease-out-expo);
 }
 
 /* The guide */
-#guidePage {
-  gap: 12px;
+#guideTitle {
+  margin: 14px 0 20px;
+  font-size: var(--text-28);
+  font-weight: 550;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  outline: none;
 }
-#guideChoices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-#guideChoices button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: transparent;
-  color: var(--fg);
-  text-align: start;
-}
-#guideChoices button:hover {
-  border-color: var(--fg);
-}
-#guideChoices strong {
-  font-size: var(--text-14);
-  font-weight: 500;
-}
-#guideChoices span {
-  font-size: var(--text-13);
-  color: var(--muted);
-}
+#guideChoices,
 #guideResult {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
+#guideChoices button,
 #guideSummary {
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--desktop-card);
+  color: var(--fg);
+  text-align: start;
+}
+#guideChoices button:hover {
+  background: var(--desktop-pill);
+}
+#settings :is(#guideChoices, #guideSummary) strong {
+  font-weight: 500;
+}
+#guideChoices span {
+  color: var(--muted);
+  font-size: var(--text-14);
+  font-weight: 400;
 }
 #guideResult .buttons {
   display: flex;
   gap: 8px;
+}
+
+@media (max-width: 640px) {
+  #sections {
+    padding: 0 14px 30px;
+  }
+  .card {
+    padding: 4px 14px;
+  }
+  #settings :is(.row, .permission) {
+    gap: 8px;
+  }
+  #settings .row:has(select, .pair) {
+    flex-wrap: wrap;
+  }
+  /* A long choice drops under its name instead of being cut off. */
+  #settings .row:has(select) .text {
+    flex: 1 0 auto;
+    max-width: 100%;
+  }
+  #settings .row select {
+    max-width: 100%;
+  }
+  #localPanel > span {
+    flex-basis: 100%;
+  }
+  #settings .row:has(.pair) .text {
+    flex-basis: 100%;
+  }
+  #settingsActions {
+    padding: 10px 14px 14px;
+  }
+  #setupError {
+    width: calc(100% - 28px);
+  }
+  #setupProviders,
+  #settings .fieldHead {
+    flex-wrap: wrap;
+  }
 }

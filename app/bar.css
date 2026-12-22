@@ -113,7 +113,8 @@
 #bar:not(.visible) :is(#activity, #command) {
   transition: none;
 }
-#bar.away {
+/* .gliding: a task sent from the app is still flying here. */
+:is(#bar.away, #bar.gliding) {
   opacity: 0;
   transition: none;
 }

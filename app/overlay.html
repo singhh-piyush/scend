@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self';style-src 'self' 'unsafe-inline'"
+      content="default-src 'self';img-src 'self' data:;style-src 'self' 'unsafe-inline'"
     />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="label.css" />
@@ -31,6 +31,42 @@
       .line line {
         stroke: var(--pointer);
         stroke-width: 5;
+      }
+      /* A task on its way from the app to the pill. */
+      #glide {
+        inset: 0;
+        color-scheme: light dark;
+        font: var(--text-17) / 1 var(--font-sans);
+      }
+      #glide .app {
+        border-radius: var(--radius-8);
+        background: var(--desktop-ground) 0 0 / 100% 100%;
+      }
+      #glide .left {
+        background: var(--water-3);
+        box-shadow: 0 0 0 4px var(--water-3);
+      }
+      #glide .sent {
+        overflow: hidden;
+        background: var(--desktop);
+        color: var(--fg);
+        box-shadow:
+          inset 0 0 0 1px var(--line),
+          0 10px 30px -10px var(--shade);
+      }
+      #glide .words {
+        left: 20px;
+        right: 60px;
+        top: 50%;
+        translate: 0 -50%;
+        line-height: 1.4;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #glide .button {
+        border-radius: 50%;
+        background: var(--fg);
       }
     </style>
   </head>

@@ -639,6 +639,9 @@ scend.on("ui", async (name, data, token) => {
     case "anchor":
       motion.anchor(data);
       break;
+    case "glide":
+      bar.classList.toggle("gliding", data);
+      break;
     case "setup":
       input.value = data;
       leave();
