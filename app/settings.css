@@ -159,8 +159,17 @@
   width: 18px;
   height: 18px;
 }
-.state[data-state="ready"] {
-  color: var(--fg);
+/* Colour says how a check went: passed, needs you, or failed. */
+.state[data-state="ready"],
+#accessRow[data-state="ready"] :is(.icon, #permissionStatus),
+[data-state="ready"] + .text .word,
+#localState[data-state="ready"] {
+  color: var(--good) !important;
+}
+.state[data-state="attention"],
+#accessRow[data-state="attention"] #permissionStatus,
+[data-state="attention"] + .text .word {
+  color: var(--warn) !important;
 }
 .state[data-state="unknown"] {
   opacity: 0.55;
@@ -174,6 +183,8 @@
   }
 }
 .state[data-state="problem"],
+#settings #accessRow[data-state="problem"] #permissionStatus,
+#settings [data-state="problem"] + .text .word,
 #settings .problem {
   color: var(--quit);
 }
@@ -182,6 +193,25 @@
 }
 #inputHelp {
   min-height: 32px;
+}
+#settings .card + .card {
+  margin-top: 12px;
+}
+#settings #versionRow {
+  gap: 18px;
+  padding: 16px 0;
+}
+#githubMark {
+  flex: none;
+  width: 60px;
+  height: 60px;
+  fill: currentColor;
+  stroke: none;
+  clip-path: none;
+}
+#settings #versionRow b {
+  font-size: var(--text-18);
+  font-weight: 550;
 }
 .field {
   display: flex;

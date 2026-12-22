@@ -10,11 +10,11 @@ See [bar markup](../../../app/bar.html), [bar state](../../../app/bar-state.js),
 
 A sidebar sits on a slightly lighter ground, and one inset panel holds the screen. The sidebar has Home, a search for any setting, six sections (Model, Voice, Control, Look, Instructions, App), Apps and tools, and Quit. Narrow windows keep only its icons. Setup uses the same window, with its steps in the sidebar. The tray opens the app window or returns to setup. It also provides Stop while the bar is hidden.
 
-Home launches Scend; requests go in the bar. It lists the last 30 tasks from the local log above slow water in black and white, with **Launch Scend** floating in it. A task opens in place to show its steps, time and cost, and the newest one also holds its answer until Scend quits. **Launch Scend** reads **Show Scend** while a task runs. The water is on Home only.
+Home launches Scend; requests go in the bar. Its title stays in place while the list scrolls. It lists the last 30 tasks from the local log above slow water in black and white, with **Launch Scend** floating in it. A task opens in place to show its steps, time and cost, and the newest one also holds its answer until Scend quits. **Launch Scend** reads **Show Scend** while a task runs. The water is on Home only.
 
 A section is a card of rows, with rarely used ones behind More. A row starts with a line icon. Its hint shows as a tooltip on its name, and stays open after a click. Hints that say what is shared or risked always show. Settings apply as they change. A new provider, key, address or typed model waits for **Use this connection**, because it decides who receives screenshots. Leaving Model drops it. Auto mode carries a red risk mark in the sidebar, on Home, beside Approvals and in setup. An arrow marks what opens elsewhere.
 
-Computer access lists each check with its result, its own button, and what to do if it failed. Red is only for Auto mode, a failed check and Quit. Icons are in [icons.js](../../../app/icons.js) and tooltips in [tips.js](../../../app/tips.js).
+Computer access lists each check with its result, its own button, and what to do if it failed. Green marks what passed or finished, amber what needs the person, and red a failure, Auto mode and Quit. Everything else stays black, white and grey. Icons are in [icons.js](../../../app/icons.js) and tooltips in [tips.js](../../../app/tips.js).
 
 Screens fade out as the next one rises in, and one highlight slides between sidebar entries. A task sent from Home closes the window the normal way. The pill then pops up and a light runs once round its edge.
 

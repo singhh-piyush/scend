@@ -478,12 +478,14 @@ async function checkModelSpeech() {
       : tr(descriptions[selected()]);
   refreshVoice();
   if (!usesWhisper()) return;
+  $("localState").dataset.state = "";
   $("localState").textContent = tr("Checking local Whisper…");
   const result = await scend
     .invoke("gatewayModels", selected())
     .catch(() => ({ speech: false }));
   if (ticket !== speechCheck || providerTicket !== generation) return;
   localSpeech = result.speech;
+  $("localState").dataset.state = localSpeech ? "ready" : "";
   $("localState").textContent = localSpeech
     ? tr("Whisper ready")
     : tr("Text only · Start Whisper to use voice");
@@ -672,6 +674,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     return;
   }
   if (gatewayProviders.includes(id)) {
+    $("localState").dataset.state = "";
     $("localState").textContent = tr("Checking local Whisper…");
     // A refresh keeps the menu, so an overlapping refresh still sees the pick.
     if (!refresh) {
@@ -684,6 +687,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     const result = await scend.invoke("gatewayModels", id);
     if (ticket !== generation) return;
     localSpeech = result.speech;
+    $("localState").dataset.state = localSpeech ? "ready" : "";
     $("localState").textContent = localSpeech
       ? tr("Whisper ready")
       : tr("Text only · Start Whisper to use voice");
@@ -716,6 +720,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     return;
   }
   if (localProviders.includes(id)) {
+    $("localState").dataset.state = "";
     $("localState").textContent = tr("Checking local services…");
     const keepModel = refresh && id === "ollama";
     if (!keepModel) {
@@ -728,6 +733,8 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     const mini = id === "minicpm";
     const models =
       mini && !result.error ? [prefs.models.minicpm] : result.models;
+    $("localState").dataset.state =
+      !result.error && (mini || result.speech) ? "ready" : "";
     $("localState").textContent =
       tr(result.error) ||
       (mini
@@ -881,11 +888,8 @@ async function refreshPermissions() {
 function accessState(name) {
   const state = prefs.permissions[name];
   if (checkingNow === name) return "checking";
-  if (
-    accessProblems[name] ||
-    ["settings", "restricted", "help"].includes(state)
-  )
-    return "problem";
+  if (accessProblems[name]) return "problem";
+  if (["settings", "restricted", "help"].includes(state)) return "attention";
   return isReady(name, state) ? "ready" : "unknown";
 }
 // Every check is always listed, with its result and its own button.
@@ -904,12 +908,13 @@ function showAccess() {
     const mark = $(name + "State");
     if (mark.dataset.state !== state) {
       mark.dataset.state = state;
-      mark.replaceChildren(icon(state));
+      mark.replaceChildren(icon(state === "attention" ? "problem" : state));
     }
     $(name + "Word").textContent = tr(
       {
         checking: "Checking…",
-        problem: p[name] === "settings" ? "Turned off" : "Needs attention",
+        problem: "Needs attention",
+        attention: p[name] === "settings" ? "Turned off" : "Needs attention",
         ready: "Ready",
         unknown: "Not checked yet",
       }[state],
@@ -933,11 +938,25 @@ function showAccess() {
   // Apps and tools shows whether the driver behind desktop control runs.
   $("inputHelp").hidden = !accessProblems.input || !!prefs.gnome;
   const count = (state) => states.filter((s) => s === state).length;
+  const open = count("problem") + count("attention");
+  const passed = !checking && count("ready") === states.length;
+  $("accessRow").dataset.state = checking
+    ? "checking"
+    : count("problem")
+      ? "problem"
+      : open
+        ? "attention"
+        : passed
+          ? "ready"
+          : "unknown";
+  $("accessRow").firstElementChild.replaceWith(
+    icon(passed ? "ready" : "computer"),
+  );
   $("permissionStatus").textContent = checking
     ? tr("Checking access…")
-    : count("problem")
+    : open
       ? tr("Needs attention: {count} of {total}", {
-          count: count("problem"),
+          count: open,
           total: states.length,
         })
       : count("ready") === states.length
@@ -1137,6 +1156,7 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   $("updateRow").hidden = !prefs.packaged || prefs.windowsStore;
   if (prefs.windowsStore) {
     $("updateStatus").textContent = "Microsoft Store";
+    $("githubMark")?.remove();
     $("startAtLogin").closest("label").hidden = true;
     $("loginHint").hidden = $("loginUnavailable").hidden = true;
   }

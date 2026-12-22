@@ -139,7 +139,9 @@ function taskItem(task) {
   item.dataset.id = task.id;
   name.dir = "auto";
   const mark = icon(done ? "ready" : "problem");
-  mark.classList.toggle("bad", !done && task.status.includes(" · "));
+  if (done) mark.classList.add("good");
+  else if (task.status === "Check result") mark.classList.add("warn");
+  else if (task.status.includes(" · ")) mark.classList.add("bad");
   row.append(
     mark,
     name,

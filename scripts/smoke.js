@@ -1412,7 +1412,7 @@ app
 
     await run('showReply("مرحبا ".repeat(500),true)');
     await check(
-      '$("answer").scrollWidth<=$("answer").clientWidth+1 && $("home").firstElementChild.scrollHeight>$("home").firstElementChild.clientHeight',
+      '$("answer").scrollWidth<=$("answer").clientWidth+1 && $("recent").scrollHeight>$("recent").clientHeight && !$("recent").contains($("homeTitle"))',
     );
     desktop.close();
     await wait(300);

@@ -286,17 +286,28 @@ h1 {
     transform: translateX(var(--period));
   }
 }
+#home {
+  --edge: max(28px, 50% - 280px);
+}
+/* The title stays while the tasks scroll under it. */
+#homeTitle {
+  flex: none;
+  margin: 14px calc(var(--edge) + 12px) 0;
+  padding-bottom: 6px;
+}
+#homeNotice {
+  flex: none;
+  margin: 0 calc(var(--edge) + 12px) 6px;
+}
 #recent {
   flex: 1;
   min-height: 0;
   margin-bottom: 148px;
-  padding: 14px max(28px, 50% - 280px) 12px;
+  padding: 10px var(--edge) 12px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
-}
-#recent h1 {
-  margin: 0 0 14px 12px;
+  mask-image: linear-gradient(transparent, var(--fg) 10px);
 }
 #recent .day {
   margin: 14px 0 4px 12px;
@@ -346,6 +357,12 @@ summary.taskRow:focus-visible {
   width: 18px;
   height: 18px;
   color: var(--muted);
+}
+.taskRow svg.good {
+  color: var(--good);
+}
+.taskRow svg.warn {
+  color: var(--warn);
 }
 .taskRow svg.bad {
   color: var(--quit);
@@ -435,7 +452,6 @@ summary.taskRow:focus-visible {
   color: var(--fg);
 }
 #homeNotice {
-  margin: 0;
   color: var(--muted);
 }
 #dock {
@@ -660,8 +676,8 @@ summary.taskRow:focus-visible {
   #pane {
     margin: 6px 6px 6px 0;
   }
-  #recent {
-    padding-inline: 14px;
+  #home {
+    --edge: 14px;
   }
   #dock {
     inset: auto 12px 12px;
