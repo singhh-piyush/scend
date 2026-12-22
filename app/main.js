@@ -15,6 +15,7 @@ const {
   Notification,
   ipcMain,
   screen,
+  powerMonitor,
   desktopCapturer,
   utilityProcess,
   session,
@@ -110,7 +111,16 @@ const {
 const { Updates } = require("./updates");
 const { permissions } = require("./permissions");
 const { frame, barFrame, draggedPill, review } = require("./bar-bounds");
-const { Narration, lumaGrid, clean, tone } = require("./narrate");
+const {
+  Narration,
+  lumaGrid,
+  clean,
+  tone,
+  brief,
+  readingTime,
+  REPLY,
+} = require("./narrate");
+const quiet = require("./quiet");
 const { Drawing, legacy } = require("./drawing");
 const { CleanShot } = require("./clean-shot");
 const { clickRect, strokeRect } = require("./click-patch");
@@ -139,6 +149,7 @@ const {
   stepLabel,
   reads: readTool,
 } = require("./approvals");
+const { pillStep } = require("./pill-step");
 const { Numbers, numberCommand } = require("./controls/numbers");
 const { platformAccess } = require("./controls/platform");
 const { pointTarget } = require("./controls/map");
@@ -459,17 +470,30 @@ function scopedImage() {
 function targetName() {
   return targetWindow?.app_name || "";
 }
-// Home shows the current step. The bar only needs the action category.
+// The bar's own words for a step (pill-step.js), once the step really runs:
+// one that waits for approval or is refused was never done.
+function pillOf(entry, step, name) {
+  if (!step || entry.state !== "Dispatching") return null;
+  if (step.action === "cua" && !name && !readTool(toolName(step)))
+    try {
+      name = toolWindow(JSON.parse(step.text).arguments)?.app?.name;
+    } catch {
+      // The words then leave the app out.
+    }
+  return pillStep(step, name, tr);
+}
+// Home shows the current step in full.
 const stepOf = new WeakMap();
 function showStep(entry) {
+  const step = stepOf.get(entry);
   if (journal.active.provider === "local" && !targetWindow) {
     ui("progress", {
       action: entry.action,
       index: journal.active.steps.length,
+      pill: pillOf(entry, step, ""),
     });
     return;
   }
-  const step = stepOf.get(entry);
   const name =
     targetName() ||
     (!["cua", "open", "visit", "launch"].includes(entry.action)
@@ -482,6 +506,7 @@ function showStep(entry) {
     action: entry.action,
     label: step ? stepLabel(step, name, tr) : "",
     state: entry.state,
+    pill: pillOf(entry, step, name),
   });
 }
 // Native tools, apps and websites ask by the approval level (approvals.js).
@@ -2639,7 +2664,10 @@ const fromNarration = (event) =>
   layerWindows().find((win) => win.webContents === event.sender);
 ipcMain.on("narrate:hover", (event, on) => {
   const win = fromNarration(event);
-  if (win && !busy) takeMouse("text", on === true && !reviewing(), win);
+  if (!win || busy) return;
+  // Pointing at a short answer keeps it for as long again.
+  if (on === true && replyGoes) replyGoes.since = Date.now();
+  takeMouse("text", on === true && !reviewing(), win);
 });
 ipcMain.on("narrate:close", (event, id) => {
   const win = fromNarration(event);
@@ -2941,9 +2969,100 @@ async function showReply(message, always = false) {
     return;
   const win = await narrationWindow();
   if (!win || busy) return;
+  replyGoes = null;
+  const request = ++answers;
+  // A few lines stay at the bar, whatever is there. A longer answer needs a
+  // look at the screen first, to find an empty spot if it would cover
+  // something. Without one in time it goes to the bar too.
+  const short = brief(text);
+  const picture = short ? null : await screenPicture(400);
+  if (request !== answers || busy || win.isDestroyed()) return;
   const { at, probe } = replySpot();
-  win.webContents.send("narrate", narrator.reply(text, at, probe));
+  const area = shared().bounds;
+  const view = {
+    ...narrator.reply(text, at, probe),
+    zone: cardsArea(area),
+    ...(picture && { picture, ...replyRoom() }),
+  };
+  const placed = drawing.ask(win.webContents, "narrate", view);
   narrateShown();
+  const landed = (await placed)?.[0];
+  if (!landed || request !== answers || busy) return;
+  const { box } = landed;
+  if (landed.moved)
+    return narrator.settle(
+      {
+        x: (box.x / area.width) * 1000,
+        y: (box.y / area.height) * 1000,
+        w: (box.width / area.width) * 1000,
+        h: (box.height / area.height) * 1000,
+      },
+      landed.tone,
+    );
+  // A short answer that covers something goes by itself. In recordings mode
+  // it would be in this picture itself, so there it stays.
+  if (!short || recordable()) return;
+  const under = await screenPicture(3000);
+  if (!under || request !== answers || busy) return;
+  if (!quiet.look(under, area.width).empty(box))
+    replyGoes = { since: Date.now(), stays: readingTime(text) };
+}
+let answers = 0; // so a slow look can't touch a later answer
+// The answer that goes by itself: { since, stays }, or null.
+let replyGoes = null;
+setInterval(() => {
+  // A new request takes the answer with it.
+  if (busy) replyGoes = null;
+  if (!replyGoes) return;
+  // Not while nobody is at the computer: they haven't read it yet.
+  if (powerMonitor.getSystemIdleTime() > 5) replyGoes.since += 1000;
+  if (Date.now() - replyGoes.since < replyGoes.stays) return;
+  replyGoes = null;
+  if (narrator.remove(REPLY)) narrateDrop([REPLY]);
+}, 1000).unref?.();
+// The screen at a third of its size or less, as brightness only. It stays in
+// memory on this computer. Null when it takes longer than `most` ms.
+async function screenPicture(most) {
+  const { id, bounds } = shared();
+  const width = 640,
+    height = Math.round((width * bounds.height) / bounds.width);
+  const look = desktopCapturer
+    .getSources({ types: ["screen"], thumbnailSize: { width, height } })
+    .then((sources) => {
+      const source =
+        sources.find((s) => s.display_id === String(id)) ||
+        (sources.length === 1 && sources[0]);
+      if (!source || source.thumbnail.isEmpty()) return null;
+      const size = source.thumbnail.getSize();
+      return { ...size, luma: quiet.luma(source.thumbnail.toBitmap()) };
+    })
+    .catch(() => null);
+  return Promise.race([look, delay(most).then(() => null)]);
+}
+// The part of the screen an answer may use (not the taskbar), and what the
+// person is busy with: around the mouse, and the corner where a maximized
+// window has its buttons.
+function replyRoom() {
+  const { bounds, workArea } = shared();
+  const p = screen.getCursorScreenPoint();
+  const room = {
+    x: workArea.x - bounds.x,
+    y: workArea.y - bounds.y,
+    width: workArea.width,
+    height: workArea.height,
+  };
+  return {
+    room,
+    focus: [
+      {
+        x: p.x - bounds.x - 60,
+        y: p.y - bounds.y - 60,
+        width: 120,
+        height: 120,
+      },
+      { x: room.x + room.width - 150, y: room.y, width: 150, height: 40 },
+    ],
+  };
 }
 // Where the answer hangs, and the part of the screen it covers.
 function replySpot() {

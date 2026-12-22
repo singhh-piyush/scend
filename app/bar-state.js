@@ -56,6 +56,40 @@ function isWaiting(text, tr = (t) => t) {
   return waits.some((m) => text === m || text === tr(m));
 }
 
+// The step the pill names. An action is over in a moment, so its words stay
+// while the model works out the next one, until they would be old news. Quick
+// steps in a row don't flicker: the newest waits its turn.
+class StepLine {
+  static least = 700;
+  static most = 6000;
+  now = null;
+  constructor(change) {
+    this.change = change;
+  }
+  set(step) {
+    clearTimeout(this.old);
+    clearTimeout(this.turn);
+    const wait = this.now ? this.since + StepLine.least - Date.now() : 0;
+    if (wait > 0 && step.text !== this.now.text)
+      this.turn = setTimeout(() => this.show(step), wait);
+    else this.show(step);
+  }
+  show(step) {
+    if (step.text !== this.now?.text) this.since = Date.now();
+    this.now = step;
+    this.old = setTimeout(() => {
+      this.now = null;
+      this.change();
+    }, StepLine.most);
+    this.change();
+  }
+  clear() {
+    clearTimeout(this.old);
+    clearTimeout(this.turn);
+    this.now = null;
+  }
+}
+
 const progressMessages = [
   "Thinking…",
   "Thinking locally…",
@@ -79,4 +113,5 @@ if (typeof module !== "undefined")
     isProgress,
     isWaiting,
     writingStep,
+    StepLine,
   };

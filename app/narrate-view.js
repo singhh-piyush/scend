@@ -10,6 +10,7 @@ const BASE = 17; // px, the normal text size; the padding scales with it
 const AUTO_WIDTH = 420; // the widest block at the normal size, when the model gives no width
 const MARGIN = 8; // from the screen's edges
 const CLEAR = 24; // from the cards' area
+const FLIGHT = 420; // ms for an answer to get from the bar to its spot
 
 // Greedy line breaking for a width, using the block's own font. Words wider
 // than a line break between characters. Text without spaces (as in Chinese)
@@ -272,7 +273,13 @@ function start() {
       set(m);
       if (m.seq) {
         const b = blocks.get(m.id);
-        scend.send("layer:placed", m.seq, [{ id: m.id, box: boxOf(b) }]);
+        scend.send("layer:placed", m.seq, [
+          {
+            id: m.id,
+            box: boxOf(b),
+            ...(b.loose && { moved: true, tone: b.el.dataset.tone }),
+          },
+        ]);
       }
     }
   });
@@ -334,14 +341,27 @@ function start() {
       ? Math.max(40, (m.w / 1000) * innerWidth - pad)
       : Math.min(AUTO_WIDTH * scale, innerWidth * 0.6) - pad;
     const width = measurer(b.el);
-    const lines = balanceRich(paras, max, width).map((line) => ({
-      indent: line.indent,
-      segs: line.segs.map((s) => ({
-        text: s.text,
-        cls: classOf(s.style),
-        whole: Boolean(s.style & (markdown.CODE | MARK)),
-      })),
-    }));
+    const linesAt = (most) =>
+      balanceRich(paras, most, width).map((line) => ({
+        indent: line.indent,
+        segs: line.segs.map((s) => ({
+          text: s.text,
+          cls: classOf(s.style),
+          whole: Boolean(s.style & (markdown.CODE | MARK)),
+        })),
+      }));
+    let lines = linesAt(max);
+    // A long answer comes with a picture of the screen: it may leave the bar
+    // for an empty spot, before its first word shows.
+    b.loose = null;
+    if (m.at && m.picture) {
+      const found = spotFor(m, b, linesAt, pad, scale);
+      if (found) {
+        lines = found.lines;
+        b.loose = { x: found.x, y: found.y };
+        b.el.dataset.tone = found.tone;
+      }
+    }
     // Only lines that changed are written again.
     const keys = lines.map((line) =>
       JSON.stringify([line.indent, ...line.segs.map((s) => [s.cls, s.text])]),
@@ -353,8 +373,8 @@ function start() {
     b.el.append(b.close);
     // Scend's answer hangs from a point under the bar (`at`, in pixels),
     // centred on it; the model's blocks go where it put them.
-    b.at = m.at;
-    b.want = m.at || {
+    b.at = b.loose ? null : m.at;
+    b.want = b.loose || {
       x: (m.x / 1000) * innerWidth,
       y: (m.y / 1000) * innerHeight,
     };
@@ -364,9 +384,69 @@ function start() {
     if (reduced.matches) return;
     const same =
       was && was.width === b.el.offsetWidth && was.height === b.el.offsetHeight;
-    if (fresh) b.anims = drop(b.el, parts, { rtl });
-    else if (!same || from < lines.length)
+    if (fresh) {
+      const delay = b.loose ? flight(b, m.at) : 0;
+      b.anims = drop(b.el, parts, { rtl, delay });
+    } else if (!same || from < lines.length)
       b.anims = drop(b.el, parts, { rtl, was, from });
+  }
+
+  // Widths to try: the usual one, narrower, wider, narrowest.
+  const WIDTHS = [AUTO_WIDTH, 320, 560, 250];
+  function spotFor(m, b, linesAt, pad, scale) {
+    const css = getComputedStyle(b.el);
+    const tall = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
+    const options = WIDTHS.map((w) => {
+      const lines = linesAt(Math.min(w * scale, innerWidth * 0.6) - pad);
+      // Measured in place, as it will be drawn.
+      layLines(b.el, lines);
+      const box = b.el.querySelector(".lines");
+      return {
+        lines,
+        width: Math.ceil(box.offsetWidth + pad),
+        height: Math.ceil(box.offsetHeight + tall),
+      };
+    });
+    const map = quiet.look(m.picture, innerWidth);
+    const spot = quiet.find(
+      map,
+      options,
+      m.at,
+      m.room || { x: 0, y: 0, width: innerWidth, height: innerHeight },
+      { avoid: inTheWay(b, true), focus: m.focus || [] },
+    );
+    if (!spot) return null;
+    const { lines, width, height } = options[spot.size];
+    const light = map.light({ x: spot.x, y: spot.y, width, height });
+    return { ...spot, lines, tone: light >= 128 ? "dark" : "light" };
+  }
+  // The ball travels from the bar to the spot, so the eye can follow it.
+  // Returns how long that takes.
+  function flight(b, from) {
+    const size = b.el.querySelector(".ink").offsetHeight / b.lines.length;
+    const ball = document.createElement("i");
+    ball.className = "ball";
+    ball.style.background = getComputedStyle(
+      b.el.querySelector(".ink"),
+    ).backgroundColor;
+    const x = b.rtl ? b.el.offsetWidth - size / 2 : size / 2;
+    const to = { x: b.el.offsetLeft + x, y: b.el.offsetTop + size / 2 };
+    ball.style.left = to.x + "px";
+    ball.style.top = to.y + "px";
+    document.body.append(ball);
+    const way = `translate(${from.x - to.x}px, ${from.y - to.y}px)`;
+    const done = () => ball.remove();
+    ball
+      .animate(
+        [
+          { transform: way + " scale(0)" },
+          { offset: 0.2, transform: way + " scale(1)" },
+          { transform: "none" },
+        ],
+        { duration: FLIGHT, easing: "cubic-bezier(0.45, 0, 0.3, 1)" },
+      )
+      .finished.then(done, done);
+    return FLIGHT - 40;
   }
 
   // Each style's own font, read from the stylesheet, so the lines break
@@ -404,6 +484,17 @@ function start() {
     };
   }
 
+  // What a block must not cover.
+  function inTheWay(b, answer) {
+    return [
+      // Making room for a drawing must not push the answer under the pill,
+      // also not once the pill widens to type in.
+      answer && zone?.pill && { ...zone.pill, x: zone.x, width: zone.width },
+      ...[...blocks.values()].filter((o) => o !== b).map(boxOf),
+      ...(globalThis.layerMarks?.() ?? []),
+    ].filter(Boolean);
+  }
+
   // Place the block, gliding there if it was already showing. "far" glides
   // only a longer way: text that follows the bar frame by frame just moves.
   function position(b, glide) {
@@ -420,14 +511,8 @@ function start() {
     const p = place(
       { ...want, ...size },
       { width: innerWidth, height: innerHeight },
-      b.at ? null : zone,
-      [
-        // Making room for a drawing must not push it under the pill, also
-        // not once the pill widens to type in.
-        b.at && zone?.pill && { ...zone.pill, x: zone.x, width: zone.width },
-        ...[...blocks.values()].filter((o) => o !== b).map(boxOf),
-        ...(globalThis.layerMarks?.() ?? []),
-      ],
+      b.at || b.loose ? null : zone,
+      inTheWay(b, b.at || b.loose),
     );
     if (b.spot?.x === p.x && b.spot.y === p.y) return;
     b.spot = p;

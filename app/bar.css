@@ -239,6 +239,13 @@ button:focus-visible {
   min-width: 0;
   text-align: center;
 }
+/* A step is one line. A very long website name ends in dots. */
+#bar[data-step]:not([data-step=""]) #state {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 #bar[data-state="notice"] #state {
   max-height: 68px;
   overflow: auto;
@@ -327,6 +334,7 @@ button.tag {
 }
 .water > :not(:first-child),
 #bar:is(
+    [data-step]:not([data-step=""]),
     [data-state="drawing"],
     [data-state="listening"],
     [data-state="done"],
@@ -338,6 +346,10 @@ button.tag {
   opacity: 0;
   scale: 0.6;
 }
+#bar[data-step="web"] .web,
+#bar[data-step="app"] .app,
+#bar[data-step="point"] .point,
+#bar[data-step="keys"] .keys,
 #bar[data-state="drawing"] .pen,
 #bar[data-state="listening"]:not([data-sign="speaks"]) .hears,
 #bar[data-state="listening"][data-sign="speaks"] .voice,
@@ -349,12 +361,19 @@ button.tag {
 /* The pen writes, lifts and starts again (bar-motion.js). At rest it has
    just finished its line. */
 .pen :first-child,
+.step,
 .hears {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.water .step {
+  inset: 1px;
+  width: 20px;
+  height: 20px;
+  fill: none;
 }
 .water .hears {
   inset: 3px;

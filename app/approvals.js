@@ -379,5 +379,7 @@ module.exports = {
   describeStep,
   describeCua,
   stepLabel,
+  chord,
   keys,
+  site,
 };
