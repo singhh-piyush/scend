@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The agent cursor is a little smaller and rounder, with a thicker border. Its travel time follows the distance, so short moves no longer look slow, and on Windows the ripple of a click shows when the arrow lands instead of before. Clicks still don't wait for the arrow. When Scend sends several clicks at once, their ripples can still be slightly early.
 - Scend points at things without being told to. Ask where something goes in a form, or what a button does, and it marks the place while it answers. Plain chat, sums and written text get no marks.
 - Marks have a colour with a meaning, picked by Scend: blue points something out, red is wrong or missing, orange needs care, green is right. The label says the same in words.
 - A mark is lighter: a thin outline without a fill, and a short arrow that stops at the edge of an icon instead of on top of it. Labels keep off what is on the screen when there is room, and have no arrow when they are right beside the thing. "Point at…" uses the same arrow.

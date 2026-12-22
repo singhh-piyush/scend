@@ -1,4 +1,4 @@
-// Scend's agent cursor theme for Cua Driver: a soft arrow, white with a thin
+// Scend's agent cursor theme for Cua Driver: a rounded arrow, white with a
 // black border in both app themes, and a slight glow in the accent colour
 // the person picks. On a click the arrow dips to 82 % and back; Cua draws
 // the ripple.
@@ -33,7 +33,7 @@ const glowColor = (accent) =>
 // Installed themes are looked up by id. Change the number with the drawing,
 // or people who have the old one installed keep it.
 const themeId = (accent) =>
-  "app.scend.cursor2." + glowColor(cursorAccent(accent)).replace("#", "");
+  "app.scend.cursor3." + glowColor(cursorAccent(accent)).replace("#", "");
 
 const canvas = 128;
 const fps = 30;
@@ -52,48 +52,62 @@ const actions = [
   "system",
 ];
 
-// The arrow from docs/design Cursor.dc.html (a 26 × 28 box) as Lottie vertices with
-// in and out tangents relative to each vertex.
-const arrow = {
-  v: [
-    [4.2, 3.1],
-    [5.6, 1.6],
-    [22.7, 8.9],
-    [22.6, 11],
-    [15.7, 13],
-    [14.8, 13.8],
-    [11.8, 20.4],
-    [9.6, 20.4],
-  ],
-  i: [
-    [0, 0],
-    [-1, -0.4],
-    [0, 0],
-    [1, -0.3],
-    [0, 0],
-    [0.2, -0.4],
-    [0, 0],
-    [0.4, 1],
-  ],
-  o: [
-    [-0.5, -0.9],
-    [0, 0],
-    [1, 0.4],
-    [0, 0],
-    [-0.4, 0.1],
-    [0, 0],
-    [-0.4, 1],
-    [0, 0],
-  ],
-};
-// The tip in the same box, and where it sits on the canvas.
-const tip = [4.3, 2];
-const hotspot = [22, 17];
-const scale = 3.9;
-const at = ([x, y]) => [
-  +(hotspot[0] + (x - tip[0]) * scale).toFixed(2),
-  +(hotspot[1] + (y - tip[1]) * scale).toFixed(2),
+// The driver draws the canvas at this many pixels at 100 % scaling.
+const displaySize = 42;
+const px = canvas / displaySize;
+const border = 2.5 * px;
+const height = 22 * px; // with the border
+
+// The arrow as its four corners, each rounded by a circle of radius r. The
+// first corner is the tip.
+const corners = [
+  { x: 3.44, y: 0.68, r: 2.2 },
+  { x: 25.59, y: 10.13, r: 2.2 },
+  { x: 15.08, y: 13.18, r: 2 },
+  { x: 10.5, y: 23.27, r: 2.2 },
 ];
+// Lottie vertices with in and out tangents relative to each vertex, the
+// outermost point of the tip, and the height.
+function rounded(points) {
+  const v = [],
+    i = [],
+    o = [],
+    ys = [];
+  let tip;
+  points.forEach(({ x, y, r }, n) => {
+    const toward = (p) => {
+      const d = Math.hypot(p.x - x, p.y - y);
+      return [(p.x - x) / d, (p.y - y) / d];
+    };
+    const a = toward(points.at(n - 1));
+    const b = toward(points[(n + 1) % points.length]);
+    const half = Math.acos(a[0] * b[0] + a[1] * b[1]) / 2;
+    const cut = r / Math.tan(half);
+    // Length of the tangents that make a cubic follow the circle.
+    const k = (4 / 3) * Math.tan((Math.PI - 2 * half) / 4) * r;
+    v.push([x + a[0] * cut, y + a[1] * cut], [x + b[0] * cut, y + b[1] * cut]);
+    i.push([0, 0], [-b[0] * k, -b[1] * k]);
+    o.push([-a[0] * k, -a[1] * k], [0, 0]);
+    // From the corner to the circle's centre, along the bisector.
+    const to = [0, 1].map((c) => (a[c] + b[c]) / (2 * Math.cos(half)));
+    const far = r / Math.sin(half);
+    if (!n)
+      tip = { x: x + to[0] * (far - r), y: y + to[1] * (far - r), out: to };
+    // The notch turns inward and never sets the height.
+    if (a[0] * b[1] - a[1] * b[0] < 0)
+      ys.push(y + to[1] * far - r, y + to[1] * far + r);
+  });
+  return { v, i, o, tip, tall: Math.max(...ys) - Math.min(...ys) };
+}
+const arrow = rounded(corners);
+const scale = (height - border) / arrow.tall;
+// The painted tip, border included, is the point that clicks.
+const hotspot = [22, 17];
+const at = ([x, y]) =>
+  [x - arrow.tip.x, y - arrow.tip.y].map(
+    (n, c) =>
+      +(hotspot[c] + (arrow.tip.out[c] * border) / 2 + n * scale).toFixed(2),
+  );
 const by = ([x, y]) => [+(x * scale).toFixed(2), +(y * scale).toFixed(2)];
 
 function shape(offset = [0, 0]) {
@@ -167,16 +181,16 @@ function transform(click) {
 // The glow: wide, faint strokes of the accent under the arrow, widest last.
 // It is part of the drawing, so it costs nothing while the cursor moves.
 const glow = [
-  [16, 10],
-  [13, 16],
-  [10, 22],
-  [7, 28],
-  [5, 34],
+  [16, 13],
+  [13, 19],
+  [10, 25],
+  [7, 31],
+  [5, 37],
 ];
 function under(accent) {
   if (accent === "none")
     return [
-      ["Shadow edge", [shape([0, 6]), stroke(0, 0.14, 10)]],
+      ["Shadow edge", [shape([0, 6]), stroke(0, 0.14, 13)]],
       ["Shadow", [shape([0, 5]), fill(0, 0.3)]],
     ];
   const hex = glowColor(accent);
@@ -215,7 +229,7 @@ function animation(name, accent) {
     ddd: 0,
     assets: [],
     layers: [
-      layer(1, "Outline", [shape(), stroke(0, 1, 4.6)]),
+      layer(1, "Outline", [shape(), stroke(0, 1, +border.toFixed(2))]),
       layer(2, "Fill", [shape(), fill(0.98, 1)]),
       ...under(accent).map(([nm, shapes], i) => layer(i + 3, nm, shapes)),
     ],
@@ -231,7 +245,7 @@ const files = (accent) => ({
     schema: "cua.cursor-theme/2",
     id: themeId(accent),
     name: "Scend",
-    version: "2.0.0",
+    version: "3.0.0",
     author: "Scend contributors",
     license: "MIT",
     compatibility: { profile: "cua-driver-actions-v2", semantics: 2 },
