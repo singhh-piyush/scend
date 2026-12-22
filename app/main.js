@@ -175,6 +175,7 @@ const { mayContinue } = require("./controls/new-window");
 const { launched } = require("./controls/early-launch");
 const { closeLabelWorker, readScreen } = require("./pointing");
 const { watchDisplays } = require("./display-events");
+const { sourceFor, displayHandler } = require("./screen-share");
 const { isWorkflow, workflow } = require("./workflows");
 const {
   approve,
@@ -2182,7 +2183,9 @@ function cancel() {
   ui("speaker", null);
   if (!numbers.active) clearOverlay();
 }
+let stops = 0; // how often stop() ran, for a screen request under way
 function stop(message = "") {
+  stops++;
   // For the task log: why it stopped. With no message, where stop came from.
   if (journal.active)
     journal.active.reason =
@@ -5274,32 +5277,31 @@ else
       startWhisper().catch((e) => console.warn("Whisper:", e.message));
     }
     session.defaultSession.setDisplayMediaRequestHandler(
-      async (req, callback) => {
-        if (waylandOnly || req.frame !== bar.webContents.mainFrame)
-          return callback({});
-        const token = epoch;
+      displayHandler(async (req) => {
+        if (waylandOnly || req.frame !== bar.webContents.mainFrame) return null;
+        // Only Stop refuses a request that is under way. Speech or a new
+        // command also raises `epoch`, but goes on with this same stream.
+        const before = stops;
         const selected = driver.gnome && driver.portal.bounds;
-        if (driver.gnome && !selected) return callback({});
-        try {
-          const sources = await desktopCapturer.getSources({
-            types: ["screen"],
-            thumbnailSize: { width: 0, height: 0 },
-          });
-          if (token !== epoch) return callback({});
-          if (driver.gnome) {
-            const source =
-              selected === driver.portal.bounds &&
-              portalSource(sources, screen.getAllDisplays(), selected);
-            return callback(source ? { video: source } : {});
-          }
-          const video =
-            sources.find((s) => s.display_id === String(primary().id)) ||
-            (sources.length === 1 ? sources[0] : null);
-          callback(video ? { video } : {});
-        } catch {
-          callback({});
-        }
-      },
+        if (driver.gnome && !selected) return null;
+        const sources = await desktopCapturer.getSources({
+          types: ["screen"],
+          thumbnailSize: { width: 0, height: 0 },
+        });
+        if (before !== stops) return null;
+        const displays = screen.getAllDisplays();
+        if (driver.gnome)
+          return selected === driver.portal.bounds
+            ? portalSource(sources, displays, selected)
+            : null;
+        const { id } = primary();
+        const source = sourceFor(sources, displays, id);
+        if (!source)
+          throw Error(
+            `main display ${id} not found in ${JSON.stringify(sources.map((s) => [s.id, s.display_id]))}, displays ${displays.map((d) => d.id)}`,
+          );
+        return source;
+      }),
     );
     // GNOME forgets skipTaskbar when a window hides, then announces that it
     // “is ready” each time it returns. A toolbar never gets that notification.

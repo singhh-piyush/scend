@@ -607,10 +607,15 @@ function capture() {
   if (opening) return opening;
   const v = displayVersion;
   const attempt = (async () => {
-    const s = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: 24 },
-      audio: false,
-    });
+    const s = await navigator.mediaDevices
+      .getDisplayMedia({ video: { frameRate: 24 }, audio: false })
+      .catch((e) => {
+        // Main found no screen to share (screen-share.js). Chromium only says
+        // "Invalid capture constraints".
+        throw e.name === "AbortError"
+          ? Error("Scend couldn’t see your main screen. Try again.")
+          : e;
+      });
     if (v !== displayVersion) {
       s.getTracks().forEach((t) => t.stop());
       throw Error("Cancelled");
