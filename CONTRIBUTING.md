@@ -27,6 +27,7 @@ Close Scend first. Use a disposable desktop with sample files for Electron tests
 | `npm run check` | Formatting and automated tests |
 | `npm run smoke` | Real Electron windows, including approval cards, with a temporary profile |
 | `npm run bench` and `npm run bench:stress` | Isolated task fixtures with no model required |
+| `npm run test:voice` | Recorded speech played into the microphone, from the bar to the request |
 | `npm run test:driver` | The [bundled driver](docs/cua-driver.md) |
 
 For a virtual X11 display on Linux, prefix each Electron command with `xvfb-run -a`. Test native Wayland behavior separately.

@@ -3670,6 +3670,8 @@ function connect() {
         ui("reconnect");
     },
     status: (text, streaming = false) => {
+      // Say that Scend hears you before the turn makes it look busy.
+      if (text === "Listening…" && live?.speech) showHeard(true);
       if (voice && !journal.active && text !== "Listening…") ensureTask();
       if (!busy) {
         busy = true;
@@ -3941,6 +3943,9 @@ function listen(bytes) {
   const now = target?.speech
     ? target.speech.active
     : !!hearing?.push(!!talking);
+  showHeard(now);
+}
+function showHeard(now) {
   if (now && talk) talk.heard = true;
   if (now === heard) return;
   heard = now;

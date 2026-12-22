@@ -1,0 +1,195 @@
+// Plays a recorded sentence into Scend's microphone and checks what the bar
+// shows and what Whisper gets. Whisper and the model are small servers here.
+// It uses no real microphone, sends no input and needs no key.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const { setTimeout: wait } = require("node:timers/promises");
+const { app, BrowserWindow, globalShortcut } = require("electron");
+const { wave } = require("../app/speech");
+
+setTimeout(() => {
+  console.error("Voice check timed out");
+  process.exit(1);
+}, 90000).unref();
+process.on("unhandledRejection", (error) => {
+  console.error(error);
+  process.exit(1);
+});
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scend-voice-"));
+app.setPath("userData", dir);
+process.env.XDG_CONFIG_HOME = path.join(dir, "xdg");
+delete process.env.WAYLAND_DISPLAY;
+app.getPreferredSystemLanguages = () => ["en-US"];
+
+// Two seconds of typing, the sentence, then three quiet seconds, in a loop.
+const sentence = fs.readFileSync(
+  path.join(__dirname, "../test/fixtures/speech/sentence.pcm"),
+);
+const typing = Buffer.alloc(2 * 32000);
+for (let i = 0; i < typing.length / 2; i++)
+  typing.writeInt16LE(
+    (Math.random() * 2 - 1) * 6000 * Math.exp(-(i % 2400) / 500),
+    i * 2,
+  );
+const sound = path.join(dir, "microphone.wav");
+fs.writeFileSync(
+  sound,
+  Buffer.from(
+    wave(
+      Buffer.concat([typing, sentence, Buffer.alloc(3 * 32000)]),
+      16000,
+    ).split(",")[1],
+    "base64",
+  ),
+);
+app.commandLine.appendSwitch("use-fake-device-for-media-stream");
+app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
+app.commandLine.appendSwitch("use-file-for-fake-audio-capture", sound);
+
+const clips = [],
+  requests = [];
+const serve = (handler) =>
+  new Promise((resolve) => {
+    const server = http.createServer(async (req, res) => {
+      const parts = [];
+      for await (const part of req) parts.push(part);
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(handler(req.url, Buffer.concat(parts))));
+    });
+    server.listen(0, "127.0.0.1", () => resolve(server.address().port));
+  });
+
+// Input goes nowhere, and the test holds the shortcut.
+const driver =
+  process.platform === "linux"
+    ? require("../app/linux").linux()
+    : require("../app/native");
+if (process.platform === "linux") require("../app/linux").linux = () => driver;
+let held = false;
+driver.spaceHeld = () => held;
+const { Cua } = require("../app/cua");
+Cua.prototype.connect = async () => new Map();
+Cua.prototype.cursor = async () => {};
+Cua.prototype.call = async () => ({});
+let press;
+const register = globalShortcut.register.bind(globalShortcut);
+globalShortcut.register = (keys, fn) => {
+  if (keys !== "Control+Space") return register(keys, fn);
+  press = fn;
+  return true;
+};
+
+(async () => {
+  process.env.SCEND_WHISPER_PORT = String(
+    await serve((url, body) => {
+      if (url === "/health") return { status: "ok" };
+      clips.push({ at: performance.now(), size: body.length });
+      return { text: "What did he say?" };
+    }),
+  );
+  const port = await serve((_, body) => {
+    requests.push(body.toString());
+    return {
+      choices: [
+        {
+          finish_reason: "stop",
+          message: { role: "assistant", content: "He said to ask not." },
+        },
+      ],
+    };
+  });
+  const config = {
+    provider: "custom",
+    customBaseUrl: `http://127.0.0.1:${port}/v1`,
+    models: { custom: "test-model" },
+    language: "en",
+    onboarded: true,
+    speakReplies: false,
+    holdToTalk: true,
+    voicePause: "long",
+  };
+  fs.writeFileSync(path.join(dir, "preferences.json"), JSON.stringify(config));
+  require("../app/main");
+  await app.whenReady();
+  let bar;
+  for (let i = 0; i < 200 && !(bar && press); i++) {
+    bar = BrowserWindow.getAllWindows().find((w) =>
+      w.webContents.getURL().endsWith("bar.html"),
+    );
+    await wait(50);
+  }
+  assert(bar && press, "The bar did not open");
+  await wait(500);
+  const run = (code) => bar.webContents.executeJavaScript(code);
+  const look = () =>
+    run(`(() => {
+      const lines = $("lines");
+      const state = bar.dataset.state;
+      if (state !== "listening" || lines.hidden) return state + (stream ? " · mic on" : "") ;
+      return lines.classList.contains("waiting") ? "waits" : "hears";
+    })()`);
+  // Every change of the bar, with its time, until done() or the limit.
+  async function watch(limit, done) {
+    const seen = [];
+    const start = performance.now();
+    while (performance.now() - start < limit) {
+      const now = await look();
+      if (seen.at(-1)?.now !== now)
+        seen.push({ now, at: Math.round(performance.now() - start) });
+      if (done(seen, now)) break;
+      await wait(20);
+    }
+    console.log(seen.map(({ now, at }) => `${at} ms ${now}`).join(" | "));
+    return seen.map(({ now }) => now);
+  }
+
+  await run("beginVoice(); 0");
+  const free = await watch(
+    15000,
+    (seen, now) => now === "waits" && seen.some((s) => s.now === "hears"),
+  );
+  const heard = free.indexOf("hears");
+  assert.equal(free[heard - 1], "waits", "It must wait through the typing");
+  assert(free[heard + 1].startsWith("thinking"), "Then it must think");
+  assert.equal(free.at(-1), "waits", "Then it must listen again");
+  assert.equal(requests.length, 1, "One sentence is one request");
+  await run('scend.send("stop")');
+  await wait(400);
+  assert.equal(await run("!voice && !stream"), true);
+  console.log("Typing ignored, one sentence heard, one request sent");
+
+  const before = requests.length;
+  held = true;
+  press();
+  const talk = watch(9000, (seen) => seen.some((s) => s.now === "hears"));
+  assert((await talk).includes("hears"));
+  // Let go in the middle of the sentence, without a pause.
+  await wait(700);
+  const letGo = performance.now();
+  held = false;
+  const after = await watch(5000, () => requests.length > before);
+  assert(requests.length > before, "Letting go must send the sentence");
+  console.log(`Sent ${Math.round(performance.now() - letGo)} ms after`);
+  assert(!after.includes("hears") || after[0] === "hears");
+  for (let i = 0; i < 100 && (await run("voice || busy")); i++) await wait(50);
+  assert.equal(await run("!voice && !stream && !busy"), true);
+  console.log("Holding the shortcut talked, and letting go closed the mic");
+
+  // Held and let go during the typing: nothing was said.
+  const count = requests.length;
+  held = true;
+  press();
+  for (let i = 0; i < 100 && !(await run("audioReady")); i++) await wait(50);
+  await wait(300);
+  held = false;
+  for (let i = 0; i < 60 && (await run("voice")); i++) await wait(50);
+  assert.equal(await run("!voice && !stream && !busy"), true);
+  await wait(200);
+  assert.match(await run('$("state").textContent'), /Didn’t catch that/);
+  assert.equal(requests.length, count);
+  console.log("Nothing said: the bar says so and sends nothing");
+  app.quit();
+})();
