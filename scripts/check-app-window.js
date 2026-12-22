@@ -1,5 +1,5 @@
 // The app window on a real Windows desktop: the title bar buttons over the
-// panel, the red Auto mode marks, and a task gliding into the pill, at any
+// panel, the red Auto mode marks, and the pill popping up for a task, at any
 // display scale. Uses a temporary profile. Never sends input or calls a model.
 //
 //   node scripts/start.js scripts/check-app-window.js [scale]
