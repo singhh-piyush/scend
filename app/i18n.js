@@ -403,6 +403,15 @@ const korean = {
   "Paste your Google AI Studio key": "Google AI Studio 키를 붙여넣으세요",
   "Checking local Whisper…": "로컬 Whisper 확인 중…",
   "Loading vision models…": "비전 모델 불러오는 중…",
+  "Natural voice": "자연스러운 음성",
+  "Reads English replies. Other languages use a voice installed on this computer.":
+    "영어 답변을 읽습니다. 다른 언어는 이 컴퓨터에 설치된 음성을 사용합니다.",
+  "Reads English replies on this computer. {size} MB from Hugging Face.":
+    "이 컴퓨터에서 영어 답변을 읽습니다. Hugging Face에서 {size}MB를 내려받습니다.",
+  "Ready. Reads English replies on this computer.":
+    "준비됨. 이 컴퓨터에서 영어 답변을 읽습니다.",
+  Female: "여성",
+  Male: "남성",
   "Whisper ready": "Whisper 준비됨",
   "Downloads from GitHub and Hugging Face, then runs on this computer.":
     "GitHub와 Hugging Face에서 내려받아 이 컴퓨터에서 실행합니다.",
@@ -1240,6 +1249,15 @@ const simplifiedChinese = {
   "Paste your Google AI Studio key": "粘贴 Google AI Studio 密钥",
   "Checking local Whisper…": "正在检查本地 Whisper…",
   "Loading vision models…": "正在加载视觉模型…",
+  "Natural voice": "自然语音",
+  "Reads English replies. Other languages use a voice installed on this computer.":
+    "朗读英语回复。其他语言使用本机已安装的语音。",
+  "Reads English replies on this computer. {size} MB from Hugging Face.":
+    "在本机朗读英语回复。从 Hugging Face 下载 {size} MB。",
+  "Ready. Reads English replies on this computer.":
+    "已就绪。在本机朗读英语回复。",
+  Female: "女声",
+  Male: "男声",
   "Whisper ready": "Whisper 已就绪",
   "Downloads from GitHub and Hugging Face, then runs on this computer.":
     "从 GitHub 和 Hugging Face 下载，然后在本机运行。",
@@ -2116,6 +2134,15 @@ const traditionalChinese = {
   "Paste your Google AI Studio key": "貼上 Google AI Studio 金鑰",
   "Checking local Whisper…": "正在檢查本機 Whisper…",
   "Loading vision models…": "正在載入視覺模型…",
+  "Natural voice": "自然語音",
+  "Reads English replies. Other languages use a voice installed on this computer.":
+    "朗讀英文回覆。其他語言使用本機已安裝的語音。",
+  "Reads English replies on this computer. {size} MB from Hugging Face.":
+    "在本機朗讀英文回覆。從 Hugging Face 下載 {size} MB。",
+  "Ready. Reads English replies on this computer.":
+    "已就緒。在本機朗讀英文回覆。",
+  Female: "女聲",
+  Male: "男聲",
   "Whisper ready": "Whisper 已就緒",
   "Downloads from GitHub and Hugging Face, then runs on this computer.":
     "從 GitHub 和 Hugging Face 下載，然後在本機執行。",

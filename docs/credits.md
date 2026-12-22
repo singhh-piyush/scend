@@ -2,6 +2,8 @@
 
 Scend is based on OpenDive by elreco, which forked Opensky by Saad Kamal.
 
+The natural voice is Phonon by Gradium. Its model and voices are under the Apache License 2.0, and its engine, [phonon-tts](https://github.com/gradium-ai/xn-ptts), under MIT or Apache 2.0.
+
 ## Notices from retired translated guides
 
 ### bg.md

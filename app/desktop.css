@@ -529,15 +529,19 @@ summary.taskRow:focus-visible {
     label[for="provider"],
     #chooseRow,
     details.more,
-    #voicePage .card > :not(#chatVoice, #voiceOptions, #whisperGet)
+    #voicePage .card > :not(#chatVoice, #voiceOptions, #whisperGet, #phononGet)
   ),
-#settings.setup.skipped #voicePage :is(#chatVoice, #voiceOptions),
+#settings.setup.skipped #voicePage :is(#chatVoice, #voiceOptions, #phononGet),
 #settings[data-step="0"] #whisperGet {
   display: none !important;
 }
 #settings.setup
   #voicePage
-  .card:not(:has(> :is(#chatVoice, #voiceOptions, #whisperGet):not([hidden]))),
+  .card:not(
+    :has(
+      > :is(#chatVoice, #voiceOptions, #whisperGet, #phononGet):not([hidden])
+    )
+  ),
 #settings.setup.skipped
   #voicePage
   .card:not(:has(> #whisperGet:not([hidden]))) {

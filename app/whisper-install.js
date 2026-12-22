@@ -11,6 +11,7 @@ const os = require("node:os");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFile, spawn } = require("node:child_process");
+const { download, ChecksumError } = require("./download");
 
 const server = {
   version: "v1.8.4",
@@ -50,13 +51,6 @@ const modelUrl = (name) =>
 
 function supported(platform = process.platform, arch = process.arch) {
   return platform === "win32" && arch === "x64";
-}
-
-class ChecksumError extends Error {
-  constructor() {
-    super("The download didn’t match its checksum. Nothing was installed.");
-    this.code = "WHISPER_CHECKSUM";
-  }
 }
 
 async function hashFile(file) {
@@ -112,35 +106,8 @@ class Whisper {
     }
     return true;
   }
-  // Streams to a .part file, hashing as it goes. Only a file with the
-  // pinned size and hash is moved into place.
-  async download(url, dest, { size, sha256 }, signal, progress) {
-    await fsp.mkdir(path.dirname(dest), { recursive: true });
-    const part = dest + ".part";
-    const res = await this.fetch(url, { redirect: "follow", signal });
-    if (!res.ok || !res.body)
-      throw Error("Download failed. Check your connection and try again.");
-    const hash = crypto.createHash("sha256");
-    const out = fs.createWriteStream(part);
-    let received = 0;
-    try {
-      for await (const chunk of res.body) {
-        signal?.throwIfAborted();
-        hash.update(chunk);
-        received += chunk.length;
-        if (received > size) throw new ChecksumError();
-        if (!out.write(chunk)) await new Promise((r) => out.once("drain", r));
-        progress?.(received, size);
-      }
-      await new Promise((r, j) => out.end((e) => (e ? j(e) : r())));
-      if (received !== size || hash.digest("hex") !== sha256)
-        throw new ChecksumError();
-      await fsp.rename(part, dest);
-    } catch (e) {
-      out.destroy();
-      await fsp.rm(part, { force: true });
-      throw e;
-    }
+  download(url, dest, pin, signal, progress) {
+    return download(url, dest, pin, { fetch: this.fetch, signal, progress });
   }
   async install(name, { signal, progress } = {}) {
     if (!this.pins.models[name]) throw Error("Unknown Whisper model");

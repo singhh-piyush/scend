@@ -20,6 +20,8 @@ When a task looks finished, Scend sends one more screenshot, your request and a 
 
 To put a mark on the right button or word, Scend may take extra screenshots. On your computer it reads their text, finds the edges of icons and looks for empty space for the label. Those screenshots stay in memory and aren't sent anywhere. The model is told where the mark landed, or where the words were found if they appear more than once.
 
+With the natural voice (Phonon), answers are turned into speech on your computer and sent nowhere. Its files are downloaded once from Hugging Face, when you press Download.
+
 ## Data stored on your computer
 
 The state of the last 20 tasks is kept so "continue" works after a restart. It holds your request, the conditions for being done, the remaining steps and the names of the actions, including keys such as Escape or Delete that can undo work. It never holds typed text or screenshots.
