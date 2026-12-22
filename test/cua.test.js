@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { nativeStep, makeInput, modelTool } = require("../app/cua-actions");
+const {
+  nativeStep,
+  makeInput,
+  modelTool,
+  PaintStroke,
+} = require("../app/cua-actions");
 const { validate } = require("../app/commands");
 const { appArgs, appsFrom } = require("../app/cua");
 const ReplyAudio = require("../app/speaker");
@@ -441,6 +446,72 @@ test("a mismatched desktop aspect ratio blocks pointer input", async () => {
   );
 });
 
+test("the first Paint stroke after a click gets a click on its path", async () => {
+  const paint = { hwnd: 7, app: { id: "mspaint.exe" } };
+  const other = { hwnd: 8, app: { id: "photoshop.exe" } };
+  const click = { action: "click", x: 400, y: 80 };
+  const drag = { action: "drag", x: 100, y: 500, toX: 200, toY: 500 };
+  const stroke = new PaintStroke();
+  assert.equal(stroke.lost(drag, paint), false, "no click before");
+  stroke.sent(click, paint);
+  assert.equal(stroke.lost(click, paint), false);
+  assert.equal(stroke.lost(drag, other), false);
+  assert.equal(stroke.lost(drag, { ...paint, hwnd: 9 }), false);
+  assert.equal(stroke.lost(drag, null), false);
+  assert.equal(stroke.lost(drag, paint), true);
+  stroke.sent(drag, paint);
+  assert.equal(stroke.lost(drag, paint), false, "only the first stroke");
+  stroke.sent(click, other);
+  assert.equal(stroke.lost(drag, other), false, "only in Paint");
+
+  const properties = Object.fromEntries(
+    ["scope", "from_x", "from_y", "to_x", "to_y"].map((k) => [k, {}]),
+  );
+  const run = async (first, abort, step = drag) => {
+    const calls = [];
+    const stop = new AbortController();
+    const cua = {
+      connect: async () => new Map([["drag", { inputSchema: { properties } }]]),
+      cursor: async () => {},
+      call: async (name, args) => {
+        if (name === "get_screen_size") return { width: 1000, height: 1000 };
+        calls.push([name, args.x ?? args.from_x, args.y ?? args.from_y]);
+        if (abort) stop.abort();
+      },
+    };
+    const bounds = { width: 1000, height: 1000 };
+    const sent = nativeStep(
+      cua,
+      step,
+      null,
+      bounds,
+      stop.signal,
+      async () => calls.push("checked"),
+      undefined,
+      first,
+    );
+    if (abort) await assert.rejects(sent, { name: "AbortError" });
+    else await sent;
+    return calls;
+  };
+  assert.deepEqual(await run(false), ["checked", ["drag", 100, 500]]);
+  assert.deepEqual(await run(true), [
+    "checked",
+    ["click", 112, 500],
+    ["drag", 100, 500],
+  ]);
+  // Never past the end of a short stroke.
+  assert.deepEqual((await run(true, false, { ...drag, toX: 105 }))[1], [
+    "click",
+    105,
+    500,
+  ]);
+  assert.deepEqual(
+    await run(true, true),
+    ["checked", ["click", 112, 500]],
+    "Stop in between keeps the stroke from being sent",
+  );
+});
 test("native drag works in either direction and validates both endpoints before dispatch", async () => {
   const step = { action: "drag", x: 900, y: 25, toX: 0, toY: 1000 };
   assert.deepEqual(validate([step]), [step]);

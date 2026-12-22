@@ -179,7 +179,49 @@ async function buttonInput(cua, step, item, signal) {
     },
   ];
 }
-async function nativeStep(cua, step, last, bounds, signal, check, item) {
+// Paint on Windows 11 ignores how the mouse moves in the first stroke after a
+// click in its toolbar: at most a dot remains. A click on the stroke's path
+// first takes the loss, and the stroke covers its dot. The click is a little
+// away from the start: on the same spot, Paint took the click and the stroke
+// for a double-click and drew no line and made no selection.
+const aside = 12;
+function pathClick({ from_x: x, from_y: y, to_x, to_y }) {
+  const part = Math.min(1, aside / Math.hypot(to_x - x, to_y - y));
+  return {
+    scope: "desktop",
+    x: Math.round(x + (to_x - x) * part),
+    y: Math.round(y + (to_y - y) * part),
+  };
+}
+const isPaint = (app) => /^mspaint(?:\.exe)?$/i.test(app?.id ?? "");
+class PaintStroke {
+  clicked = null; // the Paint window whose last mouse input was a click
+  // Whether this step is a drag that Paint would ignore.
+  lost(step, win) {
+    return (
+      step.action === "drag" &&
+      !!win?.hwnd &&
+      isPaint(win.app) &&
+      this.clicked === win.hwnd
+    );
+  }
+  sent(step, win) {
+    if (step.action === "drag") this.clicked = null;
+    else if (step.action.includes("click"))
+      this.clicked = isPaint(win?.app) ? (win.hwnd ?? null) : null;
+  }
+}
+// first: click on a drag's path before sending it (see PaintStroke).
+async function nativeStep(
+  cua,
+  step,
+  last,
+  bounds,
+  signal,
+  check,
+  item,
+  first = false,
+) {
   const tools = await cua.connect();
   if (
     step.action === "drag" &&
@@ -216,6 +258,10 @@ async function nativeStep(cua, step, last, bounds, signal, check, item) {
   signal?.throwIfAborted();
   if (step.action === "scroll" && !step.dy) return;
   try {
+    if (first && name === "drag") {
+      await cua.call("click", pathClick(args), signal);
+      signal?.throwIfAborted();
+    }
     return await cua.call(name, args, signal);
   } catch (error) {
     signal?.throwIfAborted();
@@ -736,6 +782,7 @@ module.exports = {
   parseTool,
   makeInput,
   nativeStep,
+  PaintStroke,
   launch,
   modelTool,
   elementFrame,
