@@ -20,23 +20,96 @@
     <link rel="stylesheet" href="desktop.css" />
   </head>
   <body>
-    <header id="titlebar">
-      <span class="tide" aria-hidden="true"
-        ><svg viewBox="0 0 120 56" preserveAspectRatio="none">
-          <path class="back" />
-          <path class="front" /></svg></span
-      >scend
-    </header>
     <main id="shell" hidden>
       <nav id="sidebar">
-        <button id="navHome">Home</button>
-        <button id="navSettings">Settings</button>
-        <button id="quit">Quit Scend</button>
+        <header id="titlebar">
+          <span class="tide" aria-hidden="true"
+            ><svg viewBox="0 0 120 56" preserveAspectRatio="none">
+              <path class="back" />
+              <path class="front" /></svg></span
+          ><b>scend</b>
+        </header>
+        <div id="navigation">
+          <i id="here" aria-hidden="true"></i
+          ><button type="button" id="navHome" title="Home">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m4 11 8-7 8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"
+              /></svg
+            ><span>Home</span></button
+          ><button type="button" id="tabFind" title="Find a setting">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="6" />
+              <path d="m16 16 4 4" /></svg
+            ><span>Find a setting</span></button
+          ><i class="gap"></i
+          ><button type="button" id="tabModel" title="Model">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v18M3 12h18M6 6l12 12M18 6 6 18" /></svg
+            ><span>Model</span></button
+          ><button type="button" id="tabVoice" title="Voice">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4" /></svg
+            ><span>Voice</span></button
+          ><button type="button" id="tabAccess" title="Control">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z" />
+              <path d="m9 12 2 2 4-4" /></svg
+            ><span>Control</span></button
+          ><button type="button" id="tabAppearance" title="Look">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="8" />
+              <path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" /></svg
+            ><span>Look</span></button
+          ><button type="button" id="tabInstructions" title="Instructions">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 6h14M5 11h14M5 16h8" /></svg
+            ><span>Instructions</span></button
+          ><button type="button" id="tabAdvanced" title="App">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="5" width="18" height="14" rx="3" />
+              <path d="M3 10h18" /></svg
+            ><span>App</span></button
+          ><button type="button" id="navStudio" title="Apps and tools">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="4" width="6" height="6" rx="1.5" />
+              <rect x="14" y="4" width="6" height="6" rx="1.5" />
+              <rect x="4" y="14" width="6" height="6" rx="1.5" />
+              <rect x="14" y="14" width="6" height="6" rx="1.5" /></svg
+            ><span>Apps and tools</span></button
+          ><button type="button" id="quit" title="Quit Scend">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3v8M7 6a8 8 0 1 0 10 0" /></svg
+            ><span>Quit Scend</span>
+          </button>
+        </div>
+        <ol id="setupProgress" hidden>
+          <li>Model</li>
+          <li>Voice</li>
+          <li>Approvals</li>
+          <li>Ready</li>
+        </ol>
       </nav>
-      <section id="home" hidden>
-        <div class="scroll">
-          <div class="column">
+      <div id="pane">
+        <div id="dragbar"></div>
+        <div id="sea" aria-hidden="true"></div>
+        <section id="home" hidden>
+          <div id="recent">
             <h1>What should Scend do?</h1>
+            <div id="tasks"></div>
+            <div id="currentTask" hidden>
+              <span id="currentStep" role="status"></span
+              ><button id="editTask" hidden>Change request</button>
+            </div>
+            <div id="answer" hidden dir="auto" tabindex="0"></div>
+            <p id="homeNotice" role="status" hidden></p>
+          </div>
+          <div id="dock">
+            <div id="chips">
+              <button type="button" id="homeModel"></button
+              ><button type="button" id="homeReview"></button
+              ><span id="homeScreen"></span>
+            </div>
             <form id="ask">
               <input
                 id="task"
@@ -46,7 +119,6 @@
                 spellcheck="false"
                 dir="auto"
               />
-              <kbd id="keys"></kbd>
               <button class="primary" id="submitTask" aria-label="Speak">
                 <svg viewBox="0 0 24 24" aria-hidden="true" id="micIcon">
                   <rect x="9" y="3" width="6" height="12" rx="3" />
@@ -62,722 +134,784 @@
                 </svg>
               </button>
             </form>
-            <p id="homeNotice" role="status" hidden></p>
-            <div id="currentTask" hidden>
-              <span id="currentStep" role="status"></span
-              ><button id="editTask" hidden>Change request</button>
+          </div>
+        </section>
+        <form id="settings" hidden>
+          <div id="sections">
+            <div id="setupFlow" hidden>
+              <section class="step">
+                <h1 tabindex="-1">Connect a model</h1>
+                <p>Scend needs one to see the screen and plan.</p>
+                <div id="setupGroups">
+                  <button type="button">
+                    <span
+                      >Sign in with ChatGPT<small
+                        >Use your ChatGPT plan</small
+                      ></span
+                    >
+                  </button>
+                  <button type="button">
+                    <span
+                      >Cloud<small
+                        >DeepSeek, Gemini, OpenRouter and others</small
+                      ></span
+                    >
+                  </button>
+                  <button type="button">
+                    <span
+                      >Local<small>Run a model on this computer</small></span
+                    >
+                  </button>
+                </div>
+                <div id="setupProviders" hidden>
+                  <label for="setupProvider">Provider</label>
+                  <select id="setupProvider"></select>
+                </div>
+                <div id="skipRow">
+                  <button type="button" class="link" id="skipModel">
+                    Skip for now
+                  </button>
+                  <small
+                    >Built-in commands like “open Notepad” still work.</small
+                  >
+                </div>
+              </section>
+              <section class="step" hidden>
+                <h1 tabindex="-1">Voice</h1>
+                <p id="setupModeNote"></p>
+                <button id="typeOnly" class="link" type="button">
+                  Type only for now
+                </button>
+              </section>
+              <section class="step" hidden>
+                <h1 tabindex="-1">When should Scend ask?</h1>
+                <p>You can change this any time.</p>
+                <div id="levels" role="radiogroup" aria-label="Approvals">
+                  <label
+                    ><input type="radio" name="level" value="everything" /><span
+                      >Ask for everything<small
+                        >Ask before each change.</small
+                      ></span
+                    ></label
+                  >
+                  <label
+                    ><input type="radio" name="level" value="risky" /><span
+                      >Ask for risky actions<small
+                        >Sending, deleting, payments and passwords.</small
+                      ></span
+                    ></label
+                  >
+                  <label
+                    ><input type="radio" name="level" value="auto" /><span
+                      >Auto<small
+                        >Auto mode: Scend clicks, types and sends without
+                        asking.</small
+                      ></span
+                    ></label
+                  >
+                </div>
+              </section>
+              <section id="ready" class="step" hidden>
+                <h1 tabindex="-1">Ready</h1>
+                <p id="setupReady"></p>
+                <div id="setupKeys" class="keys"></div>
+              </section>
             </div>
-            <section id="session">
-              <h2>This session</h2>
-              <div id="tasks"></div>
-              <div id="answer" hidden dir="auto" tabindex="0"></div>
-            </section>
-          </div>
-        </div>
-        <footer>
-          <button id="homeModel"></button><span aria-hidden="true">·</span
-          ><button id="homeReview"></button
-          ><span id="screenSep" aria-hidden="true">·</span
-          ><span id="homeScreen"></span>
-        </footer>
-      </section>
-      <section id="overview" class="scroll" hidden>
-        <div class="column">
-          <h1>Settings</h1>
-          <div id="categories">
-            <button data-page="Model">
-              Model<span id="modelSummary"></span>
-            </button>
-            <button data-page="Voice">
-              Voice<span id="voiceSummary"></span>
-            </button>
-            <button data-page="Access">
-              Approvals<span id="approvalSummary"></span>
-            </button>
-            <button data-page="Advanced" data-focus="shortcut">
-              Shortcut<span id="shortcutSummary"></span>
-            </button>
-            <button data-page="Appearance">
-              Appearance<span id="appearanceSummary"></span>
-            </button>
-            <button data-page="Advanced" data-focus="openTaskLogs">
-              Task logs<span>Open</span>
-            </button>
-            <button data-page="Advanced">Advanced</button>
-          </div>
-        </div>
-      </section>
-      <form id="settings" hidden>
-        <header id="settingsHead">
-          <button type="button" id="back" aria-label="Back">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m14 6-6 6 6 6" />
-            </svg>
-          </button>
-          <h2>Settings</h2>
-        </header>
-        <div id="setupProgress" aria-hidden="true" hidden>
-          <i></i><i></i><i></i><i></i>
-        </div>
-        <nav id="settingsTabs" class="segmented">
-          <button type="button" id="tabModel">Model</button
-          ><button type="button" id="tabVoice">Voice</button
-          ><button type="button" id="tabAccess">Access</button
-          ><button type="button" id="tabAppearance">Appearance</button
-          ><button type="button" id="tabAdvanced">Advanced</button>
-        </nav>
-        <div id="sections">
-          <div id="setupFlow" hidden>
-            <section class="step">
-              <h1 tabindex="-1">Connect a model</h1>
-              <p>Scend needs one to see the screen and plan.</p>
-              <div id="setupGroups">
-                <button type="button">
-                  <span
-                    >Sign in with ChatGPT<small
-                      >Use your ChatGPT plan</small
-                    ></span
-                  >
+            <section id="guidePage" hidden aria-labelledby="guideTitle">
+              <button type="button" id="guideBack" class="link">‹ Back</button>
+              <h2 id="guideTitle" tabindex="-1">What do you want to use?</h2>
+              <div id="guideChoices">
+                <button type="button" data-route="live">
+                  <strong>Live voice</strong>
+                  <span>Gemini Live with a Google or OpenRouter key</span>
                 </button>
-                <button type="button">
-                  <span
-                    >Cloud<small
-                      >DeepSeek, Gemini, OpenRouter and others</small
-                    ></span
-                  >
+                <button type="button" data-route="chat">
+                  <strong>My ChatGPT plan</strong>
+                  <span>Voice clips or local Whisper</span>
                 </button>
-                <button type="button">
-                  <span>Local<small>Run a model on this computer</small></span>
+                <button type="button" data-route="local">
+                  <strong>Only this computer</strong>
+                  <span>Ollama or MonstarX Studio, with local Whisper</span>
                 </button>
               </div>
-              <div id="setupProviders" hidden>
-                <label for="setupProvider">Provider</label>
-                <select id="setupProvider"></select>
-              </div>
-              <div id="skipRow">
-                <button type="button" class="link" id="skipModel">
-                  Skip for now
+              <div id="guideResult" hidden>
+                <label for="guideProvider">Provider</label>
+                <select id="guideProvider"></select>
+                <div id="guideSummary" role="status">
+                  <strong id="guideModel"></strong>
+                  <p id="guideStatus"></p>
+                  <p id="guideInstall" hidden>
+                    <code>ollama pull qwen3-vl:2b-instruct</code>
+                  </p>
+                </div>
+                <p id="guidePrivacy"></p>
+                <p id="guideSpeed"></p>
+                <div class="buttons">
+                  <button type="button" id="guideDocs" class="pill">
+                    Setup guide ↗
+                  </button>
+                  <button type="button" id="guideRefresh" class="pill">
+                    Refresh
+                  </button>
+                </div>
+                <button type="button" class="primary wide" id="useSetup">
+                  Use this
                 </button>
-                <small>Built-in commands like “open Notepad” still work.</small>
               </div>
             </section>
-            <section class="step" hidden>
-              <h1 tabindex="-1">Voice</h1>
-              <p id="setupModeNote"></p>
-              <button id="typeOnly" class="link" type="button">
-                Type only for now
-              </button>
-            </section>
-            <section class="step" hidden>
-              <h1 tabindex="-1">When should Scend ask?</h1>
-              <p>You can change this any time.</p>
-              <div id="levels" role="radiogroup" aria-label="Approvals">
-                <label
-                  ><input type="radio" name="level" value="everything" /><span
-                    >Ask for everything<small
-                      >Ask before each change.</small
-                    ></span
-                  ></label
+            <div id="findBar" hidden>
+              <h1>Find a setting</h1>
+              <input
+                id="findText"
+                type="search"
+                aria-label="Find a setting"
+                placeholder="Try mouse, voice or cost"
+                autocomplete="off"
+                spellcheck="false"
+                dir="auto"
+              />
+              <p id="findNone" class="sub" role="status" hidden>
+                No setting matches.
+              </p>
+            </div>
+            <section id="connectionPage" hidden>
+              <h1>Model</h1>
+              <div class="card">
+                <label class="row" for="provider"
+                  ><span class="text"><b>Provider</b></span
+                  ><select id="provider">
+                    <optgroup label="Sign in (ChatGPT)">
+                      <option value="chatgpt">ChatGPT plan</option>
+                    </optgroup>
+                    <optgroup label="Cloud">
+                      <option value="deepseek">DeepSeek</option>
+                      <option value="gemini">Gemini Live · Google</option>
+                      <option value="routerlive">
+                        Gemini Live · OpenRouter
+                      </option>
+                      <option value="api">OpenAI Realtime</option>
+                      <option value="custom">OpenAI-compatible API</option>
+                      <option value="openrouter">OpenRouter</option>
+                      <option value="trustedrouter">TrustedRouter</option>
+                      <option value="vercel">Vercel AI Gateway</option>
+                    </optgroup>
+                    <optgroup label="Local">
+                      <option value="minicpm">
+                        MiniCPM Live · Experimental
+                      </option>
+                      <option value="studio">MonstarX Studio</option>
+                      <option value="ollama">Ollama</option>
+                    </optgroup>
+                  </select></label
                 >
-                <label
-                  ><input type="radio" name="level" value="risky" /><span
-                    >Ask for risky actions<small
-                      >Sending, deleting, payments and passwords.</small
+                <div id="connectionDetails">
+                  <p id="notice" class="sub"></p>
+                  <p id="fallback" class="sub" hidden></p>
+                  <div id="plan" class="row">
+                    <span id="account" class="sub" role="status"></span
+                    ><button id="login" type="button" class="pill" hidden>
+                      Sign in ↗</button
+                    ><button id="codexGuide" type="button" class="pill" hidden>
+                      Get Codex CLI ↗
+                    </button>
+                  </div>
+                  <div id="customBase" class="field" hidden>
+                    <label for="baseUrl">Base URL</label>
+                    <input
+                      id="baseUrl"
+                      aria-describedby="baseHint"
+                      inputmode="url"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="https://gateway.example.com/v1"
+                    />
+                    <p id="baseHint" class="sub" role="status"></p>
+                  </div>
+                  <div id="api" class="field" hidden>
+                    <div class="fieldHead">
+                      <label for="key" id="keyLabel">OpenAI API key</label>
+                      <button type="button" id="getKey" class="link" hidden>
+                        Get a key ↗
+                      </button>
+                    </div>
+                    <div class="inputRow">
+                      <input
+                        id="key"
+                        type="password"
+                        autocomplete="off"
+                        spellcheck="false"
+                        placeholder="sk-…"
+                      /><button type="button" id="remove" class="pill">
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                  <div id="modelBlock" class="field">
+                    <div class="fieldHead">
+                      <label id="modelLabel" for="modelList">Model</label
+                      ><span id="capability" class="sub"></span>
+                    </div>
+                    <select
+                      id="modelList"
+                      aria-label="Model"
+                      aria-describedby="modelPath"
+                    ></select>
+                    <input
+                      id="model"
+                      hidden
+                      aria-label="Custom model ID"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                    <div class="modelInfo">
+                      <span id="modelPath" class="sub" role="status"></span>
+                      <button
+                        type="button"
+                        id="moreModels"
+                        class="link"
+                        aria-controls="modelList"
+                        hidden
+                      ></button>
+                    </div>
+                  </div>
+                  <div id="speedOptions" hidden>
+                    <label class="row" for="speed"
+                      ><span class="text"
+                        ><b>Speed</b
+                        ><small class="tip"
+                          >Faster tiers use more of your ChatGPT
+                          allowance.</small
+                        ></span
+                      ><select id="speed"></select
+                    ></label>
+                  </div>
+                  <div id="serviceSlot">
+                    <div id="localPanel" class="row" hidden>
+                      <span id="localState" class="sub" role="status"></span
+                      ><button id="rescan" type="button" class="pill">
+                        Refresh</button
+                      ><button type="button" id="localGuide" class="pill">
+                        Setup guide ↗
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="row" id="chooseRow">
+                  <span class="text"><b>Not sure which to use?</b></span
+                  ><button type="button" id="chooseSetup" class="pill">
+                    Help me choose
+                  </button>
+                </div>
+              </div>
+              <details class="more">
+                <summary>More<span class="count"></span></summary>
+                <div class="card">
+                  <div id="agentLimits">
+                    <label class="row" for="stepLimit"
+                      ><span class="text"
+                        ><b>Step limit</b
+                        ><small class="tip" id="stepLimitHint"
+                          >Scend stops after this many actions. Say continue to
+                          go on.</small
+                        ></span
+                      ><select id="stepLimit" aria-describedby="stepLimitHint">
+                        <option value="0">Default · 30</option>
+                        <option value="15">15</option>
+                        <option value="60">60</option>
+                        <option value="100">100</option>
+                      </select></label
+                    >
+                    <label class="row" for="contextWindow"
+                      ><span class="text"
+                        ><b>Context window</b
+                        ><small class="tip" id="contextWindowHint"
+                          >How much of a task the model rereads each step. More
+                          can cost more.</small
+                        ></span
+                      ><select
+                        id="contextWindow"
+                        aria-describedby="contextWindowHint"
+                      >
+                        <option value="0">Automatic</option>
+                        <option value="32000">32K</option>
+                        <option value="64000">64K</option>
+                        <option value="128000">128K</option>
+                        <option value="256000">256K</option>
+                      </select></label
+                    >
+                  </div>
+                </div>
+              </details>
+            </section>
+            <section id="voicePage" hidden>
+              <h1>Voice</h1>
+              <div class="card">
+                <label class="row languagePicker" for="language"
+                  ><span class="text"
+                    ><b>Language</b
+                    ><small
+                      class="tip"
+                      id="languageHint"
+                      aria-live="polite"
+                    ></small></span
+                  ><select id="language"></select
+                ></label>
+                <p id="languageExamples" class="sub" hidden></p>
+                <div id="voiceOptions">
+                  <label class="row" for="autoListen"
+                    ><span class="text"
+                      ><b>Listen when Scend opens</b
+                      ><small class="tip" id="voiceNote"></small></span
+                    ><input type="checkbox" id="autoListen" role="switch"
+                  /></label>
+                </div>
+                <div id="replyOptions" hidden>
+                  <label class="row" for="speakReplies"
+                    ><span class="text"
+                      ><b>Speak replies</b
+                      ><small class="tip"
+                        >Replies stay on screen when this is off.</small
+                      ></span
+                    ><input type="checkbox" id="speakReplies" role="switch"
+                  /></label>
+                  <label id="readerRow" class="row" for="reader" hidden
+                    ><span class="text"
+                      ><b>Reply voice</b
+                      ><small id="readerHint" class="tip"></small
+                    ></span>
+                    <select id="reader" aria-describedby="replyHint">
+                      <option value="system">This computer</option>
+                      <optgroup label="Google · API key">
+                        <option value="gemini-3.8-flash-lite-tts">
+                          Gemini 3.8 Flash-Lite TTS
+                        </option>
+                        <option value="gemini-3.8-flash-tts">
+                          Gemini 3.8 Flash TTS
+                        </option>
+                      </optgroup>
+                      <optgroup label="OpenAI · API key">
+                        <option value="gpt-realtime-2.1-mini">
+                          GPT Realtime 2.1 Mini
+                        </option>
+                        <option value="gpt-realtime-2.1">
+                          GPT Realtime 2.1
+                        </option>
+                      </optgroup>
+                    </select>
+                  </label>
+                  <label
+                    class="row"
+                    id="systemVoiceRow"
+                    for="systemVoice"
+                    hidden
+                    ><span class="text"><b>Voice</b></span
+                    ><select id="systemVoice"></select
+                  ></label>
+                  <label
+                    class="row"
+                    id="geminiVoiceRow"
+                    for="geminiVoice"
+                    hidden
+                    ><span class="text"><b>Voice</b></span
+                    ><select
+                      id="geminiVoice"
+                      aria-describedby="replyHint"
+                    ></select
+                  ></label>
+                  <label class="row" id="apiVoiceRow" for="apiVoice" hidden
+                    ><span class="text"><b>Voice</b></span
+                    ><select id="apiVoice" aria-describedby="replyHint"></select
+                  ></label>
+                  <p id="replyHint" class="sub"></p>
+                </div>
+                <div id="chatVoice" hidden>
+                  <label class="row" for="localVoice"
+                    ><span class="text"
+                      ><b>Use local Whisper for voice</b
+                      ><small class="tip" id="chatVoiceDetail"
+                        >Needs Whisper on this computer. Requests still go to
+                        ChatGPT.</small
+                      ></span
+                    ><input
+                      type="checkbox"
+                      id="localVoice"
+                      role="switch"
+                      aria-describedby="chatVoiceDetail"
+                  /></label>
+                </div>
+                <div id="whisperGet" class="row" hidden>
+                  <span class="text"
+                    ><b>Whisper</b
+                    ><small id="whisperGetState" role="status"
+                      >Downloads from GitHub and Hugging Face, then runs on this
+                      computer.</small
                     ></span
-                  ></label
-                >
-                <label
-                  ><input type="radio" name="level" value="auto" /><span
-                    >Auto<small
+                  ><select id="whisperModel" aria-label="Whisper model">
+                    <option value="base">Base · 148 MB</option>
+                    <option value="small">Small · 488 MB</option></select
+                  ><button type="button" id="whisperDownload" class="pill">
+                    Download
+                  </button>
+                </div>
+              </div>
+              <details class="more">
+                <summary>More<span class="count"></span></summary>
+                <div class="card"><div id="whisperSlot"></div></div>
+              </details>
+            </section>
+            <section id="permissionPage" hidden>
+              <h1>Control</h1>
+              <div class="card">
+                <label class="row" for="reviewMode"
+                  ><span class="text"
+                    ><b>Approvals</b
+                    ><small id="riskHint">Reading the screen never asks.</small
+                    ><small id="autoHint" class="risk" hidden
                       >Auto mode: Scend clicks, types and sends without
                       asking.</small
                     ></span
-                  ></label
-                >
+                  ><select id="reviewMode" aria-describedby="riskHint autoHint">
+                    <option value="everything">Ask for everything</option>
+                    <option value="risky">Ask for risky actions</option>
+                    <option value="auto">Don’t ask (Auto mode)</option>
+                  </select></label
+                ><label class="row" for="voiceApproval"
+                  ><span class="text"
+                    ><b>Approve by voice</b
+                    ><small class="tip" id="voiceApprovalHint"
+                      >Uses local Whisper. Sensitive steps still need a click or
+                      the shortcut.</small
+                    ></span
+                  ><input
+                    type="checkbox"
+                    id="voiceApproval"
+                    role="switch"
+                    aria-describedby="voiceApprovalHint"
+                /></label>
+                <div class="row" id="accessRow">
+                  <span class="text"
+                    ><b>Computer access</b
+                    ><small
+                      id="permissionStatus"
+                      role="status"
+                      aria-live="polite"
+                    ></small></span
+                  ><button type="button" id="checkAll" class="pill">
+                    Check all
+                  </button>
+                </div>
+                <div id="accessRows" hidden>
+                  <div class="permission">
+                    <span class="text"
+                      ><b id="inputName">Desktop control</b
+                      ><small id="inputDetail"></small
+                    ></span>
+                    <div class="permissionActions">
+                      <button
+                        type="button"
+                        id="inputPerm"
+                        class="pill"
+                      ></button>
+                    </div>
+                  </div>
+                  <div class="permission">
+                    <span class="text"
+                      ><b>Screen</b
+                      ><small id="screenDetail"
+                        >See what’s on your screen.</small
+                      ></span
+                    >
+                    <div class="permissionActions">
+                      <button
+                        type="button"
+                        id="screenPerm"
+                        class="pill"
+                      ></button>
+                    </div>
+                  </div>
+                  <div class="permission" id="micRow">
+                    <span class="text"
+                      ><b>Microphone</b><small id="micDetail"></small
+                    ></span>
+                    <div class="permissionActions">
+                      <button type="button" id="micPerm" class="pill"></button>
+                    </div>
+                  </div>
+                </div>
+                <label class="row" for="pointerMode">
+                  <span class="text"
+                    ><b>Mouse movement</b
+                    ><small class="tip" id="pointerHint"
+                      >How much you can move the mouse before Scend
+                      pauses.</small
+                    ></span
+                  >
+                  <select id="pointerMode" aria-describedby="pointerHint">
+                    <option value="adaptive">Adaptive</option>
+                    <option value="sensitive">Sensitive · 5 px</option>
+                    <option value="standard">Standard · 10 px</option>
+                    <option value="controller">Controller · 16 px</option>
+                  </select>
+                </label>
+              </div>
+              <details class="more">
+                <summary>More<span class="count"></span></summary>
+                <div class="card">
+                  <div id="windowOptions" hidden>
+                    <label class="row" for="workWindow"
+                      ><span class="text"
+                        ><b>Work area</b
+                        ><small class="tip"
+                          >Work in one window and share only its controls.
+                          Resets on quit.</small
+                        ></span
+                      ><button type="button" id="listWindows" class="pill">
+                        Find windows</button
+                      ><select id="workWindow">
+                        <option value="">Main screen</option>
+                      </select></label
+                    >
+                  </div>
+                  <div id="controlOptions">
+                    <label class="row" for="shareControls"
+                      ><span class="text"
+                        ><b>Share control names with the model</b
+                        ><small id="controlHint"
+                          >Names can include private text you can’t see. On
+                          Windows this includes window titles, requested
+                          filenames and folder changes.</small
+                        ></span
+                      ><input
+                        type="checkbox"
+                        id="shareControls"
+                        role="switch"
+                        aria-describedby="controlHint"
+                    /></label>
+                  </div>
+                </div>
+              </details>
+            </section>
+            <section id="appearancePage" hidden>
+              <h1>Look</h1>
+              <div class="card">
+                <label class="row" for="theme"
+                  ><span class="text"><b>Theme</b></span
+                  ><select id="theme">
+                    <option value="dark">Dark</option>
+                    <option value="light">Light</option>
+                  </select></label
+                ><label class="row" for="showCursor"
+                  ><span class="text"
+                    ><b>Show agent cursor</b
+                    ><small class="tip"
+                      >Shows where Scend clicks and types.</small
+                    ></span
+                  ><input type="checkbox" id="showCursor" role="switch"
+                /></label>
+                <div id="cursorOptions">
+                  <label class="row" for="cuaTheme"
+                    ><span class="text"><b>Cursor style</b></span
+                    ><select id="cuaTheme">
+                      <option value="scend">Scend</option>
+                      <option value="default">Cua</option>
+                    </select></label
+                  >
+                  <div class="row" id="accentRow">
+                    <span class="text"><b id="accentName">Cursor glow</b></span
+                    ><input
+                      type="color"
+                      id="accentColor"
+                      aria-label="Cursor glow colour"
+                      hidden
+                    /><select id="accent" aria-labelledby="accentName">
+                      <option value="pink">Pink</option>
+                      <option value="red">Red</option>
+                      <option value="orange">Orange</option>
+                      <option value="yellow">Yellow</option>
+                      <option value="green">Green</option>
+                      <option value="cyan">Cyan</option>
+                      <option value="blue">Blue</option>
+                      <option value="violet">Violet</option>
+                      <option value="custom">Your colour</option>
+                      <option value="none">No glow</option>
+                    </select>
+                  </div>
+                  <label class="row" for="slow"
+                    ><span class="text"
+                      ><b>Slow cursor</b
+                      ><small class="tip"
+                        >Easier to follow. Doesn’t slow the task.</small
+                      ></span
+                    ><input type="checkbox" id="slow" role="switch"
+                  /></label>
+                </div>
+              </div>
+              <details class="more">
+                <summary>More<span class="count"></span></summary>
+                <div class="card">
+                  <div id="windowsBar" hidden>
+                    <label class="row" for="barInTaskbar"
+                      ><span class="text"
+                        ><b>Show in taskbar and Alt+Tab</b></span
+                      ><input id="barInTaskbar" type="checkbox" role="switch"
+                    /></label>
+                    <label class="row" for="captureBar"
+                      ><span class="text"
+                        ><b>Show Scend in recordings</b
+                        ><small id="captureHint"
+                          >Screen recorders then show the bar and on-screen
+                          text. Scend still keeps them out of its own
+                          screenshots. Approvals stay hidden.</small
+                        ></span
+                      ><input
+                        id="captureBar"
+                        type="checkbox"
+                        role="switch"
+                        aria-describedby="captureHint"
+                    /></label>
+                  </div>
+                </div>
+              </details>
+            </section>
+            <section id="instructionsPage" hidden>
+              <h1>Instructions</h1>
+              <div class="card">
+                <div class="field">
+                  <label for="preferences">Custom instructions</label>
+                  <textarea
+                    id="preferences"
+                    dir="auto"
+                    maxlength="3000"
+                    placeholder="How should Scend work with you?"
+                    rows="3"
+                  ></textarea>
+                </div>
+                <label class="row" for="remember"
+                  ><span class="text"
+                    ><b>Remember a note for this provider</b></span
+                  ><input type="checkbox" id="remember" role="switch"
+                /></label>
+                <div id="memoryField" class="field" hidden>
+                  <textarea
+                    id="memory"
+                    maxlength="800"
+                    rows="3"
+                    placeholder="I prefer short summaries and dates in day/month order."
+                  ></textarea>
+                  <p class="sub">
+                    Saved on this computer and sent to this provider. Leave out
+                    secrets.
+                  </p>
+                </div>
               </div>
             </section>
-            <section id="ready" class="step" hidden>
-              <h1 tabindex="-1">Ready</h1>
-              <p id="setupReady"></p>
-              <div id="setupKeys" class="keys"></div>
+            <section id="optionsPage" hidden>
+              <h1>App</h1>
+              <div class="card">
+                <div class="row">
+                  <span class="text"><b>Open Scend</b></span
+                  ><kbd id="shortcut"></kbd>
+                </div>
+                <label class="row" for="startAtLogin"
+                  ><span class="text"
+                    ><b>Open at login</b
+                    ><small class="tip" id="loginHint"
+                      >Waits in the tray. Mic and screen stay off.</small
+                    ><small id="loginUnavailable" hidden
+                      >Only in the installed app.</small
+                    ><small id="loginError" role="alert" hidden></small></span
+                  ><input
+                    type="checkbox"
+                    id="startAtLogin"
+                    role="switch"
+                    aria-describedby="loginHint"
+                /></label>
+                <div class="row">
+                  <span class="text"
+                    ><b id="appVersion">Scend</b
+                    ><small id="updateStatus" aria-live="polite"
+                      >Updates from GitHub</small
+                    ></span
+                  ><button type="button" id="checkUpdates" class="pill">
+                    Check for updates
+                  </button>
+                </div>
+              </div>
+              <details class="more">
+                <summary>More<span class="count"></span></summary>
+                <div class="card">
+                  <label class="row" id="updateRow" for="automaticUpdates"
+                    ><span class="text"><b>Check for updates daily</b></span
+                    ><input type="checkbox" id="automaticUpdates" role="switch"
+                  /></label>
+                  <details class="fold" id="activity">
+                    <summary>Activity <span id="activityCount"></span></summary>
+                    <p class="sub">
+                      The last 50 requests, with reported tokens and costs. No
+                      prompts or screenshots.
+                    </p>
+                    <div id="activityList"></div>
+                    <button type="button" id="clearActivity" class="pill">
+                      Clear
+                    </button>
+                  </details>
+                  <div class="row">
+                    <span class="text"
+                      ><b>Task logs</b
+                      ><small class="tip" id="taskLogsHint"
+                        >Requests and actions of your last 500 tasks. Kept on
+                        this computer, never sent.</small
+                      ></span
+                    ><span class="pair"
+                      ><button type="button" id="openTaskLogs" class="pill">
+                        Open folder</button
+                      ><button type="button" id="clearTaskLogs" class="pill">
+                        Clear
+                      </button></span
+                    >
+                  </div>
+                  <label class="row" for="simulate"
+                    ><span class="text"
+                      ><b>Simulate actions</b
+                      ><small class="tip"
+                        >Shows the first steps without doing them. Resets on
+                        quit.</small
+                      ></span
+                    ><input id="simulate" type="checkbox" role="switch"
+                  /></label>
+                  <div class="row driverCard">
+                    <span class="text"
+                      ><b>Apps and tools</b
+                      ><small class="tip" id="driverHint"
+                        >Check the Cua Driver connection or test a tool.</small
+                      ></span
+                    ><button type="button" id="studio" class="pill">
+                      Open
+                    </button>
+                  </div>
+                  <details class="fold">
+                    <summary>Built-in commands</summary>
+                    <p class="sub">
+                      Try “open calculator”, “scroll down”, “type Hello”, “label
+                      Look here” or “screenshot”. During a task, Esc pauses.
+                      Press Esc again quickly to stop.
+                    </p>
+                  </details>
+                </div>
+              </details>
             </section>
           </div>
-          <section id="guidePage" hidden aria-labelledby="guideTitle">
-            <button type="button" id="guideBack" class="link">‹ Back</button>
-            <h2 id="guideTitle" tabindex="-1">What do you want to use?</h2>
-            <div id="guideChoices">
-              <button type="button" data-route="live">
-                <strong>Live voice</strong>
-                <span>Gemini Live with a Google or OpenRouter key</span>
-              </button>
-              <button type="button" data-route="chat">
-                <strong>My ChatGPT plan</strong>
-                <span>Voice clips or local Whisper</span>
-              </button>
-              <button type="button" data-route="local">
-                <strong>Only this computer</strong>
-                <span>Ollama or MonstarX Studio, with local Whisper</span>
-              </button>
-            </div>
-            <div id="guideResult" hidden>
-              <label for="guideProvider">Provider</label>
-              <select id="guideProvider"></select>
-              <div id="guideSummary" role="status">
-                <strong id="guideModel"></strong>
-                <p id="guideStatus"></p>
-                <p id="guideInstall" hidden>
-                  <code>ollama pull qwen3-vl:2b-instruct</code>
-                </p>
-              </div>
-              <p id="guidePrivacy"></p>
-              <p id="guideSpeed"></p>
-              <div class="buttons">
-                <button type="button" id="guideDocs" class="pill">
-                  Setup guide ↗
-                </button>
-                <button type="button" id="guideRefresh" class="pill">
-                  Refresh
-                </button>
-              </div>
-              <button type="button" class="primary wide" id="useSetup">
-                Use this
-              </button>
-            </div>
-          </section>
-          <section id="connectionPage">
-            <label class="row" for="provider"
-              ><span class="text"
-                ><b>Provider</b
-                ><button type="button" id="chooseSetup" class="link">
-                  Help me choose
-                </button></span
-              ><select id="provider">
-                <optgroup label="Sign in (ChatGPT)">
-                  <option value="chatgpt">ChatGPT plan</option>
-                </optgroup>
-                <optgroup label="Cloud">
-                  <option value="deepseek">DeepSeek</option>
-                  <option value="gemini">Gemini Live · Google</option>
-                  <option value="routerlive">Gemini Live · OpenRouter</option>
-                  <option value="api">OpenAI Realtime</option>
-                  <option value="custom">OpenAI-compatible API</option>
-                  <option value="openrouter">OpenRouter</option>
-                  <option value="trustedrouter">TrustedRouter</option>
-                  <option value="vercel">Vercel AI Gateway</option>
-                </optgroup>
-                <optgroup label="Local">
-                  <option value="minicpm">MiniCPM Live · Experimental</option>
-                  <option value="studio">MonstarX Studio</option>
-                  <option value="ollama">Ollama</option>
-                </optgroup>
-              </select></label
-            >
-            <div id="connectionDetails">
-              <div id="plan" class="row">
-                <span id="account" class="sub" role="status"></span
-                ><button id="login" type="button" class="pill" hidden>
-                  Sign in ↗</button
-                ><button id="codexGuide" type="button" class="pill" hidden>
-                  Get Codex CLI ↗
-                </button>
-              </div>
-              <div id="customBase" class="field" hidden>
-                <label for="baseUrl">Base URL</label>
-                <input
-                  id="baseUrl"
-                  aria-describedby="baseHint"
-                  inputmode="url"
-                  autocomplete="off"
-                  spellcheck="false"
-                  placeholder="https://gateway.example.com/v1"
-                />
-                <p id="baseHint" class="sub" role="status"></p>
-              </div>
-              <div id="api" class="field" hidden>
-                <div class="fieldHead">
-                  <label for="key" id="keyLabel">OpenAI API key</label>
-                  <button type="button" id="getKey" class="link" hidden>
-                    Get a key ↗
-                  </button>
-                </div>
-                <div class="inputRow">
-                  <input
-                    id="key"
-                    type="password"
-                    autocomplete="off"
-                    spellcheck="false"
-                    placeholder="sk-…"
-                  /><button type="button" id="remove" class="pill">
-                    Remove
-                  </button>
-                </div>
-              </div>
-              <div id="modelBlock" class="field">
-                <div class="fieldHead">
-                  <label id="modelLabel" for="modelList">Model</label
-                  ><span id="capability" class="sub"></span>
-                </div>
-                <select
-                  id="modelList"
-                  aria-label="Model"
-                  aria-describedby="modelPath"
-                ></select>
-                <input
-                  id="model"
-                  hidden
-                  aria-label="Custom model ID"
-                  autocomplete="off"
-                  spellcheck="false"
-                />
-                <div class="modelInfo">
-                  <span id="modelPath" class="sub" role="status"></span>
-                  <button
-                    type="button"
-                    id="moreModels"
-                    class="link"
-                    aria-controls="modelList"
-                    hidden
-                  ></button>
-                </div>
-              </div>
-              <div id="speedOptions" hidden>
-                <label class="row" for="speed"
-                  ><span class="text"
-                    ><b>Speed</b
-                    ><small
-                      >Faster tiers use more of your ChatGPT allowance.</small
-                    ></span
-                  ><select id="speed"></select
-                ></label>
-              </div>
-              <div id="localPanel" class="row" hidden>
-                <span id="localState" class="sub" role="status"></span
-                ><button id="rescan" type="button" class="pill">Refresh</button
-                ><button type="button" id="localGuide" class="pill">
-                  Setup guide ↗
-                </button>
-              </div>
-              <div id="whisperGet" class="row" hidden>
-                <span class="text"
-                  ><b>Whisper</b
-                  ><small id="whisperGetState" role="status"
-                    >Downloads from GitHub and Hugging Face, then runs on this
-                    computer.</small
-                  ></span
-                ><select id="whisperModel" aria-label="Whisper model">
-                  <option value="base">Base · 148 MB</option>
-                  <option value="small">Small · 488 MB</option></select
-                ><button type="button" id="whisperDownload" class="pill">
-                  Download
-                </button>
-              </div>
-              <p id="notice" class="sub"></p>
-              <p id="fallback" class="sub" hidden></p>
-            </div>
-          </section>
-          <section id="voicePage" hidden>
-            <label class="row languagePicker" for="language"
-              ><span class="text"
-                ><b>Language</b
-                ><small id="languageHint" aria-live="polite"></small></span
-              ><select id="language"></select
-            ></label>
-            <p id="languageExamples" class="sub" hidden></p>
-            <div id="chatVoice" hidden>
-              <label class="row" for="localVoice"
-                ><span class="text"
-                  ><b>Use local Whisper for voice</b
-                  ><small id="chatVoiceDetail"
-                    >Needs Whisper on this computer. Requests still go to
-                    ChatGPT.</small
-                  ></span
-                ><input
-                  type="checkbox"
-                  id="localVoice"
-                  role="switch"
-                  aria-describedby="chatVoiceDetail"
-              /></label>
-            </div>
-            <div id="voiceOptions">
-              <label class="row" for="autoListen"
-                ><span class="text"
-                  ><b>Listen when Scend opens</b
-                  ><small id="voiceNote"></small></span
-                ><input type="checkbox" id="autoListen" role="switch"
-              /></label>
-            </div>
-            <div id="replyOptions" hidden>
-              <label class="row" for="speakReplies"
-                ><span class="text"><b>Speak replies</b></span
-                ><input type="checkbox" id="speakReplies" role="switch"
-              /></label>
-              <label id="readerRow" class="row" for="reader" hidden
-                ><span class="text"><b>Reply voice</b></span>
-                <select id="reader" aria-describedby="replyHint">
-                  <option value="system">This computer</option>
-                  <optgroup label="Google · API key">
-                    <option value="gemini-3.8-flash-lite-tts">
-                      Gemini 3.8 Flash-Lite TTS
-                    </option>
-                    <option value="gemini-3.8-flash-tts">
-                      Gemini 3.8 Flash TTS
-                    </option>
-                  </optgroup>
-                  <optgroup label="OpenAI · API key">
-                    <option value="gpt-realtime-2.1-mini">
-                      GPT Realtime 2.1 Mini
-                    </option>
-                    <option value="gpt-realtime-2.1">GPT Realtime 2.1</option>
-                  </optgroup>
-                </select>
-              </label>
-              <label class="row" id="systemVoiceRow" for="systemVoice" hidden
-                ><span class="text"><b>Voice</b></span
-                ><select id="systemVoice"></select
-              ></label>
-              <label class="row" id="geminiVoiceRow" for="geminiVoice" hidden
-                ><span class="text"><b>Voice</b></span
-                ><select id="geminiVoice" aria-describedby="replyHint"></select
-              ></label>
-              <label class="row" id="apiVoiceRow" for="apiVoice" hidden
-                ><span class="text"><b>Voice</b></span
-                ><select id="apiVoice" aria-describedby="replyHint"></select
-              ></label>
-              <p id="replyHint" class="sub"></p>
-            </div>
-          </section>
-          <section id="permissionPage" hidden>
-            <div class="permission">
-              <span class="text"
-                ><b id="inputName">Desktop control</b
-                ><small id="inputDetail"></small
-              ></span>
-              <div class="permissionActions">
-                <button type="button" id="inputPerm" class="pill"></button>
-              </div>
-            </div>
-            <div class="permission">
-              <span class="text"
-                ><b>Screen</b
-                ><small id="screenDetail"
-                  >See what’s on your screen.</small
-                ></span
-              >
-              <div class="permissionActions">
-                <button type="button" id="screenPerm" class="pill"></button>
-              </div>
-            </div>
-            <div class="permission" id="micRow">
-              <span class="text"
-                ><b>Microphone</b><small id="micDetail"></small
-              ></span>
-              <div class="permissionActions">
-                <button type="button" id="micPerm" class="pill"></button>
-              </div>
-            </div>
-            <div class="row">
-              <span
-                id="permissionStatus"
-                class="sub"
-                role="status"
-                aria-live="polite"
-              ></span
-              ><button type="button" id="checkAll" class="pill">
-                Check all
-              </button>
-            </div>
-            <label class="row" for="reviewMode"
-              ><span class="text"
-                ><b>Approvals</b
-                ><small id="riskHint"
-                  >Reading the screen never asks.</small
-                ></span
-              ><select id="reviewMode" aria-describedby="riskHint autoHint">
-                <option value="everything">Ask for everything</option>
-                <option value="risky">Ask for risky actions</option>
-                <option value="auto">Don’t ask (Auto mode)</option>
-              </select></label
-            >
-            <p id="autoHint" class="warn" hidden>
-              Auto mode: Scend clicks, types and sends without asking.
-            </p>
-            <label class="row" for="voiceApproval"
-              ><span class="text"
-                ><b>Approve by voice</b
-                ><small id="voiceApprovalHint"
-                  >Uses local Whisper. Sensitive steps still need a click or the
-                  shortcut.</small
-                ></span
-              ><input
-                type="checkbox"
-                id="voiceApproval"
-                role="switch"
-                aria-describedby="voiceApprovalHint"
-            /></label>
-            <div id="controlOptions">
-              <label class="row" for="shareControls"
-                ><span class="text"
-                  ><b>Share control names with the model</b
-                  ><small id="controlHint"
-                    >Names can include private text you can’t see. On Windows
-                    this includes window titles, requested filenames and folder
-                    changes.</small
-                  ></span
-                ><input
-                  type="checkbox"
-                  id="shareControls"
-                  role="switch"
-                  aria-describedby="controlHint"
-              /></label>
-            </div>
-          </section>
-          <section id="appearancePage" hidden>
-            <label class="row" for="theme"
-              ><span class="text"><b>Theme</b></span
-              ><select id="theme">
-                <option value="dark">Dark</option>
-                <option value="light">Light</option>
-              </select></label
-            >
-            <label class="row" for="showCursor"
-              ><span class="text"
-                ><b>Show agent cursor</b
-                ><small>Shows where Scend clicks and types.</small></span
-              ><input type="checkbox" id="showCursor" role="switch"
-            /></label>
-            <div id="cursorOptions">
-              <label class="row" for="cuaTheme"
-                ><span class="text"><b>Cursor style</b></span
-                ><select id="cuaTheme">
-                  <option value="scend">Scend</option>
-                  <option value="default">Cua</option>
-                </select></label
-              >
-              <label class="row" for="slow"
-                ><span class="text"
-                  ><b>Slow cursor</b
-                  ><small>Easier to follow. Doesn’t slow the task.</small></span
-                ><input type="checkbox" id="slow" role="switch"
-              /></label>
-            </div>
-            <div id="windowsBar" hidden>
-              <label class="row" for="barInTaskbar"
-                ><span class="text"><b>Show in taskbar and Alt+Tab</b></span
-                ><input id="barInTaskbar" type="checkbox" role="switch"
-              /></label>
-              <label class="row" for="captureBar"
-                ><span class="text"
-                  ><b>Show Scend in recordings</b
-                  ><small id="captureHint"
-                    >Screen recorders then show the bar, on-screen text and
-                    cursor labels. Scend still keeps them out of its own
-                    screenshots. Approvals stay hidden.</small
-                  ></span
-                ><input
-                  id="captureBar"
-                  type="checkbox"
-                  role="switch"
-                  aria-describedby="captureHint"
-              /></label>
-            </div>
-          </section>
-          <section id="optionsPage" hidden>
-            <div class="row">
-              <span class="text"><b>Open Scend</b></span
-              ><kbd id="shortcut"></kbd>
-            </div>
-            <label class="row" for="startAtLogin"
-              ><span class="text"
-                ><b>Open at login</b
-                ><small id="loginHint"
-                  >Waits in the tray. Mic and screen stay off.</small
-                ><small id="loginUnavailable" hidden
-                  >Only in the installed app.</small
-                ><small id="loginError" role="alert" hidden></small></span
-              ><input
-                type="checkbox"
-                id="startAtLogin"
-                role="switch"
-                aria-describedby="loginHint"
-            /></label>
-            <label class="row" for="pointerMode">
-              <span class="text"
-                ><b>Mouse movement</b
-                ><small id="pointerHint"
-                  >How much you can move the mouse before Scend pauses.</small
-                ></span
-              >
-              <select id="pointerMode" aria-describedby="pointerHint">
-                <option value="adaptive">Adaptive</option>
-                <option value="sensitive">Sensitive · 5 px</option>
-                <option value="standard">Standard · 10 px</option>
-                <option value="controller">Controller · 16 px</option>
-              </select>
-            </label>
-            <div id="agentLimits">
-              <label class="row" for="stepLimit"
-                ><span class="text"
-                  ><b>Step limit</b
-                  ><small id="stepLimitHint"
-                    >Scend stops after this many actions. Say continue to go
-                    on.</small
-                  ></span
-                ><select id="stepLimit" aria-describedby="stepLimitHint">
-                  <option value="0">Default · 30</option>
-                  <option value="15">15</option>
-                  <option value="60">60</option>
-                  <option value="100">100</option>
-                </select></label
-              >
-              <label class="row" for="contextWindow"
-                ><span class="text"
-                  ><b>Context window</b
-                  ><small id="contextWindowHint"
-                    >How much of a task the model rereads each step. More can
-                    cost more.</small
-                  ></span
-                ><select
-                  id="contextWindow"
-                  aria-describedby="contextWindowHint"
-                >
-                  <option value="0">Automatic</option>
-                  <option value="32000">32K</option>
-                  <option value="64000">64K</option>
-                  <option value="128000">128K</option>
-                  <option value="256000">256K</option>
-                </select></label
-              >
-            </div>
-            <div class="sessionCard">
-              <div id="windowOptions" hidden>
-                <label class="row" for="workWindow"
-                  ><span class="text"
-                    ><b>Work area</b
-                    ><small
-                      >Work in one window and share only its controls. Resets on
-                      quit.</small
-                    ></span
-                  ><select id="workWindow">
-                    <option value="">Main screen</option>
-                  </select></label
-                >
-                <button type="button" id="listWindows" class="pill">
-                  Find windows
-                </button>
-              </div>
-              <label class="row" for="simulate"
-                ><span class="text"
-                  ><b>Simulate actions</b
-                  ><small
-                    >Shows the first steps without doing them. Resets on
-                    quit.</small
-                  ></span
-                ><input id="simulate" type="checkbox" role="switch"
-              /></label>
-              <details id="activity">
-                <summary>Activity <span id="activityCount"></span></summary>
-                <p class="sub">
-                  The last 50 requests, with reported tokens and costs. No
-                  prompts or screenshots.
-                </p>
-                <div id="activityList"></div>
-                <button type="button" id="clearActivity" class="pill">
-                  Clear
-                </button>
-              </details>
-            </div>
-            <div class="row">
-              <span class="text"
-                ><b>Task logs</b
-                ><small id="taskLogsHint"
-                  >Requests and actions of your last 500 tasks. Kept on this
-                  computer, never sent.</small
-                ></span
-              ><span class="pair"
-                ><button type="button" id="openTaskLogs" class="pill">
-                  Open folder</button
-                ><button type="button" id="clearTaskLogs" class="pill">
-                  Clear
-                </button></span
-              >
-            </div>
-            <div class="row driverCard">
-              <span class="text"
-                ><b>Cua Driver</b
-                ><small id="driverHint"
-                  >Check the connection or test a tool.</small
-                ></span
-              ><button type="button" id="studio" class="pill">
-                Apps and tools ↗
-              </button>
-            </div>
-            <label class="row" for="remember"
-              ><span class="text"><b>Remember a note for this provider</b></span
-              ><input type="checkbox" id="remember" role="switch"
-            /></label>
-            <div id="memoryField" class="field" hidden>
-              <textarea
-                id="memory"
-                maxlength="800"
-                rows="3"
-                placeholder="I prefer short summaries and dates in day/month order."
-              ></textarea>
-              <p class="sub">
-                Saved on this computer and sent to this provider. Leave out
-                secrets.
-              </p>
-            </div>
-            <div class="field">
-              <label for="preferences">Custom instructions</label>
-              <textarea
-                id="preferences"
-                dir="auto"
-                maxlength="3000"
-                placeholder="How should Scend work with you?"
-                rows="3"
-              ></textarea>
-            </div>
-            <details>
-              <summary>Built-in commands</summary>
-              <p class="sub">
-                Try “open calculator”, “scroll down”, “type Hello”, “label Look
-                here” or “screenshot”. During a task, Esc pauses. Press Esc
-                again quickly to stop.
-              </p>
-            </details>
-            <div class="row about">
-              <span class="lockup" aria-hidden="true"
-                ><span class="tide"
-                  ><svg viewBox="0 0 120 56" preserveAspectRatio="none">
-                    <path class="back" />
-                    <path class="front" /></svg></span
-                >scend</span
-              ><span class="text"
-                ><b id="appVersion">Scend</b
-                ><small id="updateStatus" aria-live="polite"
-                  >Updates from GitHub</small
-                ></span
-              ><button type="button" id="checkUpdates" class="pill">
-                Check for updates
-              </button>
-            </div>
-            <label class="row" id="updateRow" for="automaticUpdates"
-              ><span class="text"><b>Check for updates daily</b></span
-              ><input type="checkbox" id="automaticUpdates" role="switch"
-            /></label>
-          </section>
-        </div>
-        <p role="alert" hidden id="setupError"></p>
-        <footer id="settingsActions">
-          <button type="button" id="secondary" class="pill">Cancel</button
-          ><button class="primary pill" id="save">Save</button>
-        </footer>
-
-        <footer id="setupActions" hidden>
-          <button id="setupBack" type="button" class="pill">Back</button>
-          <button id="setupNext" class="primary">Continue</button>
-        </footer>
-      </form>
+          <p role="alert" hidden id="setupError"></p>
+          <footer id="settingsActions" hidden>
+            <button type="button" id="secondary" class="pill">Cancel</button
+            ><button class="primary pill" id="save">Use this connection</button>
+          </footer>
+          <footer id="setupActions" hidden>
+            <button id="setupBack" type="button" class="pill">Back</button>
+            <button id="setupNext" class="primary">Continue</button>
+          </footer>
+        </form>
+      </div>
     </main>
     <script src="i18n.js"></script>
     <script src="tide.js"></script>

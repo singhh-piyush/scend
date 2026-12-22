@@ -129,9 +129,11 @@ test("on Windows the window ignores the mouse except over the pill", () => {
   const win = fakeWindow();
   const timers = fakeTimers();
   let cursor = { x: 0, y: 0 };
+  let left = 0;
   const hit = new BarHit(win, {
     method: "pointer",
     timers,
+    left: () => left++,
     screen: { getCursorScreenPoint: () => cursor },
   });
   assert.deepEqual(win.calls, [["ignore", true, { forward: true }]]);
@@ -148,11 +150,14 @@ test("on Windows the window ignores the mouse except over the pill", () => {
   cursor = { x: 250, y: 80 };
   timers.run();
   assert.deepEqual(win.calls.at(-1), ["ignore", false]);
+  assert.equal(left, 0);
   // Leaving it lets clicks through again.
   cursor = { x: 250, y: 300 };
   timers.run();
   assert.deepEqual(win.calls.at(-1), ["ignore", true, { forward: true }]);
   assert.equal(win.calls.length, 3);
+  // The bar hears it, to put its close button away.
+  assert.equal(left, 1);
 });
 
 test("pointer checks stop while the bar is hidden and resume on show", () => {

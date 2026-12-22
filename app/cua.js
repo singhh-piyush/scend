@@ -1,13 +1,19 @@
 const path = require("node:path");
 const fs = require("node:fs");
+const os = require("node:os");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { Client } = require("@modelcontextprotocol/sdk/client/index.js");
 const {
   StdioClientTransport,
 } = require("@modelcontextprotocol/sdk/client/stdio.js");
+const {
+  cursorAccent,
+  cursorLottie,
+  defaultAccent,
+  themeId,
+} = require("./cursor-theme");
 const label = "Scend";
-const scendTheme = "app.scend.cursor";
 // How long the agent cursor stays after its last move: through a task (0:
 // never hides; the driver caps other values at 60 s), and after the task
 // ends or pauses.
@@ -212,7 +218,11 @@ class Cua {
       this.ready = discovery
         .then(async (tools) => {
           if (this.discovery !== discovery) throw Error("Session ended");
-          await this.request("start_session", { session: label });
+          // The driver would show the session name under the cursor.
+          await this.request("start_session", {
+            session: label,
+            cursor_badge: { show_session_label: false },
+          });
           if (this.discovery !== discovery) throw Error("Session ended");
           await this.cursor();
           if (this.discovery !== discovery) throw Error("Session ended");
@@ -258,9 +268,12 @@ class Cua {
     return tools;
   }
   async cursor() {
-    const { showCursor = true, slow = false, cuaTheme: saved } = this.prefs();
-    const cuaTheme = cursorTheme(saved);
-    const style = JSON.stringify([showCursor, slow, cuaTheme]);
+    const prefs = this.prefs();
+    const { showCursor = true, slow = false } = prefs;
+    const cuaTheme = cursorTheme(prefs.cuaTheme);
+    const accent = cursorAccent(prefs.cursorAccent);
+    const scendTheme = themeId(accent);
+    const style = JSON.stringify([showCursor, slow, cuaTheme, accent]);
     if (style === this.style) return;
     try {
       await this.request("set_agent_cursor_enabled", {
@@ -281,7 +294,7 @@ class Cua {
                 },
               });
             if (!(await cli("list")).stdout.split(/\s+/).includes(scendTheme))
-              await cli("install", this.themeFile);
+              await this.installTheme(accent, cli);
           } catch {
             this.themeError = true;
           }
@@ -293,6 +306,7 @@ class Cua {
           theme_id: theme,
         });
         await this.motion(slow);
+        await this.lean(cuaTheme === "scend");
       }
     } catch (e) {
       // A host without a graphical session can still inspect the catalog.
@@ -302,16 +316,47 @@ class Cua {
     }
     this.style = style;
   }
+  // The default accent ships compiled; another one is compiled once here.
+  async installTheme(accent, cli) {
+    if (accent === defaultAccent) return cli("install", this.themeFile);
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), "scend-"));
+    try {
+      const source = path.join(dir, "cursor.lottie");
+      const theme = path.join(dir, "cursor.cua-theme");
+      await fs.promises.writeFile(source, cursorLottie(accent));
+      await cli("build", source, "--output", theme);
+      await cli("install", theme);
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true });
+    }
+  }
+  // Lean slightly while moving instead of turning to face the way it goes.
+  // The driver has no per-session option for this: it saves it for every
+  // cursor of this user. So only its default is replaced, and choosing Cua's
+  // own style puts the default back.
+  async lean(on) {
+    if (!this.tools.has("set_config") || !this.tools.has("get_config")) return;
+    try {
+      const { cursor } = await this.request("get_config", {});
+      if (cursor?.rotate !== (on ? "heading" : "lean")) return;
+      await this.request("set_config", {
+        "cursor.rotate": on ? "lean" : "default",
+      });
+    } catch {
+      // Only looks: the cursor works the same without it.
+    }
+  }
   // The cursor stays on screen for the whole task and glides between
   // actions. When the task ends or pauses it fades out shortly after.
   motion(slow = this.prefs().slow) {
     return this.request("set_agent_cursor_motion", {
       session: label,
-      style: "signature_arc",
+      // A quick arc whose time grows with the distance, so a long move stays
+      // smooth. Input never waits for it.
+      style: "spring_settle",
+      timing: slow ? "calm" : "fitts",
       idle_hide_ms: this.holding ? holdMs : endMs,
-      timing: "fixed",
-      glide_duration_ms: slow ? 540 : 180,
-      // Monochrome: the ripple marks a click, without a coloured glow.
+      // The accent glow is part of the theme; the driver adds none.
       effects: { ripple: "on", glow: "off" },
     });
   }
