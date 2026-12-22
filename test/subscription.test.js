@@ -617,3 +617,50 @@ test("ChatGPT commentary before an action cannot stand in for its missing answer
   assert.match(events.at(-1), /No final confirmation/);
   bot.close();
 });
+
+test("ChatGPT gets only Scend's tools, so its questions reach the user", async () => {
+  const { askTool } = require("../app/question");
+  const { definitions } = require("../app/driver-tools");
+  const asked = [];
+  const { bot, events } = client(Mock, {
+    contextWindow: 100000,
+    nativeCatalog: Promise.resolve(
+      definitions(new Map(), false, false, [askTool("matters")]),
+    ),
+    act: async ([step]) => {
+      asked.push(step.question);
+      return 'The user answered: "Paint"';
+    },
+  });
+  await bot.ready;
+  const { p } = bot.server.messages.find((m) => m.method === "thread/start");
+  assert.equal(p.isolatedDynamicTools, true);
+  assert.deepEqual(p.config, {
+    "tools.experimental_request_user_input.enabled": false,
+    model_context_window: 100000,
+  });
+  assert(p.dynamicTools.some((t) => t.name === "ask"));
+
+  await bot.ask("label the sun");
+  const call = (id, options) => ({
+    id,
+    method: "item/tool/call",
+    params: {
+      threadId: "test",
+      turnId: "turn",
+      tool: "ask",
+      arguments: { question: "Where?", options },
+    },
+  });
+  const reply = (id) =>
+    bot.server.messages.find((m) => m.id === id && m.result).result;
+  // A question that can't be shown goes back to the model.
+  await bot.receive(call(7, [{ label: "Paint" }]));
+  assert.equal(reply(7).success, false);
+  assert.deepEqual(asked, []);
+  await bot.receive(call(8, [{ label: "Paint" }, { label: "Screen" }]));
+  assert.deepEqual(asked, ["Where?"]);
+  assert.match(reply(8).contentItems[0].text, /The user answered: "Paint"/);
+  assert(!events.some((e) => /Offer two/.test(e)));
+  bot.close();
+});

@@ -44,12 +44,21 @@ function createAgent(key, cua, options) {
   const { provider } = options;
   const Client = clientFor(provider, options.audioEnabled);
   const local = ["minicpm", "ollama", "studio"].includes(provider);
+  const { askGuide, askTool } = require("./question");
+  const asks =
+    !local &&
+    !options.bound &&
+    !!options.questions &&
+    options.questions !== "off";
   const request =
     requestClients.has(provider) && options.request ? [options.request] : [];
   return new Client(
     key,
     {
       ...options,
+      ...(asks && {
+        preferences: [askGuide, options.preferences].filter(Boolean).join("\n"),
+      }),
       nativeCatalog: local
         ? undefined
         : require("./driver-tools").catalog(
@@ -57,9 +66,7 @@ function createAgent(key, cua, options) {
             ["gemini", "routerlive"].includes(provider),
             undefined,
             options.bound,
-            options.questions && options.questions !== "off"
-              ? [require("./question").askTool(options.questions)]
-              : [],
+            asks ? [askTool(options.questions)] : [],
           ),
     },
     ...request,
