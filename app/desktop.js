@@ -36,6 +36,12 @@ function here(id) {
   for (const button of $("navigation").querySelectorAll("button"))
     button.setAttribute("aria-current", String(button.id === id));
 }
+// The levels that act without asking, and what each does.
+const levelHints = {
+  auto: "Scend clicks, types, sends, pays and deletes without asking. It asks before terminal commands and before it leaves the task’s apps.",
+  autopilot:
+    "Scend does the whole task without asking, and asks you no questions. It waits 4 seconds before it pays, sends or deletes, so Esc can stop it. Only terminal commands ask.",
+};
 function summaries() {
   const model = prefs.configured
     ? prefs.models[prefs.provider] || tr(names[prefs.provider])
@@ -44,7 +50,8 @@ function summaries() {
     {
       everything: "Ask for everything",
       risky: "Ask for risky actions",
-      auto: "Auto mode",
+      auto: "Ask when it matters",
+      autopilot: "Autopilot",
     }[prefs.reviewMode],
   );
   $("homeKeys").replaceChildren(
@@ -58,15 +65,13 @@ function summaries() {
   $("homeModel").dataset.tip = tr("Change the model.");
   iconText(
     $("homeReview"),
-    { everything: "ask", risky: "shield", auto: "risk" }[prefs.reviewMode],
+    { everything: "ask", risky: "shield" }[prefs.reviewMode] || "risk",
     level,
   );
   $("homeReview").dataset.tip = tr(
-    prefs.reviewMode === "auto"
-      ? "Auto mode: Scend clicks, types and sends without asking. Terminal commands still ask."
-      : "Change when Scend asks.",
+    levelHints[prefs.reviewMode] || "Change when Scend asks.",
   );
-  $("shell").classList.toggle("auto", prefs.reviewMode === "auto");
+  $("shell").classList.toggle("auto", prefs.reviewMode in levelHints);
   // Voice sends the screen as Live video or as screenshots. The bar keeps
   // only its state word, so this is where the mode is shown.
   const mode = screenMode(prefs);

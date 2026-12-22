@@ -190,7 +190,7 @@ test("a question needs no done-check, but hides no failed drawing", () => {
 test("the model is told to ask through the tool, only where it has it", () => {
   const { createAgent } = require("../app/agent");
   const cua = { available: false };
-  const made = (questions, bound = false) =>
+  const made = (questions, bound = false, autopilot = false) =>
     createAgent("key", cua, {
       provider: "custom",
       baseUrl: "http://127.0.0.1:1/v1",
@@ -198,9 +198,11 @@ test("the model is told to ask through the tool, only where it has it", () => {
       preferences: "Mine.",
       questions,
       bound,
+      autopilot,
     }).preferences;
   assert.equal(made("matters"), q.askGuide + "\nMine.");
   assert.equal(made("off"), "Mine.");
+  assert.equal(made("off", false, true), q.autopilotGuide + "\nMine.");
   for (const level of ["matters", "often"])
     assert.match(q.askTool(level).description, /when the user tells you to/);
 });

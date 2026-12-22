@@ -470,3 +470,11 @@ test("Explorer's dialog boxes, such as Run, are told from its windows", () => {
   assert.equal(withBox({ id: "notepad.exe" }, "#32770").box, undefined);
   assert.equal(withBox(null, "#32770"), null);
 });
+
+test("Autopilot doubts a window once per kind of step", () => {
+  const apps = new TaskApps("Rename the file", [7, 8]);
+  assert.equal(apps.doubt("window", 7), true);
+  assert.equal(apps.doubt("window", 7), false);
+  assert.equal(apps.doubt("close", 7), true);
+  assert.equal(apps.doubt("window", 8), true);
+});

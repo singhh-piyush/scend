@@ -545,18 +545,18 @@ app
       await run(`(() => {
         const select = $("reviewMode");
         const [risk, hint] = select.getAttribute("aria-describedby").split(" ").map(id => document.getElementById(id));
-        return risk.offsetHeight > 0 && select.querySelector('option[value="auto"]') && !$("voiceApproval").checked && select.offsetWidth > 0 && hint.hidden &&
+        return risk.offsetHeight > 0 && [...select.options].map(o => o.value).join()==="everything,risky,autopilot" && !$("voiceApproval").checked && select.offsetWidth > 0 && hint.hidden &&
           select.closest("label").getBoundingClientRect().right <= innerWidth;
       })()`),
     );
     if (process.platform === "linux") {
       await check(
-        `$("reviewMode").querySelector('option[value="auto"]').disabled && $("riskHint").textContent.includes("Not available on Linux yet")`,
+        `$("reviewMode").querySelector('option[value="autopilot"]').disabled && $("riskHint").textContent.includes("Not available on Linux yet")`,
       );
     } else {
-      // Auto mode is chosen for one model, so it isn't kept without one.
+      // Autopilot is chosen for one model, so it isn't kept without one.
       await run(
-        '$("reviewMode").value="auto";$("reviewMode").dispatchEvent(new Event("change"));saving',
+        '$("reviewMode").value="autopilot";$("reviewMode").dispatchEvent(new Event("change"));saving',
       );
       await check(
         '$("reviewMode").value==="risky" && prefs.reviewMode==="risky" && $("autoHint").hidden',
@@ -1687,9 +1687,9 @@ app
     if (process.platform !== "linux") {
       await run('goTo("Access")');
       await check('page==="Access" && !$("reviewMode").disabled');
-      await run('$("reviewMode").value="auto";$("reviewMode").onchange()');
+      await run('$("reviewMode").value="autopilot";$("reviewMode").onchange()');
       await check(
-        'prefs.reviewMode==="auto" && $("autoHint").offsetHeight > 0',
+        'prefs.reviewMode==="autopilot" && $("autoHint").textContent.includes("waits 4 seconds") && $("autoHint").offsetHeight > 0 && $("homeReview").textContent==="Autopilot"',
       );
       await run('$("reviewMode").value="risky";$("reviewMode").onchange()');
       await check('prefs.reviewMode==="risky" && $("autoHint").hidden');

@@ -1,5 +1,5 @@
 // The app window on a real Windows desktop: the title bar buttons over the
-// panel, the red Auto mode marks, and the pill popping up on Launch, at any
+// panel, the red approval marks, and the pill popping up on Launch, at any
 // display scale. Uses a temporary profile. Never sends input or calls a model.
 //
 //   node scripts/start.js scripts/check-app-window.js [scale]
@@ -30,7 +30,7 @@ fs.writeFileSync(
     onboarded: true,
     provider: "ollama",
     models: { ollama: "qwen3-vl:2b-instruct" },
-    reviewMode: "auto",
+    reviewMode: "autopilot",
     theme: "dark",
     // Screen marks can then be captured here, as in a recording.
     captureBar: true,
@@ -225,7 +225,7 @@ app
     desktop.focus();
     await until("Home", () => run(desktop, '!$("home").hidden && !!prefs'));
 
-    // Auto mode is red wherever approvals show.
+    // Autopilot is red wherever approvals show.
     for (const theme of ["dark", "light"]) {
       await run(
         desktop,
@@ -245,10 +245,10 @@ app
           $("homeReview").textContent,
         ]`,
       );
-      assert.deepEqual(marks, [red, red, red, red, true, "Auto mode"], theme);
+      assert.deepEqual(marks, [red, red, red, red, true, "Autopilot"], theme);
       await titleBar(desktop, theme);
     }
-    console.log("Window buttons and red Auto mode marks passed at", scale);
+    console.log("Window buttons and red approval marks passed at", scale);
 
     await run(desktop, "refreshActivity(true).then(home)");
     // The window that holds replies, built the way the app builds it. Real

@@ -141,7 +141,7 @@ h1 {
   background: var(--desktop-here);
   transition: top 0.45s var(--ease-out-expo);
 }
-/* Auto mode is marked wherever approvals show: here, on Home, in Control. */
+/* Levels that act without asking are marked wherever approvals show: here, on Home, in Control. */
 .riskMark,
 .out {
   display: flex;

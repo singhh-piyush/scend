@@ -116,9 +116,9 @@
 #shell.auto #reviewMode {
   color: var(--quit);
 }
-/* Auto mode carries the risk mark, here and in the list of choices. */
+/* Levels that act without asking carry the risk mark, here and in the list of choices. */
 #settings .row > .icon[data-name="risk"],
-#reviewMode option[value="auto"] {
+#reviewMode option:is([value="auto"], [value="autopilot"]) {
   color: var(--quit);
 }
 #settings option .icon {

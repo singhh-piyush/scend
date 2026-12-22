@@ -77,12 +77,18 @@ test("skip finishes without connection, microphone or Auto and keeps local comma
 });
 test("draft permissions do not activate before completion or override the platform", () => {
   const source = { provider: "chatgpt", reviewMode: "everything" };
-  const draft = progress(source, 3, { reviewMode: "auto" }, "win32");
+  // Neither hands-off level carries over from a skipped model.
+  for (const reviewMode of ["auto", "autopilot"])
+    assert.equal(
+      progress({}, 4, { skipped: true, reviewMode }, "win32").reviewMode,
+      "risky",
+    );
+  const draft = progress(source, 3, { reviewMode: "autopilot" }, "win32");
   assert.equal(draft.reviewMode, "everything");
-  assert.equal(draft.setupReview, "auto");
+  assert.equal(draft.setupReview, "autopilot");
   assert.equal(
-    progress(draft, 4, { reviewMode: "auto" }, "win32").reviewMode,
-    "auto",
+    progress(draft, 4, { reviewMode: "autopilot" }, "win32").reviewMode,
+    "autopilot",
   );
   assert.equal(
     progress(draft, 4, { reviewMode: "auto" }, "linux").reviewMode,

@@ -1,6 +1,6 @@
 const { normalize, resolveApp, suggestApp } = require("./cua");
 const { beforeInput } = require("./tasks");
-const { reads, cuaKind, describeCua } = require("./approvals");
+const { reads, cuaKind, cuaPauseKind, describeCua } = require("./approvals");
 const { unclaim, unclaimAll } = require("./approval-claims");
 const { typeText, dropCompletion, isEnter } = require("./typing");
 const studioOnly = new Set([
@@ -730,6 +730,7 @@ async function modelTool(cua, step, signal, review, onBatch) {
     args,
     read: reads(q.tool),
     kind: reads(q.tool) ? null : cuaKind(q.tool, args, label),
+    pause: (appOf) => cuaPauseKind(q.tool, args, label, appOf),
     describe: (tr) => describeCua(q.tool, args, label, tr),
   });
   signal.throwIfAborted();
