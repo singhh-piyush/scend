@@ -4,6 +4,7 @@ const { modelFetch } = require("./model-fetch");
 const { TaskLog } = require("./task-log");
 const { SessionMemory, memoryCommand } = require("./session-memory");
 const { TaskStore, resumeRequest } = require("./persistence");
+const { limits } = require("./limits");
 const { performance } = require("node:perf_hooks");
 const {
   app,
@@ -14,6 +15,7 @@ const {
   ipcMain,
   screen,
   desktopCapturer,
+  utilityProcess,
   session,
   systemPreferences,
   safeStorage,
@@ -41,12 +43,19 @@ if (waylandOnly && !wayland) {
 const fs = require("node:fs");
 const path = require("node:path");
 const { Cua, cursorTheme } = require("./cua");
+const { cursorAccent } = require("./cursor-theme");
 const {
   Whisper,
   supported: whisperSupported,
   models: whisperModels,
 } = require("./whisper-install");
-const { nativeStep, launch, modelTool, guide } = require("./cua-actions");
+const {
+  nativeStep,
+  launch,
+  modelTool,
+  guide,
+  elementFrame,
+} = require("./cua-actions");
 const { setTimeout: delay } = require("node:timers/promises");
 const {
   languageCatalog,
@@ -89,12 +98,16 @@ const { Updates } = require("./updates");
 const { permissions } = require("./permissions");
 const { frame, barFrame, draggedPill, review } = require("./bar-bounds");
 const { Narration, lumaGrid, clean, tone } = require("./narrate");
+const { Drawing, legacy } = require("./drawing");
+const { CleanShot } = require("./clean-shot");
+const { composite } = require("./annotate");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
 const {
   Visibility,
   watchActiveWindow,
   keepAboveApps,
+  keepRaising,
 } = require("./visibility");
 const { Guard, needsReview } = require("./controls/guard");
 const {
@@ -124,7 +137,7 @@ const {
   shortcutName,
 } = require("./controls/scope");
 const front = require("./controls/front");
-const { closeLabelWorker } = require("./pointing");
+const { closeLabelWorker, readScreen } = require("./pointing");
 const { watchDisplays } = require("./display-events");
 const { isWorkflow, workflow } = require("./workflows");
 const {
@@ -288,6 +301,7 @@ const ui = (name, data) => {
   if (name === "busy" && data) {
     narrated = false;
     narrateDrop(narrator.begin());
+    drawing.begin();
   }
   if (name === "previewReply") homeResult = data;
   if (
@@ -358,11 +372,9 @@ function resumeSnapshot(text) {
   if (memoryCommand(text) !== "continue") return null;
   const snapshot = taskStore().resumable();
   if (!snapshot) return null;
-  pendingResume = { snapshot, at: Date.now() };
-  return {
-    original: snapshot.goal,
-    request: resumeRequest(snapshot, taskStore().unknown(snapshot.id)),
-  };
+  const request = resumeRequest(snapshot, taskStore().unknown(snapshot.id));
+  pendingResume = { snapshot, request };
+  return { original: snapshot.goal, request };
 }
 let lastAnswer = "";
 // Only Home can request the latest output. It never enters the journal.
@@ -1244,7 +1256,7 @@ setupHandler("windowsBar", (event, key, enabled) => {
       visibility.excluded = bar.isContentProtected();
       if (visibility.excluded === value)
         throw Error("Windows could not change capture protection.");
-      for (const win of [narrateOpen() && narrateWindow, overlay])
+      for (const win of [...layerWindows(), overlay])
         if (win && !win.isDestroyed()) win.setContentProtection(!value);
     }
   };
@@ -1281,6 +1293,9 @@ setupHandler("driverSetting", async (event, key, value) => {
     (key === "geminiVoice" && replyVoices.gemini.includes(value)) ||
     (key === "apiVoice" && replyVoices.api.includes(value)) ||
     (key === "cuaTheme" && ["scend", "default"].includes(value)) ||
+    (key === "cursorAccent" &&
+      typeof value === "string" &&
+      cursorAccent(value) === value) ||
     (key === "theme" && themes.includes(value))
   ))
     throw Error("Invalid preference");
@@ -1295,7 +1310,7 @@ setupHandler("driverSetting", async (event, key, value) => {
   if (key === "theme") {
     applyTheme(nativeTheme, value);
     desktop.updateTheme();
-  } else if (key !== "cuaTheme") stop();
+  } else if (!["cuaTheme", "cursorAccent"].includes(key)) stop();
   else if (cua.ready) await cua.cursor();
 });
 setupHandler("pointerMode", (_, mode) => {
@@ -1345,10 +1360,13 @@ function settings() {
     preferences: config.preferences || "",
     memories: config.memories || {},
     slow: !!config.slow,
+    stepLimit: config.stepLimit || 0,
+    contextWindow: config.contextWindow || 0,
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
     showCursor: config.showCursor !== false,
     cuaTheme: cursorTheme(config.cuaTheme),
+    cursorAccent: cursorAccent(config.cursorAccent),
     speakReplies: config.speakReplies !== false,
     readers: config.readers || {},
     systemVoice: config.systemVoice || "",
@@ -1791,9 +1809,79 @@ function excludeFromCapture(win) {
 function clearOverlay() {
   clearTimeout(clearMarks);
   if (overlay && !overlay.isDestroyed()) {
-    overlay.hide();
+    if (!glide) overlay.hide();
+    else glide.marks = false;
     overlay.webContents.send("clear");
   }
+}
+// A task sent from the app: its box flies from the app window to the pill,
+// drawn by the overlay because the pill's own window doesn't reach that far.
+// Windows only, where the overlay stays out of Scend's screenshots.
+let glide;
+async function beginGlide(box, text) {
+  const display = primary();
+  if (
+    process.platform !== "win32" ||
+    !overlay ||
+    overlay.isDestroyed() ||
+    !(overlay.isContentProtected() || recordable()) ||
+    !box ||
+    !["x", "y", "width", "height"].every((k) => Number.isFinite(box[k])) ||
+    desktop.reducedMotion()
+  )
+    return;
+  const app = desktop.frame();
+  if (screen.getDisplayMatching(app).id !== display.id) return;
+  // The task never waits long for a picture or a frame.
+  const shot = await Promise.race([
+    desktop.picture().catch(() => null),
+    delay(120, null),
+  ]);
+  endGlide();
+  const { x, y } = display.bounds;
+  const local = (r) => ({ ...r, x: r.x - x, y: r.y - y });
+  const target = () => local(pillAnchor.getBounds());
+  const marks = overlay.isVisible();
+  const follow = () => overlay.webContents.send("glide", { to: target() });
+  const flight = (glide = { marks, timers: [], follow });
+  pillAnchor.on("resize", follow);
+  ui("glide", true);
+  if (!marks) overlay.setBounds(display.bounds);
+  overlay.showInactive();
+  // The last reply may still be on screen. The box passes in front of it.
+  overlay.moveTop();
+  const shown = once(ipcMain, "glideShown", {
+    signal: AbortSignal.timeout(150),
+  }).catch(() => {});
+  overlay.webContents.send("glide", {
+    from: local({
+      x: app.x + box.x * app.zoom,
+      y: app.y + box.y * app.zoom,
+      width: box.width * app.zoom,
+      height: box.height * app.zoom,
+    }),
+    to: target(),
+    app: local(app),
+    shot,
+    text: text.trim().slice(0, 300),
+  });
+  await shown;
+  // The pill fades in over the last, slowest part of the flight.
+  flight.timers.push(
+    setTimeout(() => ui("glide", false), 780),
+    setTimeout(endGlide, 940),
+  );
+}
+function endGlide() {
+  if (!glide) return;
+  const { marks, timers, follow } = glide;
+  glide = null;
+  timers.forEach(clearTimeout);
+  pillAnchor.off("resize", follow);
+  ui("glide", false);
+  if (overlay.isDestroyed()) return;
+  overlay.webContents.send("glide", null);
+  if (!marks) overlay.hide();
 }
 let narration;
 function silenceReader() {
@@ -1881,6 +1969,7 @@ function stop(message = "") {
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
   cancel();
+  drawing.clear();
   live?.close();
   live = null;
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
@@ -1942,6 +2031,7 @@ function finish(message, replyProvider, outcome) {
   busy = false;
   status(message);
   showReply(message).catch(() => {});
+  drawing.finished();
   if (verified && replyProvider) readAnswer(message, replyProvider);
   ui("busy", false);
   if (!voice) {
@@ -2110,25 +2200,32 @@ async function mediaNow(kind, arg) {
   // An approval card that is still closing must not appear in a capture.
   await reviewSettled();
   if (token !== epoch) throw Error("Cancelled");
+  if (recordable() && !voice && !shields && kind !== "record") {
+    const shot = await withoutScend();
+    if (token !== epoch) throw Error("Cancelled");
+    if (shot) return encodeShot(shot, kind, arg);
+  }
   visibility?.beginCapture();
+  const veiled = kind !== "record" && (await veil(true));
   const shielded = shield(true);
   try {
     const parked =
       kind !== "record" && !voice && !reviewing() && visibility?.park();
-    if (parked || shielded) await delay(55);
+    if (parked || shielded || veiled) await delay(55);
     if (token !== epoch) throw Error("Cancelled");
     // A frame from before the protection could still show Scend: wait for
     // the next one.
     return await readMedia(
       kind,
-      shielded && kind === "frame" ? "shielded" : arg,
+      (shielded || veiled) && kind === "frame" ? "shielded" : arg,
     );
   } finally {
     if (shielded) shield(false);
+    if (veiled) veil(false);
   }
 }
 // "Show Scend in recordings" (Windows, the captureBar option): the bar,
-// narration and cursor labels show in other screen recorders and are kept
+// narration and screen marks show in other screen recorders and are kept
 // out of capture only while Scend takes its own screenshot. The approval
 // card is never part of this: it stays protected. Returns whether it
 // protected anything. A voice session streams the screen, so its windows
@@ -2142,7 +2239,7 @@ function shield(on) {
   if (!recordable()) return false;
   shields = Math.max(0, shields + (on ? 1 : -1));
   if (!on && (shields || voice)) return false;
-  for (const win of [narrateOpen() && narrateWindow, overlay])
+  for (const win of [...layerWindows(), overlay])
     if (win && !win.isDestroyed())
       try {
         win.setContentProtection(on);
@@ -2151,35 +2248,66 @@ function shield(on) {
   else visibility.endCapture(true);
   return true;
 }
+// The whole display without Scend's windows, or null (clean-shot.js). Their
+// capture protection isn't touched, so other recorders keep showing them.
+// Windows that are always protected, like the approval card, stay so.
+let cleanShot;
+async function withoutScend() {
+  cleanShot ??= new CleanShot(() =>
+    utilityProcess.fork(path.join(__dirname, "capture-host.js"), [], {
+      serviceName: "Scend capture",
+      stdio: "ignore",
+    }),
+  );
+  if (!cleanShot.available) return null;
+  // Input that was just sent shows from the next frame on.
+  await delay(20);
+  const shot = await cleanShot.grab(
+    screen.dipToScreenRect(null, primary().bounds),
+    [bar, overlay, ...layerWindows()]
+      .filter((w) => w && !w.isDestroyed())
+      .map((w) => w.getNativeWindowHandle()),
+  );
+  if (!shot) return null;
+  const { width, height, data } = shot;
+  const img = nativeImage.createFromBitmap(Buffer.from(data), {
+    width,
+    height,
+  });
+  return img.isEmpty() ? null : img;
+}
+function encodeShot(img, kind, arg) {
+  const { width, height } = img.getSize();
+  // Narration takes the opposite tone of the screen behind it.
+  if (kind !== "crop") narrateSeen(img);
+  if (kind === "crop") {
+    const x = Math.floor((width * arg.x) / 1000),
+      y = Math.floor((height * arg.y) / 1000);
+    return img
+      .crop({
+        x,
+        y,
+        width: Math.max(1, Math.floor((width * arg.w) / 1000)),
+        height: Math.max(1, Math.floor((height * arg.h) / 1000)),
+      })
+      .toDataURL();
+  }
+  const t = performance.now();
+  if (Math.max(width, height) > 1440)
+    img = img.resize(width >= height ? { width: 1440 } : { height: 1440 });
+  const jpeg = img.toJPEG(78);
+  timing.add("encode", performance.now() - t);
+  timing.note({
+    image: { width, height, kb: Math.round(jpeg.length / 1024) },
+  });
+  return "data:image/jpeg;base64," + jpeg.toString("base64");
+}
 async function readMedia(kind, arg) {
   if (driver.gnome && kind === "record") shared();
   if (compositor && kind !== "record") {
-    let img = await timing.time("capture", async () => await capture());
+    const img = await timing.time("capture", async () => await capture());
     if (img.isEmpty()) throw Error("No screen image from the desktop.");
-    const { width, height } = img.getSize();
-    // Narration takes the opposite tone of the screen behind it.
-    if (kind !== "crop") narrateSeen(img);
-    if (kind === "crop") {
-      const x = Math.floor((width * arg.x) / 1000),
-        y = Math.floor((height * arg.y) / 1000);
-      return img
-        .crop({
-          x,
-          y,
-          width: Math.max(1, Math.floor((width * arg.w) / 1000)),
-          height: Math.max(1, Math.floor((height * arg.h) / 1000)),
-        })
-        .toDataURL();
-    }
-    const t = performance.now();
-    if (Math.max(width, height) > 1440)
-      img = img.resize(width >= height ? { width: 1440 } : { height: 1440 });
-    const jpeg = img.toJPEG(78);
-    timing.add("encode", performance.now() - t);
-    timing.note({
-      image: { width, height, kb: Math.round(jpeg.length / 1024) },
-    });
-    return "data:image/jpeg;base64," + jpeg.toString("base64");
+    return encodeShot(img, kind, arg);
   }
   return new Promise((resolve, reject) => {
     const id = ++requestId;
@@ -2198,50 +2326,20 @@ async function readMedia(kind, arg) {
     ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
   });
 }
-// A short label next to the agent cursor ("Click Save", "Typing"). Only
-// where the overlay is kept out of screen captures (Windows 10 2004+), so
-// the label never reaches the model or the before/after pixel checks.
-let overlayPrivate = false;
-function cursorLabel(step, item, point) {
-  const verb = {
-    click: "Click",
-    double_click: "Double-click",
-    right_click: "Right-click",
-    drag: "Drag",
-    type: "Typing",
-  }[step.action];
-  if (
-    !verb ||
-    !point ||
-    !overlayPrivate ||
-    config.showCursor === false ||
-    numbers.active ||
-    !overlay ||
-    overlay.isDestroyed()
-  )
-    return;
-  const area = shared().bounds;
-  // Typed text is never shown: it can be a password.
-  const name =
-    step.action !== "type" && item?.name
-      ? [...String(item.name).replace(/\s+/g, " ").trim()].slice(0, 40).join("")
-      : "";
-  mark({
-    action: "cursor",
-    x: Math.round(((point.x - area.x) / area.width) * 1000),
-    y: Math.round(((point.y - area.y) / area.height) * 1000),
-    text: name ? tr(verb) + " " + name : tr(verb),
-    typing: step.action === "type",
-  });
-}
 // Narration blocks (app/narrate.js). Their own click-through window, shown
 // only where it is kept out of screen captures, so the model never reads its
 // own words back. Blocks stay until the model removes them or the person
 // closes one: while no task runs, hovering a block shows its close button.
 // During a task the window takes no mouse input at all, so the agent's
 // clicks always reach the app underneath.
+//
+// The same window shows drawings (app/drawing.js), under the text. Each
+// display that needs one has its own, so its own scale applies.
 const narrator = new Narration();
-let narrateWindow, narrateReady, narrateHide;
+const layers = new Map(); // display id -> { win, ready, hidden }
+const layerWindows = () =>
+  [...layers.values()].map((l) => l.win).filter((w) => !w.isDestroyed());
+let narrateWindow, narrateHide;
 const narrateOpen = () => narrateWindow && !narrateWindow.isDestroyed();
 function narrateInput(allowed) {
   if (!narrateOpen()) return;
@@ -2251,14 +2349,17 @@ function narrateInput(allowed) {
 }
 // Shown while a block is on screen; hidden once the last has faded out.
 let narrated = false;
-const blocksShown = () => narrator.size;
+const layerUsed = (id, win) =>
+  (win === narrateWindow && narrator.size > 0) || drawing.on(id);
 function narrateShown() {
   clearTimeout(narrateHide);
-  if (blocksShown()) narrateWindow.showInactive();
-  else
-    narrateHide = setTimeout(() => {
-      if (narrateOpen() && !blocksShown()) narrateWindow.hide();
-    }, 300);
+  for (const [id, { win }] of layers)
+    if (!win.isDestroyed() && layerUsed(id, win) && !win.isVisible())
+      win.showInactive();
+  narrateHide = setTimeout(() => {
+    for (const [id, { win }] of layers)
+      if (!win.isDestroyed() && !layerUsed(id, win)) win.hide();
+  }, 300);
 }
 function narrateDrop(ids) {
   if (!ids.length || !narrateOpen()) return;
@@ -2340,31 +2441,174 @@ function cardsArea(area) {
     ),
     width: review.max,
     height,
+    // The pill alone. A mark's label may use the rest, to stay by its target.
+    pill: {
+      x: pill.x - area.x,
+      y: pill.y - area.y,
+      width: pill.width,
+      height: pill.height,
+    },
   };
 }
-// The narration window, ready, or null where it can't be kept out of
-// screen captures (then nothing is shown).
-async function narrationWindow() {
-  if (!narrateOpen()) {
-    narrateWindow = windowFor("narrate", {
-      focusable: false,
-      ...shared().bounds,
-    });
-    narrateReady = new Promise((resolve) =>
-      narrateWindow.webContents.once("did-finish-load", resolve),
-    );
-    if (!excludeFromCapture(narrateWindow)) {
-      narrateWindow.close();
-      return null;
-    }
-    if (recordable() && !shields && !voice)
-      narrateWindow.setContentProtection(false);
+// A display's window for text and drawings, ready. `hidden` says the system
+// keeps it out of screen captures; elsewhere veil() hides it for each one.
+async function layerOn(display) {
+  let layer = layers.get(display.id);
+  if (!layer || layer.win.isDestroyed()) {
+    const win = windowFor("narrate", { focusable: false, ...display.bounds });
+    win.setIgnoreMouseEvents(true);
+    layer = {
+      win,
+      hidden: excludeFromCapture(win),
+      ready: new Promise((resolve) =>
+        win.webContents.once("did-finish-load", resolve),
+      ),
+    };
+    layers.set(display.id, layer);
+    if (layer.hidden && recordable() && !shields && !voice)
+      win.setContentProtection(false);
   }
-  await narrateReady;
-  if (!narrateOpen()) return null;
+  await layer.ready;
+  if (layer.win.isDestroyed()) return null;
+  if (display.id === shared().id && narrateWindow !== layer.win) {
+    narrateWindow = layer.win;
+    narrateInput(!busy);
+  }
+  if (!layer.win.isVisible()) layer.win.setBounds(display.bounds);
+  return layer;
+}
+// The shared display's window, or null where it can't be kept out of screen
+// captures (then no text is shown).
+async function narrationWindow() {
+  const layer = await layerOn(shared());
+  if (!layer?.hidden) return null;
   narrateInput(!busy);
-  if (!narrateWindow.isVisible()) narrateWindow.setBounds(shared().bounds);
-  return narrateWindow;
+  return layer.win;
+}
+// Displays changed: positions on them mean something else now.
+function resetLayers() {
+  drawing.clear();
+  for (const [id, { win }] of layers)
+    if (win !== narrateWindow) {
+      layers.delete(id);
+      if (!win.isDestroyed()) win.close();
+    }
+  const own = [...layers.entries()][0];
+  if (!own || !narrateOpen()) return;
+  layers.delete(own[0]);
+  layers.set(shared().id, own[1]);
+  narrateWindow.setBounds(shared().bounds);
+}
+// Where the system can't keep the drawings out of a capture (Linux), take
+// them off the screen for it. Returns whether anything was hidden.
+async function veil(on) {
+  const open = [...layers.values()].filter(
+    (l) => !l.hidden && !l.win.isDestroyed() && l.win.isVisible(),
+  );
+  await Promise.all(
+    open.map((l) =>
+      drawing.ask(l.win.webContents, "annotate", { op: "veil", on }),
+    ),
+  );
+  return open.length > 0;
+}
+ipcMain.on("layer:placed", (event, seq, list) => {
+  if (layerWindows().some((w) => w.webContents === event.sender))
+    drawing.placed(seq, Array.isArray(list) ? list : null);
+});
+const toDip = (rect) =>
+  process.platform === "win32" ? screen.screenToDipRect(null, rect) : rect;
+const drawing = new Drawing({
+  shared,
+  displays: () => screen.getAllDisplays(),
+  displayFor: (r) =>
+    screen.getDisplayNearestPoint({
+      x: Math.round(r.x + r.width / 2),
+      y: Math.round(r.y + r.height / 2),
+    }),
+  layer: async (display) => (await layerOn(display))?.win.webContents ?? null,
+  broadcast(message) {
+    for (const win of layerWindows()) win.webContents.send("annotate", message);
+  },
+  changed: () => narrateShown(),
+  zone: (display) => cardsArea(display.bounds),
+  cursor: () => (compositor ? null : screen.getCursorScreenPoint()),
+  grid: () => narrator.grid,
+  // The driver's frames are screen pixels on Windows only.
+  element(token) {
+    const frame =
+      process.platform === "win32" && elementFrame(guard.signal, token);
+    return frame ? toDip(frame) : null;
+  },
+  controls: () => guard.observation?.map ?? guard.map(),
+  still: async (item) => {
+    try {
+      return !!(await guard.access.run("matches", item.target));
+    } catch {
+      return false;
+    }
+  },
+  words: async (region) =>
+    readScreen(await media("crop", region), guard.signal),
+  // Windows only. Elsewhere a mark stays where it was drawn.
+  windowAt(point) {
+    if (process.platform !== "win32") return null;
+    const p = screen.dipToScreenPoint({
+      x: Math.round(point.x),
+      y: Math.round(point.y),
+    });
+    const found = front.windowAt(p.x, p.y);
+    return !found ||
+      ["taskbar", "desktop"].includes(found.app?.id) ||
+      isScendWindow(BigInt(found.hwnd))
+      ? null
+      : found.hwnd;
+  },
+  windowRect(id) {
+    const rect = front.windowRect(id);
+    return rect && toDip(rect);
+  },
+  removeText(ids) {
+    const gone = ids
+      ? ids.filter((id) => narrator.remove(id))
+      : [...narrator.blocks.keys()].filter((id) => narrator.remove(id));
+    narrateDrop(gone);
+    return gone;
+  },
+});
+async function annotate(step) {
+  try {
+    return await drawing.apply(step);
+  } catch (error) {
+    if (error.message === "Cancelled") throw error;
+    // Nothing was sent to any app: the model can correct it.
+    return "Nothing was drawn. " + error.message;
+  }
+}
+// The done-check looks at a screenshot, which never shows Scend's drawings.
+// Lay them over it, so "draw a rocket" can be checked. It goes where the
+// screenshot already goes.
+async function drawnOver(url) {
+  const layer = layers.get(shared().id);
+  if (!layer || layer.win.isDestroyed() || !drawing.on(shared().id))
+    return null;
+  const note =
+    drawing.describe() +
+    "\nThese are the user's requested marks on the screen, drawn by the agent.";
+  try {
+    const under = nativeImage.createFromDataURL(url);
+    const size = under.getSize();
+    const over = (await layer.win.webContents.capturePage()).resize(size);
+    const both = composite(under.toBitmap(), over.toBitmap());
+    if (!both) return { note };
+    const jpeg = nativeImage.createFromBitmap(both, size).toJPEG(78);
+    return {
+      note: note + " The image includes them.",
+      url: "data:image/jpeg;base64," + jpeg.toString("base64"),
+    };
+  } catch {
+    return { note };
+  }
 }
 async function narrate(step) {
   const { view, result, drop } = narrator.apply(step);
@@ -2376,12 +2620,23 @@ async function narrate(step) {
   }
   for (const id of drop || [])
     win.webContents.send("narrate", { op: "remove", id });
-  win.webContents.send("narrate", {
-    ...view,
-    zone: cardsArea(shared().bounds),
-  });
+  const message = { ...view, zone: cardsArea(shared().bounds) };
+  if (view.op !== "set") {
+    win.webContents.send("narrate", message);
+    narrateShown();
+    return result;
+  }
+  const placed = drawing.ask(win.webContents, "narrate", message);
   narrateShown();
-  return result;
+  // It may have moved to keep clear of other text.
+  const box = (await placed)?.[0]?.box;
+  if (!box) return result;
+  const at = drawing.toModel({
+    ...box,
+    x: box.x + shared().bounds.x,
+    y: box.y + shared().bounds.y,
+  });
+  return `${result} It is at ${at.x},${at.y},${at.w},${at.h}.`;
 }
 // Scend's answer, written under the bar like narration, so a task that only
 // answers still shows something. It stays, so a later request can change
@@ -2412,26 +2667,20 @@ async function showReply(message) {
 // The model can't see narration in its screenshots, so each request says
 // what is showing.
 function withScreenText(input) {
-  const showing = narrator.describe();
-  return showing ? input + "\n\n" + showing : input;
+  return [input, narrator.describe(), drawing.describe()]
+    .filter(Boolean)
+    .join("\n\n");
 }
-// Marks stay 7 s. A cursor label leaves after 1.8 s, so the overlay goes
-// with it unless other marks are still showing.
-let marksUntil = 0;
+// Marks stay 7 s after the last one.
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
-  const shown = overlay.isVisible();
-  if (!shown) overlay.setBounds(shared().bounds);
+  if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
+  if (glide) glide.marks = true;
   overlay.showInactive();
   overlay.webContents.send("mark", s);
   clearTimeout(clearMarks);
   if (s.action === "numbers") return;
-  const now = Date.now();
-  marksUntil = Math.max(
-    now + (s.action === "cursor" ? 2000 : 7000),
-    shown ? marksUntil : 0,
-  );
-  clearMarks = setTimeout(clearOverlay, marksUntil - now);
+  clearMarks = setTimeout(clearOverlay, 7000);
 }
 const browserContext = (check) =>
   process.platform === "win32"
@@ -2608,7 +2857,13 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       if (!localOnly && !resolveStep) journal.checkpoint(task, start, steps);
     }
     if (executing === token) executing = undefined;
-    if (token === epoch && !reviewing() && visibility?.excluded)
+    // In recordings mode the bar is protected only during a capture, so
+    // bring it back here too. Otherwise it stayed away after a drag.
+    if (
+      token === epoch &&
+      !reviewing() &&
+      (visibility?.excluded || recordable())
+    )
       visibility.restore();
   }
 }
@@ -2642,6 +2897,7 @@ async function executeBound(steps, batch, signal, target) {
       signal.throwIfAborted();
       await workspace.confirmTarget(cua, target, signal);
       signal.throwIfAborted();
+      if (!readTool(toolName(step))) drawing.acting();
       batch.inputs.push(step);
       journal.dispatch(entry);
       showStep(entry);
@@ -2663,6 +2919,27 @@ async function executeBound(steps, batch, signal, target) {
   if (entry.state === "Dispatching") entry.state = "Sent";
   showStep(entry);
   return result;
+}
+// Steps that change nothing on screen, so marks stay.
+const QUIET = new Set([
+  "annotate",
+  ...require("./narrate").ACTIONS,
+  "label",
+  "box",
+  "line",
+  "wait",
+  "copy_region",
+  "record",
+]);
+// The driver makes the window it drags topmost until the drag ends, which
+// puts it over Scend's own windows. Keep putting them back on top meanwhile.
+// This only changes the stacking of Scend's windows: no focus, no input.
+function holdOnTop() {
+  if (process.platform !== "win32") return () => {};
+  return keepRaising(
+    () => [overlay, ...layerWindows(), bar],
+    (handle) => driver.raiseReview(handle),
+  );
 }
 async function execute(steps, localOnly, resolveStep, batch) {
   // Narration sends no input, so it need not wait for a new screen.
@@ -2732,6 +3009,12 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (!s) continue;
       validate([s]);
     }
+    if (
+      !localOnly &&
+      !resolveStep &&
+      ["label", "box", "line"].includes(s.action)
+    )
+      s = legacy(s);
     signal.throwIfAborted();
     if (batch.entry?.state === "Dispatching") batch.entry.state = "Sent";
     if (["Sent", "Verified"].includes(batch.entry?.state))
@@ -2741,21 +3024,23 @@ async function execute(steps, localOnly, resolveStep, batch) {
     showStep(entry);
     const dispatch = () => {
       signal.throwIfAborted();
+      if (!QUIET.has(s.action) && !nativeRead) drawing.acting();
       batch.inputs.push(s);
       journal.dispatch(entry);
       showStep(entry);
     };
     const a = s.action;
-    // Narration draws text only: no input, no focus check, no approval.
-    if (a.startsWith("narrate")) {
+    const nativeRead = a === "cua" && readTool(toolName(s));
+    // Text and drawings only: no input, no focus check, no approval.
+    if (a.startsWith("narrate") || a === "annotate") {
       dispatch();
-      result = [result, await narrate(s)].filter(Boolean).join(" ");
+      const shown = await (a === "annotate" ? annotate(s) : narrate(s));
+      result = [result, shown].filter(Boolean).join(" ");
       continue;
     }
     if (!localOnly && !resolveStep) recovery.assertFresh(s);
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
-    const nativeRead = a === "cua" && readTool(toolName(s));
     // Bind input to the window present BEFORE the approval panel opens.
     // A native read sends no input, so the window in front doesn't matter.
     if (
@@ -2870,6 +3155,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
           globalShortcut.isRegistered("Escape");
         if (escape) globalShortcut.unregister("Escape");
         let output;
+        const release = /"drag"/.test(s.text) ? holdOnTop() : null;
         try {
           output = await modelTool(
             cua,
@@ -2897,6 +3183,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
             },
           );
         } finally {
+          release?.();
           if (escape && token === epoch && (busy || voice)) watchEscape();
         }
         signal.throwIfAborted();
@@ -3062,8 +3349,12 @@ async function execute(steps, localOnly, resolveStep, batch) {
           Math.min(bounds.height - 1, Math.round((bounds.height * y) / 1000)),
       });
       if (
-        visibility.park(s.x == null ? last : position(s.x, s.y)) ||
-        (a === "drag" && visibility.park(position(s.toX, s.toY)))
+        a === "drag"
+          ? visibility.parkPath(
+              s.x == null ? last : position(s.x, s.y),
+              position(s.toX, s.toY),
+            )
+          : visibility.park(s.x == null ? last : position(s.x, s.y))
       ) {
         await delay(35);
         await check();
@@ -3086,6 +3377,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
       globalShortcut.isRegistered("Escape");
     if (escape) globalShortcut.unregister("Escape");
     let delivery;
+    const release = a === "drag" ? holdOnTop() : null;
     try {
       delivery = await nativeStep(
         cua,
@@ -3108,21 +3400,12 @@ async function execute(steps, localOnly, resolveStep, batch) {
       }
       throw error;
     } finally {
+      release?.();
       if (escape && token === epoch && (busy || voice)) watchEscape();
     }
     signal.throwIfAborted();
     if (pointerInput || a === "move") last = await cursor();
     signal.throwIfAborted();
-    cursorLabel(
-      s,
-      before.item,
-      s.x == null
-        ? last
-        : {
-            x: bounds.x + (bounds.width * (a === "drag" ? s.toX : s.x)) / 1000,
-            y: bounds.y + (bounds.height * (a === "drag" ? s.toY : s.y)) / 1000,
-          },
-    );
     if (
       localOnly &&
       a.includes("click") &&
@@ -3184,11 +3467,16 @@ function connect() {
       get store() {
         return taskStore();
       },
-      takeResume: () => {
+      // Only for the request it was made for. If that one was stopped before
+      // the agent began, the next request must not inherit its task.
+      takeResume: (text) => {
         const found = pendingResume;
         pendingResume = null;
-        return found && Date.now() - found.at < 120000 ? found.snapshot : null;
+        return found && String(text).includes(found.request)
+          ? found.snapshot
+          : null;
       },
+      onScreen: drawnOver,
     },
     platform: {
       os: process.platform,
@@ -3196,6 +3484,7 @@ function connect() {
     },
     needsScreen: () => guard.resultPending,
     model: modelSettings(config, providerEnv)[mode],
+    ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     speed: config.speed,
     selected: (model) => ui("model", model),
@@ -3362,7 +3651,7 @@ ipcMain.on("openDesktop", (event, view, draft) => {
 ipcMain.on("desktopReady", (event) => {
   if (desktop.owns(event)) desktop.loaded();
 });
-setupHandler("startTask", async (event, request) => {
+setupHandler("startTask", async (event, request, box) => {
   if (
     !desktop.focused() ||
     typeof request !== "string" ||
@@ -3379,8 +3668,14 @@ setupHandler("startTask", async (event, request) => {
   }
   // Hide before activating the bar, so focus and input can return to
   // the user's previous application through the normal release path.
+  if (request.trim()) await beginGlide(box, request).catch(() => endGlide());
   desktop.hide(true);
   await show();
+  if (glide) {
+    // The pill, still clear, sits above the box so it can fade in over it.
+    bar.moveTop();
+    glide.follow();
+  }
   if (request.trim()) await submit(null, request);
   else ui("startMic");
   return true;
@@ -3735,7 +4030,8 @@ function runWorkflow(input, voice) {
       // The bar can retain focus on Windows when no other window is open.
       // Pure labels use the same validated path as a direct overlay command.
       // Even one non-label step requires takeover checks from the start.
-      if (steps.every((step) => step.action === "label")) return act(steps);
+      if (steps.every((step) => step.action === "label"))
+        return act(steps, true);
       return runBatch(steps, false, resolveStep);
     },
   }).catch((error) => error.message);
@@ -3949,6 +4245,10 @@ function startBench(overrides = {}) {
     provider: () => provider(),
     model: () => modelSettings(config, providerEnv)[provider()] || null,
     stop: () => stop(),
+    // Tokens used so far by the running task, for the bench's spending cap.
+    tokens: () => journal.active?.tokens ?? 0,
+    // The Home window can open focused at launch and pause every task.
+    hideHome: () => desktop.hide(true),
   };
 }
 module.exports = { submit, startBench };
@@ -4088,6 +4388,7 @@ function mcpDesktop() {
   };
 }
 function cleanup() {
+  cleanShot?.close();
   cua.close();
   whisper?.stop();
   numbers.clear();
@@ -4219,8 +4520,11 @@ else
       () => barHit?.screenRects() ?? [bar.getBounds()],
       process.platform === "win32" ? excludeFromCapture : undefined,
     );
-    overlayPrivate = excludeFromCapture(overlay);
-    if (overlayPrivate && process.platform === "win32" && config.captureBar)
+    if (
+      excludeFromCapture(overlay) &&
+      process.platform === "win32" &&
+      config.captureBar
+    )
       overlay.setContentProtection(false);
     if (waylandOnly)
       bar.on("blur", () => {
@@ -4234,6 +4538,7 @@ else
       screen,
       method: hitMethod(process.platform, x11, region),
       region,
+      left: () => ui("pointerLeft"),
     });
     position();
     bar.webContents.on("did-finish-load", position);
@@ -4314,6 +4619,7 @@ else
         numberedEpoch === epoch
       )
         stop(tr("Display changed. Ask again."));
+      resetLayers();
       position();
     }
     watchDisplays(screen, displayChanged, { added: waylandOnly });

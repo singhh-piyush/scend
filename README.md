@@ -58,9 +58,10 @@ npm start
 ## Features
 
 - **Control apps.** Open Notepad, switch windows, press a shortcut or take a screenshot. [Built-in commands](docs/commands.md)
+- **Point and draw.** Ask `circle the export button` or `draw a rocket on my screen`. Drawings sit on top of your apps and never change your files. Ask Scend to clear them, or start a new request. Ask for a flowchart or a mock-up and it lays one out over whatever is open.
 - **Pick a target.** Type `show numbers`, then `click 2`. Check the highlighted control before choosing **Allow once**.
-- **Review actions.** In **Settings → Access**, choose **Ask for everything**, **Ask for risky actions** (default) or **Auto** on Windows. Scend blocks agent input while an approval card is open. Some actions always need approval. [Approval rules](SECURITY.md)
-- **Preview a task.** Turn on **Simulate actions** in **Settings → Advanced** to see the first proposed steps before Scend acts.
+- **Review actions.** In **Settings → Control**, choose **Ask for everything**, **Ask for risky actions** (default) or **Auto** on Windows. Scend blocks agent input while an approval card is open. Some actions always need approval. [Approval rules](SECURITY.md)
+- **Preview a task.** Turn on **Simulate actions** in **Settings → App → More** to see the first proposed steps before Scend acts.
 - **Repeat a task.** Save a [workflow](docs/commands.md#save-and-replay-a-workflow) and supply new values when you run it again.
 - **Connect a coding agent.** The local [MCP server](docs/mcp.md) asks before each screen observation and desktop action.
 
@@ -120,7 +121,7 @@ Exact built-in commands run locally. A hosted model can receive your request, sc
 
 Start with a [good first issue](https://github.com/singhh-piyush/scend/labels/good%20first%20issue) or read the [contributor guide](CONTRIBUTING.md). Bring questions and ideas to [Discussions](https://github.com/singhh-piyush/scend/discussions).
 
-Current priorities include KDE Plasma Wayland support, on-screen drawing and better local models.
+Current priorities include KDE Plasma Wayland support and better local models.
 
 ## Credits
 

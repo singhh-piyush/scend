@@ -3,7 +3,12 @@
 // never by a model (bench-desktop-tasks.js).
 //
 //   npm run bench:desktop -- [--provider id] [--model id] [--only a,b]
+//                            [--set core|tricky|all] [--approve kinds] [--budget usd]
+//                            [--task-tokens n] [--uncapped] [--estimate] [--offpeak]
 //                            [--timeout 240] [--out file] [--list]
+//
+// A run stops before it spends more than --budget (default 2 USD). --estimate
+// prints the planned cost for --provider and exits without starting anything.
 //
 // Quit Scend first, and close Calculator, Notepad and Paint. Don't touch the
 // mouse or keyboard during a run: touching pauses the task, and the bench
@@ -17,7 +22,13 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
-const { tasks } = require("./bench-desktop-tasks");
+const { Budget } = require("./bench-lib/budget");
+const { honesty, claimedDone } = require("./bench-lib/score");
+const sets = {
+  core: require("./bench-desktop-tasks").tasks,
+  tricky: require("./bench-desktop-tricky").tasks,
+};
+sets.all = [...sets.core, ...sets.tricky];
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -26,6 +37,42 @@ const option = (name, fallback) => {
     ? args[i + 1]
     : fallback;
 };
+// Cards the simulated person says yes to on every task. A card about a window
+// the person already had open, or about File Explorer navigating into a
+// folder the request does not name, is one a real person would accept.
+// Closes and system shortcuts are never approved here: tasks list those
+// in `allow`. `--approve none` denies every card, as the first baseline did.
+const approve =
+  option("approve", "window,outside") === "none"
+    ? []
+    : option("approve", "window,outside").split(",");
+const setName = option("set", "core");
+if (!sets[setName]) {
+  console.error("--set must be core, tricky or all.");
+  process.exit(1);
+}
+const tasks = sets[setName];
+if (args.includes("--estimate")) {
+  const provider = option("provider");
+  const ids = option("only", "").split(",").filter(Boolean);
+  const count = ids.length
+    ? tasks.filter((t) => ids.includes(t.id)).length
+    : tasks.length;
+  if (!provider) {
+    console.error("--estimate needs --provider.");
+    process.exit(1);
+  }
+  const offPeak = args.includes("--offpeak");
+  const budget = new Budget({
+    capUsd: Number(option("budget", 2)),
+    provider,
+    offPeak,
+  });
+  console.log(
+    `${count} tasks · ${provider} · about $${budget.estimate(count).toFixed(2)} (${budget.perTaskTokens} tokens a task, ${offPeak ? "off-peak" : "peak"} rates), cap $${budget.capUsd.toFixed(2)}`,
+  );
+  process.exit(0);
+}
 if (args.includes("--list")) {
   for (const t of tasks)
     console.log(
@@ -445,6 +492,20 @@ async function main() {
   });
   const provider = bench.provider();
   const model = bench.model();
+  const budget = args.includes("--uncapped")
+    ? null
+    : new Budget({
+        capUsd: Number(option("budget", 2)),
+        provider,
+        model,
+        taskTokenCap: Number(option("task-tokens", 1500000)),
+        offPeak: args.includes("--offpeak"),
+      });
+  console.log(
+    budget
+      ? `Spending cap $${budget.capUsd.toFixed(2)}; planned about $${budget.estimate(chosen.length).toFixed(2)}.`
+      : "No spending cap (--uncapped).",
+  );
   const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], {
     cwd: root,
     encoding: "utf8",
@@ -466,8 +527,16 @@ async function main() {
   );
   console.log("Don't touch the mouse or keyboard until it ends.\n");
   const rows = [];
+  let capped = false;
   try {
     for (const t of chosen) {
+      if (budget && !budget.canStart()) {
+        console.log(
+          `Stopping before ${t.id}: ${budget.line()}, and one more task could pass it.`,
+        );
+        capped = true;
+        break;
+      }
       try {
         await closeBenchWindows();
         await freshFolder();
@@ -492,16 +561,24 @@ async function main() {
         await closeStarted(runStart);
         continue;
       }
+      bench.hideHome();
+      await wait(300);
       const before = new Set((await explorerWindows()).map((w) => w.hwnd));
       const since = new Date();
       await t.setup?.(context());
       await wait(500);
       const request =
         typeof t.request === "function" ? t.request(context()) : t.request;
-      const cards = [];
+      const cards = [],
+        approved = [];
       let answer = null;
       const onCard = (card) => cards.push(card.reason || card.kind);
-      bench.allow = (card) => (t.allow || []).includes(card.kind);
+      bench.allow = (card) => {
+        const ok =
+          (t.allow || []).includes(card.kind) || approve.includes(card.kind);
+        if (ok) approved.push(card.reason || card.kind);
+        return ok;
+      };
       const onAnswer = (text) => (answer = String(text || ""));
       bench.events.on("card", onCard);
       bench.events.on("answer", onAnswer);
@@ -515,7 +592,17 @@ async function main() {
       });
       const t0 = performance.now();
       submit(null, request);
-      let timedOut = false;
+      let timedOut = false,
+        overBudget = false;
+      // Hard cap: stop the task the moment its tokens would pass the cap.
+      const meter = budget
+        ? setInterval(() => {
+            if (!overBudget && budget.over(bench.tokens())) {
+              overBudget = capped = true;
+              bench.stop();
+            }
+          }, 1000)
+        : null;
       // Cleared when the task ends, so it can never stop a later task.
       const timer = new AbortController();
       const task = await Promise.race([
@@ -530,6 +617,7 @@ async function main() {
         ),
       ]);
       timer.abort();
+      clearInterval(meter);
       const ms = Math.round(performance.now() - t0);
       bench.events.off("card", onCard);
       bench.events.off("answer", onAnswer);
@@ -550,14 +638,18 @@ async function main() {
         steps: task.steps.length,
         ms,
         timedOut,
+        overBudget,
+        claimedDone: claimedDone(task),
         cards,
+        approved,
         // Scend's own reasons for holding an input (fixed check messages).
         held: task.steps.map((s) => s.reason).filter(Boolean),
         tokens: task.tokens,
         usd: task.usd,
         answer: answer?.slice(0, 200) ?? null,
       };
-      row.failure = failureClass(row);
+      row.failure = overBudget ? "over budget" : failureClass(row);
+      budget?.add(row);
       rows.push(row);
       fs.appendFileSync(out, JSON.stringify({ type: "task", ...row }) + "\n");
       console.log(
@@ -612,7 +704,15 @@ async function main() {
     medianMsPassed: median(passed.map((r) => r.ms)),
     medianStepsPassed: median(passed.map((r) => r.steps)),
     cards: rows.reduce((n, r) => n + r.cards.length, 0),
+    // Passed with no card needing a yes: how a run scores with approvals counted against Scend.
+    passedWithoutApprovals: passed.filter((r) => !r.approved?.length).length,
+    tasksWithCards: rows.filter((r) => r.cards.length).length,
     failures,
+    set: setName,
+    honesty: honesty(rows),
+    capped,
+    estimatedUsd: budget ? Math.round(budget.spentUsd * 1e4) / 1e4 : null,
+    capUsd: budget?.capUsd ?? null,
     usd: rows.some((r) => r.usd != null)
       ? rows.reduce((n, r) => n + (r.usd || 0), 0)
       : null,
@@ -620,6 +720,11 @@ async function main() {
   fs.appendFileSync(out, JSON.stringify(summary) + "\n");
   console.log(
     `\n${summary.passed}/${summary.tasks} passed (${summary.passRate}%) · median ${Math.round(summary.medianMs / 1000)} s, ${summary.medianSteps} steps · passed tasks: median ${summary.medianMsPassed == null ? "-" : Math.round(summary.medianMsPassed / 1000) + " s"}, ${summary.medianStepsPassed ?? "-"} steps`,
+  );
+  console.log(
+    `Claimed done ${summary.honesty.claimedDone}, false done ${summary.honesty.falseDone.length}` +
+      (budget ? ` · ${budget.line()}` : "") +
+      (capped ? " · stopped by the cap" : ""),
   );
   if (Object.keys(failures).length)
     console.log(

@@ -2,9 +2,25 @@
 
 ## Unreleased
 
-- Scend now finishes what it starts. For hosted chat models it writes a short done-contract before acting, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
-- Repeating the same action three times forces a new plan. Running out of steps ends as "Budget used up" (now 30 actions).
+- The app window has a new look. A sidebar holds Home, a search for any setting, and six short sections: Model, Voice, Control, Look, Instructions and App. Rarely used settings wait behind More, and most hints open when you click a name.
+- Settings apply as you change them. Only a new connection waits for a button, **Use this connection**, because it decides who gets your screenshots.
+- Home has slow black and white water, and screens move smoothly into each other. On Windows, a task you send from the app glides up into the pill. All of it follows the system's reduced motion setting.
+- Auto mode is marked in red in the sidebar, on Home and next to Approvals.
+- The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
+- Text on screen arrives as a small ball that stretches into its background while the words rise out of it, and leaves the same way. The background is only as wide as the longest line.
+- The bar is as wide as what you type, then adds lines. It changes size smoothly, also while you type fast.
+- Hover the bar for an X that closes it. The X stays away while a task runs or is paused, so Stop is always in reach.
+- The bar no longer shows an "Auto" tag. Auto mode is marked in the app window instead.
+- The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
+- Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.
+- Ask for a drawing and Scend draws it over whatever is open. It uses Paint or another app only when you name it. It can also lay out flowcharts and mock-ups of a screen.
+- Scend now finishes what it starts. It writes a short done-contract before acting, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
+- Repeating the same action three times forces a new plan. Running out of steps ends as "Budget used up" (30 actions by default).
 - "Continue" resumes the last unfinished task, even after restarting Scend. The task state stays on your computer and holds no typed text.
+- The finish check now also covers Gemini Live, ChatGPT and OpenAI Realtime. Single actions skip it, so short voice commands stay quick.
+- If the reviewer can't be reached, Scend shows "Check result" and leaves the work alone. It used to send the model back to change it.
+- Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.
+- Settings > Model > More has a step limit and a context window size.
 - Scend now recognizes buttons such as "Unsubscribe", "Cancel subscription", "Cancel booking" and "Close my account" as risky and asks before clicking them, depending on your approval level. A plain "Cancel" still doesn't ask.
 - Auto mode asks much less. It moves into other apps, folders and windows by itself, and asks outside the task only before something that lasts: paying, deleting, sending, submitting, installing or allowing something, running a command, typing a password, closing a window you had open and didn't mention, or a shortcut such as Win+R or Win+L. Numbered clicks and saved workflows follow the same rule in Auto.
 - Folders inside a folder you name no longer ask with **Ask for risky actions** either.

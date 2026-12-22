@@ -1184,7 +1184,7 @@ test("Gemini routes an advertised native call and returns its name and updated i
   ws.open();
   await flush();
   assert.equal(
-    ws.sent[0].setup.tools[0].functionDeclarations[2].name,
+    ws.sent[0].setup.tools[0].functionDeclarations[3].name,
     "list_windows",
   );
   ws.message({ setupComplete: {} });

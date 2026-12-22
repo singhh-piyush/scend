@@ -557,8 +557,29 @@ function browserOptions(name, args) {
 // click on a token can be named on the approval card. Labels come from the
 // other app: they can add a question, never remove one.
 const labels = new WeakMap();
+// Where those elements are, in physical screen pixels, so a drawing can land
+// on one (drawing.js).
+const frames = new WeakMap();
+function elementFrame(signal, token) {
+  return frames.get(signal)?.get(token) ?? null;
+}
 function remember(signal, elements) {
   if (!Array.isArray(elements)) return;
+  const places = frames.get(signal) || new Map();
+  for (const e of elements.slice(0, 400)) {
+    const { x, y, w, h } = e?.frame || {};
+    if (
+      typeof e?.element_token === "string" &&
+      [x, y, w, h].every(Number.isFinite) &&
+      w > 0 &&
+      h > 0
+    ) {
+      places.delete(e.element_token);
+      places.set(e.element_token, { x, y, width: w, height: h });
+    }
+  }
+  while (places.size > 600) places.delete(places.keys().next().value);
+  frames.set(signal, places);
   const map = labels.get(signal) || new Map();
   for (const e of elements.slice(0, 400)) {
     const name = e?.label ?? e?.name;
@@ -715,5 +736,6 @@ module.exports = {
   nativeStep,
   launch,
   modelTool,
+  elementFrame,
   argumentError,
 };

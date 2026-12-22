@@ -11,6 +11,7 @@
 //    (hover shows a close button while no task runs).
 // The model writes this text. Text it reads on screen stays data: nothing
 // here is ever run or treated as an instruction.
+const { color, ink, textTone } = require("./ink");
 const MAX_BLOCKS = 3;
 const MAX_TEXT = 240;
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/;
@@ -66,6 +67,7 @@ function check(s) {
     !(Number.isFinite(s.size) && s.size >= SIZE.min && s.size <= SIZE.max)
   )
     throw Error(`Text size is ${SIZE.min} to ${SIZE.max}.`);
+  if (s.color != null) s.color = color(s.color);
   if (s.w != null && !inRange(s.w, 60))
     throw Error("Narration width is 60 to 1000.");
 }
@@ -112,6 +114,13 @@ function tone(grid, rect, previous) {
 
 const AGE = 2;
 // The part of the screen a block covers, in thousandths, for its tone.
+// The box's tone, kept readable under coloured text.
+function boxTone(grid, b) {
+  const shade = tone(grid, probe(b), b.tone);
+  return b.color && b.color !== "accent"
+    ? textTone(ink(b.color), shade)
+    : shade;
+}
 const probe = (b) => b.area || { x: b.x, y: b.y, w: b.w ?? 220, h: 60 };
 
 class Narration {
@@ -136,7 +145,7 @@ class Narration {
     const changed = [];
     if (!this.grid) return changed;
     for (const [id, b] of this.blocks) {
-      const shade = tone(this.grid, probe(b), b.tone);
+      const shade = boxTone(this.grid, b);
       if (shade === b.tone) continue;
       b.tone = shade;
       changed.push({ id, tone: shade });
@@ -230,7 +239,9 @@ class Narration {
     if (step.w != null) next.w = step.w;
     if (step.size != null) next.size = step.size;
     next.touched = this.task;
-    next.tone = tone(this.grid, probe(next));
+    if (step.color != null) next.color = step.color;
+    delete next.tone;
+    next.tone = boxTone(this.grid, next);
     this.blocks.set(id, next);
     const shade = next.tone;
     const verb = !block
@@ -252,6 +263,8 @@ class Narration {
         size: next.size,
         at: next.at,
         tone: shade,
+        ...(next.color &&
+          next.color !== "accent" && { color: ink(next.color) }),
       },
       result: `${verb} "${id}".` + this.showing(),
     };

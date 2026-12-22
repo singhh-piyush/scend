@@ -118,7 +118,7 @@ test("approval fits a small work area, centred without a pill", () => {
     width: 340,
     height: 200,
     up: false,
-    from: { x: 10, y: 0, width: 320, height: 34 },
+    from: { x: 75, y: 0, width: 190, height: 34 },
   });
 });
 

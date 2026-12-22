@@ -265,6 +265,9 @@ const actions = [
   "wait",
   ...require("./narrate").ACTIONS,
 ];
+// Drawing has a tool of its own (app/annotate.js) and is not offered here.
+const { annotateTool } = require("./annotate");
+const known = [...actions, "annotate"];
 const number = { type: "number", minimum: 0, maximum: 1000 };
 const maxSteps = 8;
 const tool = {
@@ -332,7 +335,7 @@ const narrateTool = {
   type: "function",
   name: "narrate",
   description:
-    "Show, change or remove a short text block on the user's screen, placed near what it is about. Use it whenever the user asks you to write, show, display or put text on the screen (rather than in an app), and to narrate what you are doing while you work. Text only, at most 3 blocks. Blocks stay on screen, also after the task, until you remove them or the person closes them. They never appear in your screenshots: each result lists the ids showing. Positions and width use 0 to 1000 on each axis.",
+    "Show, change or remove a short text block on the user's screen, placed near what it is about. A block that would cover other text moves to the nearest free spot, and the result says where it is. Use it whenever the user asks you to write, show, display or put text on the screen (rather than in an app), and to narrate what you are doing while you work. Text only, at most 3 blocks. Blocks stay on screen, also after the task, until you remove them or the person closes them. They never appear in your screenshots: each result lists the ids showing. Positions and width use 0 to 1000 on each axis.",
   parameters: {
     type: "object",
     required: ["op"],
@@ -350,12 +353,21 @@ const narrateTool = {
       text: { type: "string", description: "The words, up to 240 characters." },
       x: { ...number, description: "Left edge of the block." },
       y: { ...number, description: "Top edge of the block." },
-      w: { ...number, description: "Optional block width." },
+      w: {
+        ...number,
+        description:
+          "Optional: the widest the block may be. It is never wider than its words.",
+      },
       size: {
         type: "number",
         minimum: 12,
         maximum: 72,
         description: "Optional text size in pixels. Normal is 17.",
+      },
+      color: {
+        type: "string",
+        description:
+          "Optional text color: red, orange, yellow, green, blue, purple, white, black or #RRGGBB.",
       },
     },
   },
@@ -370,8 +382,9 @@ function validate(steps) {
   if (!Array.isArray(steps) || !steps.length || steps.length > maxSteps)
     throw Error(`Expected 1–${maxSteps} actions`);
   for (const s of steps) {
-    if (!s || !actions.includes(s.action)) throw Error("Unsupported action");
+    if (!s || !known.includes(s.action)) throw Error("Unsupported action");
     require("./narrate").check(s);
+    require("./annotate").check(s);
     const { action: a, x, y, w, h } = s;
     if (
       ["open", "type", "press", "label", "launch", "cua"].includes(a) &&
@@ -479,5 +492,7 @@ module.exports = {
   tool,
   narrateTool,
   narrateSteps,
+  annotateTool,
+  localTools: [tool, narrateTool, annotateTool],
   maxSteps,
 };
