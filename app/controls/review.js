@@ -489,7 +489,7 @@ function show(
       ready = false;
     const finish = (answer = false) => {
       if (pending !== panel) return;
-      const accepted = answer && ready && !signal.aborted && visible();
+      const accepted = ready && !signal.aborted && visible() ? answer : false;
       pending = null;
       ready = false;
       anchor?.off("move", reposition);
