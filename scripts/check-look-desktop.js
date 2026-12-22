@@ -270,7 +270,8 @@ async function run() {
     // A long answer over a page of text opens beside it, once.
     await inBar('input.value="";input.oninput()');
     const area = screen.getPrimaryDisplay().workArea;
-    const column = Math.round(area.width * 0.5);
+    // The runner is 1024 px wide: this leaves room for the narrowest answer.
+    const column = Math.round(area.width * 0.4);
     const page = new BrowserWindow({
       ...area,
       frame: false,
