@@ -1140,7 +1140,7 @@ const guard = new Guard({
   },
   clickPatch,
   cleanScreen,
-  // The app a right-click lands in, which need not be the one in front.
+  // The app a click lands in, which need not be the one in front.
   under: (step) =>
     process.platform === "win32"
       ? stepWindow(step, primary().bounds)?.app

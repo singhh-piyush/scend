@@ -430,6 +430,14 @@ test("a terminal command asks in Auto mode, whatever the model calls it", async 
     ["pwsh.exe", { action: "right_click", x: 500, y: 500 }, true],
     ["Code.exe", { action: "right_click", x: 500, y: 500 }, false],
     ["notepad.exe", { action: "right_click", x: 500, y: 500 }, false],
+    // The Run box and Explorer's other dialog boxes.
+    ["run", { action: "press", text: "enter" }, true],
+    ["run", { action: "press", text: "space", effect: "none" }, true],
+    ["run", { action: "type", text: "notepad\n" }, true],
+    ["run", { action: "click", x: 500, y: 500 }, true],
+    ["run", { action: "type", text: "notepad" }, false],
+    ["run", { action: "press", text: "tab" }, false],
+    ["explorer.exe", { action: "click", x: 500, y: 500 }, false],
   ]) {
     const name = app + " " + JSON.stringify(step);
     let kind;
@@ -440,7 +448,8 @@ test("a terminal command asks in Auto mode, whatever the model calls it", async 
         return false;
       },
     });
-    guard.front = () => app && { id: app };
+    guard.front = () =>
+      app && (app === "run" ? { id: "explorer.exe", box: true } : { id: app });
     await guard.observe("before");
     const sent = guard.before(step, noop);
     if (ask) await assert.rejects(sent, /cancelled/, name);

@@ -463,11 +463,8 @@ class Guard {
     }
     const level = this.level;
     const command =
-      ["press", "type", "right_click"].includes(step.action) &&
-      runsCommand(
-        step,
-        (step.action === "right_click" && this.under(step)) || this.front(),
-      );
+      (click || ["press", "type"].includes(step.action)) &&
+      runsCommand(step, (click && this.under(step)) || this.front());
     const review =
       command ||
       needsReview(step) ||

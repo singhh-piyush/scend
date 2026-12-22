@@ -152,8 +152,8 @@ function cuaRunsCommand(tool, args = {}, appOf) {
     ? { action: "type", text: String(args.text ?? args.value ?? "") }
     : ["press_key", "hotkey"].includes(tool)
       ? { action: "press", text: chord(args.keys ?? args.key) }
-      : tool === "right_click"
-        ? { action: "right_click" }
+      : ["click", "double_click", "right_click"].includes(tool)
+        ? { action: tool }
         : null;
   return !!step && runsCommand(step, appOf(args));
 }
