@@ -278,7 +278,7 @@ app
         model: "#setupGroups button",
         voice: "#typeOnly",
         approvals: "#setupNext",
-        home: "#navSettings",
+        home: "#homeModel",
         provider: "#provider",
       }[name];
       if (target) await capturePointing(desktop, name, target);
@@ -366,12 +366,14 @@ app
     const full = desktop.getContentSize();
     desktop.setContentSize(360, 480);
     await check(
-      'innerWidth<=361 && $("ask").scrollWidth<=$("ask").clientWidth && $("sidebar").scrollWidth<=$("sidebar").clientWidth',
+      'innerWidth<=361 && $("ask").scrollWidth<=$("ask").clientWidth && $("navigation").scrollWidth<=$("navigation").clientWidth',
     );
-    await run('$("navSettings").click()');
-    await check(
-      '!$("overview").hidden && $("categories").scrollWidth<=$("categories").clientWidth',
-    );
+    for (const tab of ["Voice", "Access", "Instructions", "Advanced"]) {
+      await run(`$("tab${tab}").click()`);
+      await check(
+        `!$("settings").hidden && page==="${tab}" && $("sections").scrollWidth<=$("sections").clientWidth`,
+      );
+    }
     await run('openSettings(null,false,"Appearance")');
     await run('$("theme").value="light"; $("theme").onchange()');
     await check(
@@ -393,14 +395,14 @@ app
     for (const value of ["everything", "risky"]) {
       await run('$("homeReview").click()');
       await check(
-        '!$("settings").hidden && page==="Access" && !$("save").disabled',
+        '!$("settings").hidden && page==="Access" && $("settingsActions").hidden',
       );
-      await run('$("reviewMode").value="' + value + '";save()');
-      await check(
-        '!$("home").hidden && !prefs.configured && prefs.reviewMode==="' +
-          value +
-          '"',
+      // Settings apply as they change, with nothing to press.
+      await run(
+        '$("reviewMode").value="' + value + '";$("reviewMode").onchange()',
       );
+      await check('!prefs.configured && prefs.reviewMode==="' + value + '"');
+      await run('$("navHome").click()');
     }
     await run('$("task").value="label Hello";$("ask").requestSubmit()');
     run = onBar;
@@ -413,7 +415,7 @@ app
     await preview("session");
     assert(
       await run(
-        '$("tasks").textContent.includes("Done") && !$("tasks").textContent.includes("Hello")',
+        '$("tasks").querySelector(".complete") && !$("tasks").textContent.includes("Hello")',
       ),
     );
     await run('$("task").value="What is this?";$("ask").requestSubmit()');
@@ -422,8 +424,15 @@ app
     );
     await run('$("navHome").click()');
     await check('$("task").value==="What is this?"');
-    await run('$("navSettings").click()');
-    await check('!$("overview").hidden && $("home").hidden');
+    // Find shows the matching rows from every section.
+    await run('$("tabFind").click()');
+    await check('page==="Find" && document.activeElement===$("findText")');
+    await run('$("findText").value="mouse";$("findText").oninput()');
+    await check(
+      '$("pointerMode").offsetWidth>0 && !$("theme").offsetWidth && $("findNone").hidden',
+    );
+    await run('$("findText").value="zzz";$("findText").oninput()');
+    await check('!$("findNone").hidden && !$("pointerMode").offsetWidth');
     await preview("settings");
     await run("openSettings()");
     await run('$("provider").value="gemini";loadProvider()');
@@ -540,17 +549,13 @@ app
         `$("reviewMode").querySelector('option[value="auto"]').disabled && $("riskHint").textContent.includes("Not available on Linux yet")`,
       );
     } else {
-      // Turning Auto mode on shows its warning; it isn't saved here.
+      // Auto mode is chosen for one model, so it isn't kept without one.
       await run(
-        '$("reviewMode").value="auto";$("reviewMode").dispatchEvent(new Event("change"))',
+        '$("reviewMode").value="auto";$("reviewMode").dispatchEvent(new Event("change"));saving',
       );
       await check(
-        '$("autoHint").offsetHeight > 0 && $("autoHint").textContent.length > 10',
+        '$("reviewMode").value==="risky" && prefs.reviewMode==="risky" && $("autoHint").hidden',
       );
-      await run(
-        '$("reviewMode").value="risky";$("reviewMode").dispatchEvent(new Event("change"))',
-      );
-      await check('$("autoHint").hidden');
     }
     await run('$("tabAdvanced").click()');
     const { screen } = require("electron");
@@ -570,7 +575,7 @@ app
       await run('$("sections").scrollTop = $("sections").scrollHeight');
       assert(
         await run(
-          '$("sections").scrollTop > 0 && $("save").getBoundingClientRect().bottom <= innerHeight',
+          '$("sections").scrollTop > 0 && $("sections").getBoundingClientRect().bottom <= innerHeight',
         ),
       );
     } finally {
@@ -632,7 +637,7 @@ app
           affinity(desktop.getNativeWindowHandle().readBigUInt64LE(), value),
         );
         assert.equal(value[0], 0x11);
-        // Recordings mode covers the cursor labels too.
+        // Recordings mode covers the screen marks too.
         const labels = BrowserWindow.getAllWindows().find((w) =>
           w.webContents.getURL().endsWith("overlay.html"),
         );
@@ -674,6 +679,13 @@ app
       assert.equal(
         await run('scend.invoke("settings").then(p=>p.cuaTheme)'),
         theme,
+      );
+    }
+    for (const accent of ["blue", "none", "pink"]) {
+      await run(`$("accent").value="${accent}"; $("accent").onchange()`);
+      assert.equal(
+        await run('scend.invoke("settings").then(p=>p.cursorAccent)'),
+        accent,
       );
     }
     for (const enabled of [false, true]) {
@@ -720,7 +732,7 @@ app
       await run("openSettings()");
       assert.equal(await run('$("startAtLogin").disabled'), true);
       assert.match(await run('$("loginError").textContent'), /autostart/);
-      await run('$("back").click()');
+      await run('$("navHome").click()');
       fs.rmSync(blocking);
       const healed = await run('scend.invoke("settings")');
       assert.equal(healed.startAtLoginError, "");
@@ -1265,7 +1277,7 @@ app
     assert(!overlay.isVisible());
     assert.equal(bar.getBounds().width, 560);
     await check(
-      'bar.offsetWidth===320 && bar.offsetHeight===34 && $("activity").inert && document.activeElement===input',
+      'Math.abs(bar.offsetWidth-$("command").offsetWidth)<=1 && bar.offsetHeight===34 && $("activity").inert && document.activeElement===input',
     );
     await check(
       '["#prompt","#go"].every(selector=>{const r=document.querySelector(selector).getBoundingClientRect(),p=bar.getBoundingClientRect();return r.left>=p.left+5 && r.right<=p.right-5 && r.bottom<=p.bottom-4 && r.top>=p.top+4})',
@@ -1335,7 +1347,9 @@ app
       ),
     );
     await run('input.value="";input.oninput()');
-    await check("bar.offsetWidth === 320 && bar.offsetHeight === 34");
+    await check(
+      'Math.abs(bar.offsetWidth-$("command").offsetWidth)<=1 && bar.offsetHeight === 34',
+    );
     await run(
       'input.value="label PromptReady";input.oninput();input.dispatchEvent(new KeyboardEvent("keydown", {key:"Enter",cancelable:true}))',
     );
@@ -1362,7 +1376,7 @@ app
       'document.dispatchEvent(new KeyboardEvent("keydown",{ctrlKey:true,key:","}))',
     );
     run = onDesktop;
-    await check('!$("overview").hidden');
+    await check('!$("settings").hidden && $("home").hidden');
     await run("home()");
     await wait(150);
     const richReply =
@@ -1401,7 +1415,7 @@ app
     invokeBar();
     await check("document.activeElement===input");
     await check(
-      'bar.offsetWidth === 320 && bar.offsetHeight === 34 && !$("settings") && document.activeElement===input',
+      'Math.abs(bar.offsetWidth-$("command").offsetWidth)<=1 && bar.offsetHeight === 34 && !$("settings") && document.activeElement===input',
     );
     console.log(
       "Compact input, hidden idle, Home replies and settings round trip passed",
@@ -1601,13 +1615,14 @@ app
     }
     // Use real settings IPC in this isolated profile. No custom server is contacted.
     run = onDesktop;
-    await run("openSettings()");
+    await run('$("task").value="";openSettings()');
     await run('$("provider").value="custom";loadProvider()');
     await run(
       '$("model").value="@org/vision+local";$("autoListen").checked=true;save(false)',
     );
+    // Settings stay open, and the button goes once the connection is in use.
     await check(
-      '$("settings").hidden && $("homeModel").textContent.includes("@org/vision+local")',
+      '!$("settings").hidden && $("settingsActions").hidden && $("homeModel").textContent.includes("@org/vision+local")',
     );
     await run("openSettings()");
     await check('$("autoListen").checked && $("key").disabled');
@@ -1635,7 +1650,32 @@ app
       ),
     );
     assert.equal(await run('$("baseUrl").value'), "http://127.0.0.1:8081/v1");
-    await run('$("back").click()');
+    // Looking at another provider changes nothing until its button is used.
+    await run('$("provider").value="gemini";$("provider").onchange()');
+    await check('!$("settingsActions").hidden && !$("save").disabled');
+    await run('$("tabVoice").click()');
+    await check(
+      'selected()==="custom" && $("settingsActions").hidden && prefs.provider==="custom"',
+    );
+    await run(
+      '$("tabInstructions").click();$("preferences").value="Be brief.";$("navHome").click()',
+    );
+    await check('prefs.preferences==="Be brief."');
+    assert.equal(
+      await run('scend.invoke("settings").then(p=>p.preferences+p.provider)'),
+      "Be brief.custom",
+    );
+    if (process.platform !== "linux") {
+      await run('goTo("Access")');
+      await check('page==="Access" && !$("reviewMode").disabled');
+      await run('$("reviewMode").value="auto";$("reviewMode").onchange()');
+      await check(
+        'prefs.reviewMode==="auto" && $("autoHint").offsetHeight > 0',
+      );
+      await run('$("reviewMode").value="risky";$("reviewMode").onchange()');
+      await check('prefs.reviewMode==="risky" && $("autoHint").hidden');
+      await run('$("navHome").click()');
+    }
     console.log(
       "Custom gateway validation, credential isolation and keyless save passed",
     );
@@ -1733,11 +1773,7 @@ app
           driver.physicalCursor = () => screen.dipToScreenPoint(point);
         }
         let clicks = 0;
-        // Cua draws the cursor. Scend's overlay shows only the action label,
-        // and only where the overlay is kept out of screen captures.
-        const labelled =
-          process.platform === "win32" &&
-          Number(require("node:os").release().split(".")[2]) >= 19041;
+        // Cua draws the cursor. Scend's overlay stays out of it.
         const marks = [];
         const sendMark = overlay.webContents.send;
         overlay.webContents.send = function (channel, data, ...rest) {
@@ -1746,20 +1782,14 @@ app
         };
         driver.move = assert.fail;
         driver.click = () => {
-          assert(labelled || !overlay.isVisible());
+          assert(!overlay.isVisible());
           clicks++;
         };
         await run('message=""');
         await send("click");
         await check("!busy && message===wording.done");
         assert.equal(clicks, 1);
-        if (labelled) {
-          assert.equal(marks.length, 1);
-          assert.equal(marks[0].action, "cursor");
-          assert.match(marks[0].text, /^Click\b/);
-          // The overlay leaves with the label.
-          for (let i = 0; i < 160 && overlay.isVisible(); i++) await wait(25);
-        } else assert.deepEqual(marks, []);
+        assert.deepEqual(marks, []);
         assert(!overlay.isVisible());
         await onDesktop('scend.invoke("showCursor", false)');
         assert(!overlay.isVisible());
@@ -2024,11 +2054,11 @@ app
     console.log("Synthetic capture, crop and recording passed");
     // Quit is available in the app sidebar.
     await run('openSettings().then(() => tabs("Model"))');
-    assert.equal(await run('$("quit").textContent'), "Scend 종료");
+    assert.equal(await run('$("quit").textContent.trim()'), "Scend 종료");
     assert.equal(
       await run(`(() => {
         const quit = $("quit").getBoundingClientRect();
-        return quit.width > 0 && quit.right <= $("settings").getBoundingClientRect().right &&
+        return quit.width > 0 && quit.right <= $("sidebar").getBoundingClientRect().right &&
           $("sections").scrollWidth <= $("sections").clientWidth;
       })()`),
       true,

@@ -69,7 +69,6 @@ module.exports = async function recordBar({
     await sample("listening", "voice=audioReady=true;motion.volume(.45)");
     await sample("thinking", "voice=audioReady=false;busy=true", 1100);
     await sample("working", 'progress={action:"click"}');
-    await sample("auto", 'prefs.reviewMode="auto"');
     await sample("drawing", 'progress={action:"line"}', 940);
     await sample("paused", "busy=false;paused=true;progress=null", 1100);
     await run("paused=false;busy=true;refresh()");
@@ -150,7 +149,7 @@ module.exports = async function recordBar({
     await wait(620);
     assert.equal(screen.getDisplayMatching(bar.getBounds()).id, other.id);
     await check(
-      "bar.offsetWidth===320 && bar.offsetHeight===34 && Math.abs(bar.getBoundingClientRect().left+160-innerWidth/2)<2",
+      'Math.abs(bar.offsetWidth-$("command").offsetWidth)<=1 && bar.offsetHeight===34 && Math.abs(bar.getBoundingClientRect().left+bar.offsetWidth/2-innerWidth/2)<2',
     );
     console.log(
       "Moved the input to a second display",
@@ -159,7 +158,7 @@ module.exports = async function recordBar({
     bar.setPosition(here.x, here.y);
     await wait(620);
     await check(
-      "bar.offsetWidth===320 && Math.abs(bar.getBoundingClientRect().left+160-innerWidth/2)<2",
+      'Math.abs(bar.offsetWidth-$("command").offsetWidth)<=1 && Math.abs(bar.getBoundingClientRect().left+bar.offsetWidth/2-innerWidth/2)<2',
     );
   }
 };

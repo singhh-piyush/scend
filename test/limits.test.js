@@ -30,6 +30,16 @@ test("Settings save only listed limits and keep them when not shown", () => {
   assert.equal(next.stepLimit, 60);
   next = saveOptions(next, { ...base, stepLimit: 0 });
   assert.equal("stepLimit" in next, false);
+  // The caps of the automatic limit are the person's to change.
+  next = saveOptions(next, { ...base, autoSteps: 240, autoTokens: 1000000 });
+  let used = limits(next, "deepseek", "x");
+  assert.deepEqual([used.maxSteps, used.maxTokens], [240, 1000000]);
+  next = saveOptions(next, { ...base, stepLimit: 30 });
+  assert.equal(next.autoSteps, 240, "kept while a fixed limit is chosen");
+  assert.equal(limits(next, "deepseek", "x").maxSteps, undefined);
+  next = saveOptions(next, { ...base, stepLimit: 0, autoSteps: 7 });
+  used = limits(next, "deepseek", "x");
+  assert.deepEqual([used.maxSteps, used.maxTokens], [120, 1000000]);
 });
 
 test("a full context drops the oldest rounds and keeps request and results paired", () => {

@@ -25,7 +25,7 @@ const planTool = {
   type: "function",
   name: "plan",
   description:
-    "Write the done-contract before you act, then keep your todo list current. conditions: 1-6 short, checkable facts that must be true when the task is done (for a drawing, name its parts, such as a yellow circle with rays for a sun). Give file (an absolute path) when a file must exist. They are fixed after the first call. todo: the remaining steps, newest plan; call again to rewrite it.",
+    "Write the done-contract in the same reply as your first action, then keep your todo list current. conditions: 1-6 short, checkable facts that must be true when the task is done (for a drawing, name its parts, such as a yellow circle with rays for a sun). Give file (an absolute path) when a file must exist. They are fixed after the first call. todo: the remaining steps, newest plan; call again to rewrite it.",
   parameters: {
     type: "object",
     required: ["conditions"],
@@ -59,7 +59,7 @@ const planTool = {
   },
 };
 
-const guide = `Finish what you start. Before your first action, call plan with 1-6 checkable done-conditions and a short todo list. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
+const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
 
 const clip = (value, n) =>
   typeof value === "string"
@@ -115,7 +115,7 @@ function riskOf(name, isRead) {
 
 // What the model is told when its steps did not run, or did not finish.
 const planFirst =
-  "Nothing ran. Call plan first with 1-6 checkable done-conditions and a short todo, then act.";
+  "Nothing ran. This takes more than one action, so call plan with 1-6 checkable done-conditions and a short todo, in the same reply as the action.";
 const replan =
   "Nothing ran. That exact action was tried " +
   REPEATS +
@@ -276,7 +276,10 @@ class TaskState {
       this.contract.forEach((c, i) =>
         lines.push(" " + (i + 1) + ". [" + (c.met ? "x" : " ") + "] " + c.text),
       );
-    } else lines.push("No contract yet: call plan before acting.");
+    } else
+      lines.push(
+        "No contract yet: call plan with your next action if the task takes more than one.",
+      );
     if (this.todo.length) {
       lines.push("Todo:");
       this.todo.forEach((t) => lines.push(" - " + t));
