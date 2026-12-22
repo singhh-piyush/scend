@@ -461,3 +461,12 @@ test("a window counts by its title only for an exact path or file name, in File 
     false,
   );
 });
+
+test("Explorer's dialog boxes, such as Run, are told from its windows", () => {
+  const { withBox } = require("../app/controls/front");
+  const explorer = { id: "Explorer.EXE", name: "Explorer", pid: 4 };
+  assert.equal(withBox(explorer, "#32770").box, true);
+  assert.equal(withBox(explorer, "CabinetWClass").box, undefined);
+  assert.equal(withBox({ id: "notepad.exe" }, "#32770").box, undefined);
+  assert.equal(withBox(null, "#32770"), null);
+});

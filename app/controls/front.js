@@ -51,7 +51,8 @@ function windows() {
   };
   const read = () => {
     const window = active();
-    return shell(window) || ownerOf(window);
+    const name = classOf(window);
+    return shellPart(name) || withBox(ownerOf(window), name);
   };
   // Physical screen pixels. GA_ROOT (2): the top-level window, not a child.
   const className = user.func(
@@ -59,14 +60,15 @@ function windows() {
   );
   // Explorer also draws the taskbar and the desktop. Name them, so a click
   // there is not taken for a File Explorer window.
-  const shell = (window) => {
+  const classOf = (window) => {
     const name = new Uint16Array(64);
     const n = window ? className(window, name, 64) : 0;
-    return shellPart(String.fromCharCode(...name.subarray(0, n)));
+    return String.fromCharCode(...name.subarray(0, n));
   };
   read.at = (x, y) => {
     const window = root(at({ x, y }), 2);
-    return shell(window) || ownerOf(window);
+    const name = classOf(window);
+    return shellPart(name) || withBox(ownerOf(window), name);
   };
   read.pid = named;
   // A window by its handle as a number (Cua's window_id on Windows).
@@ -119,7 +121,8 @@ function windows() {
   };
   read.info = (id) => {
     if (!id || !valid(id)) return null;
-    const app = shellPart(text(classById, id, 64)) || read.window(id);
+    const name = text(classById, id, 64);
+    const app = shellPart(name) || withBox(read.window(id), name);
     return { hwnd: Number(id), app, title: text(textById, id, 256) };
   };
   read.frontId = () => Number(foregroundId()) || 0;
@@ -170,6 +173,16 @@ function shellPart(className) {
     return { id: "desktop", name: "Desktop" };
   return null;
 }
+// Explorer's dialog boxes. The Run box is one, and its title depends on the
+// language of Windows, so all of them count as a place that runs a program.
+// Windows names the class of its standard dialog box by this number.
+const DIALOG = "#" + 32770;
+function withBox(app, className) {
+  return app && className === DIALOG && /^explorer(?:\.exe)?$/i.test(app.id)
+    ? { ...app, box: true }
+    : app;
+}
+const boxed = (app) => (app?.box ? { box: true } : {});
 // The frame Windows draws around Store apps. It is not the app.
 function frameHost(app) {
   return /^applicationframehost(?:\.exe)?$/i.test(app?.id || "");
@@ -185,7 +198,7 @@ function readFront(platform = process.platform) {
 }
 function frontApp(platform = process.platform) {
   const app = readFront(platform);
-  return app?.id ? { id: app.id, name: app.name } : null;
+  return app?.id ? { id: app.id, name: app.name, ...boxed(app) } : null;
 }
 // The app that owns the top-level window at a physical screen point, and the
 // app a process id belongs to. Windows only; elsewhere undefined (unknown).
@@ -237,7 +250,12 @@ function windowInfo(id) {
     const info = r.info(id);
     if (!info) return null;
     const app = info.app?.id
-      ? { id: info.app.id, name: info.app.name, pid: info.app.pid }
+      ? {
+          id: info.app.id,
+          name: info.app.name,
+          pid: info.app.pid,
+          ...boxed(info.app),
+        }
       : null;
     return { hwnd: info.hwnd, app, title: info.title };
   } catch {
@@ -352,6 +370,7 @@ module.exports = {
   frameHost,
   appOfWindow,
   windowInfo,
+  withBox,
   frontWindow,
   windowAt,
   topWindows,
