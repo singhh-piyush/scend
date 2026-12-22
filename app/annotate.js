@@ -516,6 +516,7 @@ const words = (text) =>
 function findWords(list, wanted, width, height) {
   const goal = words(wanted);
   if (!goal || !list?.length) return [];
+  const parts = goal.split(" ");
   const found = [];
   let line = [];
   const search = () => {
@@ -550,7 +551,9 @@ function findWords(list, wanted, width, height) {
   };
   for (const word of list) {
     const text = words(word.text);
-    if (text && word.confidence >= 0.5) line.push({ text, rect: word.rect });
+    // An unsure reading of exactly a word that is looked for is good enough.
+    if (text && word.confidence >= (parts.includes(text) ? 0.25 : 0.5))
+      line.push({ text, rect: word.rect });
     if (word.flags & 2) search();
   }
   search();
@@ -572,6 +575,8 @@ function choose(boxes, hint) {
 
 const loose = (m) =>
   POINTING.has(m.kind) && !m.part && (!m.label || m.until === "next_action");
+// A mark about something in an app, not on a picture Scend drew.
+const onApp = (m) => !m.part && (POINTING.has(m.kind) || !!m.anchor);
 
 class Annotations {
   constructor() {
@@ -594,10 +599,21 @@ class Annotations {
     return this.drop((m) => m.own);
   }
   // Scend is about to click, type or scroll. A bare "look here" is old news
-  // then, and so is what Scend pointed at by itself. Pictures, words and the
-  // pointers on a picture stay.
-  acting() {
-    return this.drop((m) => m.own || loose(m));
+  // then, and so is what Scend pointed at by itself. Labels on an app go too
+  // once Scend works on a later request, or scrolls what they are on away.
+  // Pictures and what is on them stay.
+  acting(scrolls = false) {
+    return this.drop(
+      (m) =>
+        m.own ||
+        loose(m) ||
+        (onApp(m) && (scrolls || m.request < this.requests)),
+    );
+  }
+  // Scend points at something new by itself. Labels on apps from earlier
+  // requests make way.
+  outdated() {
+    return this.drop((m) => onApp(m) && m.request < this.requests);
   }
   // The picture a place is on, newest first. `box` is in thousandths.
   under(box, display) {
@@ -774,7 +790,7 @@ const down = {
 const about = {
   type: "object",
   description:
-    "What it is about. Give box, the edges of the button, icon, field, row or picture, and text too when it has words on it or a name such as Undo. Or element, an element_token from get_window_state. x,y is for an empty place, and x,y,w,h for the place of a sketch, diagram or mockup.",
+    "What it is about. Give box, the edges of the button, icon, field, row or picture. Always give text too when it has words on it: copy the exact words from the screen, not your label. Scend finds those words and puts the mark on them, so it lands right even when the box is a little off. For an icon, text is its name, such as Undo. Or element, an element_token from get_window_state. x,y is for an empty place, and x,y,w,h for the place of a sketch, diagram or mockup.",
   properties: {
     text: { type: "string" },
     element: { type: "string" },
@@ -805,7 +821,7 @@ const annotateTool = {
   type: "function",
   name: "annotate",
   description:
-    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks you to show, point, circle, mark or draw, and on your own as your instructions say. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Nothing may overlap by accident: give each picture its own part of the screen, away from what is already drawn there and from what the user is looking at. A picture that would cover another drawing or text moves to free space, smaller if it must, and the result says so. Marks never appear in your screenshots, and that is normal: the result says where each one landed. What the user asked for stays on screen until they close it or ask you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
+    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks you to show, point, circle, mark or draw, and on your own as your instructions say. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Nothing may overlap by accident: give each picture its own part of the screen, away from what is already drawn there and from what the user is looking at. A picture that would cover another drawing or text moves to free space, smaller if it must, and the result says so. Marks never appear in your screenshots, and that is normal: the result says where each one landed. Drawings the user asked for stay on screen until they close them or ask you to remove them, so add to what is there and never clear it to start again. Marks on something in an app go when you scroll, and when you act on a later request. Positions are 0 to 1000 on each axis.",
   parameters: {
     type: "object",
     required: ["unit", "marks", "done"],
@@ -1010,6 +1026,7 @@ module.exports = {
   findWords,
   ink,
   loose,
+  onApp,
   paint,
   textTone,
   COLORS,

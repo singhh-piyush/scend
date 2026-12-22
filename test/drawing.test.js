@@ -481,6 +481,20 @@ test("what Scend pointed at by itself goes with the next request", async () => {
   // Also when Scend starts to click or type.
   d.drawing.acting();
   assert.deepEqual(ids(), ["asked"]);
+  // The next thing Scend points at by itself takes the place of old labels.
+  request = "what is this?";
+  d.drawing.begin();
+  assert.deepEqual(ids(), ["asked"]);
+  await d.run({ ...arrow, id: "new" });
+  assert.deepEqual(ids(), ["new"]);
+  // So does a note Scend wrote on a window by itself.
+  const save = desktop({
+    request: () => request,
+    controls: () => [control("Save", 100, 200)],
+  });
+  await save.run({ kind: "text", id: "n", text: "Here", target: "Save" });
+  save.drawing.begin();
+  assert.equal(save.drawing.size, 0);
 });
 
 test("pixels given for an empty field are put right by its frame", async () => {
@@ -620,4 +634,105 @@ test("the name above a field does not take the frame from the field", async () =
     d.run({ kind: "highlight", target: { box: [500, 1, 300, 9] } }),
     /left, top, right, bottom/,
   );
+});
+
+// Words at places in thousandths of the screen, read in any part of it.
+const page = (list, more) => ({
+  words: async (r) => ({
+    words: list
+      .filter(
+        ([, x, y]) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h,
+      )
+      .map(([text, x, y]) => ({
+        text,
+        confidence: 0.95,
+        rect: {
+          left: x - r.x,
+          top: y - r.y,
+          right: x - r.x + 30,
+          bottom: y - r.y + 16,
+        },
+        flags: 2,
+      })),
+    width: r.w,
+    height: r.h,
+  }),
+  ...more,
+});
+const blank = icons([5000, 5000]);
+
+test("a box that is a line or some words off moves to the words", async () => {
+  const d = desktop(page([["Episodes", 300, 500]], blank));
+  for (const [dx, dy] of [
+    [30, 8],
+    [0, -26],
+    [-30, 24],
+  ]) {
+    const box = [297 + dx, 497 + dy, 333 + dx, 519 + dy];
+    await d.run({ kind: "highlight", target: { text: "Episodes", box } });
+    assert.deepEqual(d.drawn().at(-1).box, {
+      x: 600,
+      y: 500,
+      width: 60,
+      height: 16,
+    });
+  }
+  // A row that missed its words by a little moves until it has them.
+  const row = { text: "Episodes", box: [310, 505, 800, 535] };
+  await d.run({ kind: "highlight", target: row });
+  assert.deepEqual(d.drawn().at(-1).box, {
+    x: 600,
+    y: 500,
+    width: 980,
+    height: 30,
+  });
+});
+
+test("several words that are on the screen once win over a far place", async () => {
+  const d = desktop({
+    ...blank,
+    words: async (r) => ({
+      words:
+        r.w < 1000
+          ? []
+          : [
+              { ...word("Danny", 700, 200, false), confidence: 0.3 },
+              word("Elfman", 765, 200),
+            ],
+      width: 1000,
+      height: 1000,
+    }),
+  });
+  await d.run({
+    kind: "arrow",
+    target: { text: "Danny Elfman", x: 200, y: 800 },
+  });
+  assert.equal(d.drawn()[0].box.x, 1400);
+});
+
+test("a place on words without saying which is sent back once", async () => {
+  const d = desktop(page([["Awards", 300, 500]], blank));
+  const mark = (id, more) => ({
+    kind: "highlight",
+    id,
+    label: "Look",
+    target: { box: [295, 495, 335, 520], ...more },
+  });
+  const step = {
+    action: "annotate",
+    marks: [
+      mark("a"),
+      mark("b", { text: "Episodes" }),
+      mark("c", { text: "Awards" }),
+    ],
+  };
+  const said = await d.drawing.apply(step);
+  assert.match(said, /"a" was not drawn: there are words at that place/);
+  assert.match(said, /"b" was not drawn: "Episodes" is not at that place/);
+  assert.deepEqual(names(d), ["c"]);
+  assert.equal(step.drawn, false, "so the model goes on");
+  await d.run(mark("a"));
+  assert.equal(d.drawing.size, 2, "the second time it is taken as it is");
+  d.drawing.begin();
+  await assert.rejects(d.run(mark("a")), /not drawn/);
 });

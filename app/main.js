@@ -190,6 +190,9 @@ const tr = (text, values) => translate(locale, text, values);
 let visibility;
 const provider = () =>
   config.provider || availableKey(config, providerEnv) || "chatgpt";
+// A custom connection is another service when its address changes.
+const serviceOf = (name) =>
+  name === "custom" ? "custom " + config.customBaseUrl : name;
 let auth;
 async function account(login) {
   auth?.close("Sign-in cancelled.");
@@ -433,6 +436,7 @@ journal.onEnd = (task) => {
       status: task.status,
       steps: task.steps,
       answer: lastAnswer,
+      provider: serviceOf(task.provider),
     });
   lastAnswer = "";
   benchRun?.emit("task", task);
@@ -2832,7 +2836,7 @@ const drawing = new Drawing({
   // The person's own words, without what Scend adds to them.
   request: () =>
     String(resumedGoal || goal).split(
-      /\n\n(?:Text Scend is showing|Drawn on the user's screen)/,
+      /\n\n(?:Text Scend is showing|Drawn on the user's screen|The previous task in this session)/,
     )[0],
   removeText(ids) {
     const gone = ids
@@ -2961,9 +2965,14 @@ function textFollows() {
 }
 pillAnchor.on("resize", textFollows);
 // The model can't see narration in its screenshots, so each request says
-// what is showing.
-function withScreenText(input) {
-  return [input, narrator.describe(), drawing.describe()]
+// what is showing. It also hears of a last task it has no record of.
+function withScreenText(input, fresh = false, resumed = false) {
+  return [
+    input,
+    narrator.describe(),
+    drawing.describe(),
+    !resumed && memory.background(serviceOf(provider()), fresh),
+  ]
     .filter(Boolean)
     .join("\n\n");
 }
@@ -3207,7 +3216,7 @@ async function executeBound(steps, batch, signal, target) {
       signal.throwIfAborted();
       await workspace.confirmTarget(cua, target, signal);
       signal.throwIfAborted();
-      if (!readTool(toolName(step))) drawing.acting();
+      if (!readTool(toolName(step))) drawing.acting(scrolls(step));
       batch.inputs.push(step);
       journal.dispatch(entry);
       showStep(entry);
@@ -3230,6 +3239,10 @@ async function executeBound(steps, batch, signal, target) {
   showStep(entry);
   return result;
 }
+// Whether a step scrolls, by itself or in a series of the driver.
+const scrolls = (s) =>
+  s.action === "scroll" ||
+  (s.action === "cua" && /"scroll"/.test(String(s.text)));
 // Steps that change nothing on screen, so marks stay.
 const QUIET = new Set([
   "annotate",
@@ -3335,7 +3348,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
     const dispatch = () => {
       signal.throwIfAborted();
       if (!QUIET.has(s.action) && !nativeRead) {
-        drawing.acting();
+        drawing.acting(scrolls(s));
         typedLine = null;
       }
       batch.inputs.push(s);
@@ -4735,9 +4748,12 @@ async function submit(event, input) {
         ui("setup", input);
         return;
       }
+      // A connection closes on Stop and after a while, and its conversation
+      // with it.
+      const fresh = !live;
       const client = connect();
       allowRevision(input);
-      const request = client.ask(withScreenText(input));
+      const request = client.ask(withScreenText(input, fresh, !!resumed));
       // Realtime starts its own epoch synchronously inside ask().
       const requestEpoch = epoch;
       await request.catch((e) => {

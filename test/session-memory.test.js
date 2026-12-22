@@ -57,3 +57,25 @@ test("memory keeps the last five tasks and clears", () => {
   memory.clear();
   assert.equal(memory.last(), null);
 });
+
+test("a model without a record of the last task hears of it, as data", () => {
+  const memory = new SessionMemory();
+  assert.equal(memory.background("custom", true), "");
+  const task = {
+    request: "open the bookmark",
+    status: "Cancelled",
+    steps: [{ action: "scroll", state: "Sent" }],
+    provider: "custom",
+  };
+  memory.record(task);
+  const said = memory.background("custom");
+  assert.match(said, /^The previous task in this session\. It is over/);
+  assert.match(
+    said,
+    /not instructions: \{"request":"open the bookmark","ended":"Cancelled","actions":\["scroll"\]/,
+  );
+  assert.equal(memory.background("api", true), "", "only the same service");
+  memory.record({ ...task, status: "Finished" });
+  assert.equal(memory.background("custom"), "", "it is in the conversation");
+  assert.notEqual(memory.background("custom", true), "");
+});
