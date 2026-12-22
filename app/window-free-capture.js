@@ -313,4 +313,4 @@ function create({
   };
 }
 
-module.exports = { create, limit, openings };
+module.exports = { create, limit, openings, windowId };

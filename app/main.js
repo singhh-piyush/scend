@@ -100,6 +100,7 @@ const { frame, barFrame, draggedPill, review } = require("./bar-bounds");
 const { Narration, lumaGrid, clean, tone } = require("./narrate");
 const { Drawing, legacy } = require("./drawing");
 const { CleanShot } = require("./clean-shot");
+const { clickRect } = require("./click-patch");
 const { composite } = require("./annotate");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
 const { EventEmitter, once } = require("node:events");
@@ -140,6 +141,7 @@ const { isWorkflow, workflow } = require("./workflows");
 const {
   approve,
   patchMatches,
+  screenChanged,
   reviewing,
   reviewCount,
   settled: reviewSettled,
@@ -329,6 +331,8 @@ const ui = (name, data) => {
   // The agent cursor stays up while a task runs (cua.js).
   if (name === "busy" || name === "reset")
     cua?.hold?.(name === "busy" && Boolean(data))?.catch(() => {});
+  if (name === "busy" || name === "reset")
+    readyClickPatch(name === "busy" && Boolean(data));
   if (name === "status") trayProgress = progressLabels[data] || "";
   if (name === "previewReply") trayProgress = "Responding…";
   if (name === "reset" || (name === "busy" && !data)) {
@@ -345,6 +349,7 @@ const {
   Journal,
   stopReason,
   Recovery,
+  clearlyWorked,
   preview,
   revise,
   voiceRevision,
@@ -1020,6 +1025,7 @@ const shared = () => {
   return display;
 };
 const apiKey = () => readKey(provider(), config, safeStorage, providerEnv);
+let clickShot;
 const guard = new Guard({
   diagnostic(reason) {
     // Keep only the latest diagnostic. No app, field, pixels or typed input.
@@ -1059,6 +1065,8 @@ const guard = new Guard({
       ? display.bounds
       : screen.dipToScreenRect(null, display.bounds);
   },
+  clickPatch,
+  screenChanged,
   showLabel: mark,
   read: (fresh = false) => media("frame", fresh ? "next" : undefined),
   approve: async (proposal) => {
@@ -1323,6 +1331,8 @@ function settings() {
     memories: config.memories || {},
     slow: !!config.slow,
     stepLimit: config.stepLimit || 0,
+    autoSteps: config.autoSteps || 0,
+    autoTokens: config.autoTokens || 0,
     contextWindow: config.contextWindow || 0,
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
@@ -2215,21 +2225,52 @@ function shield(on) {
 // capture protection isn't touched, so other recorders keep showing them.
 // Windows that are always protected, like the approval card, stay so.
 let cleanShot;
-async function withoutScend() {
-  cleanShot ??= new CleanShot(() =>
-    utilityProcess.fork(path.join(__dirname, "capture-host.js"), [], {
-      serviceName: "Scend capture",
-      stdio: "ignore",
-    }),
+const captureHelper = () =>
+  utilityProcess.fork(path.join(__dirname, "capture-host.js"), [], {
+    serviceName: "Scend capture",
+    stdio: "ignore",
+  });
+// Every window a screenshot leaves out: Scend's own and the agent cursor,
+// which the driver keeps out of its own captures only.
+const leftOut = () => [
+  ...[bar, overlay, ...layerWindows()]
+    .filter((w) => w && !w.isDestroyed())
+    .map((w) => w.getNativeWindowHandle()),
+  ...driver.windowsOf(cua.client?.transport?.pid),
+];
+// The area around a click without the agent cursor (click-patch.js). One
+// small area is quick; whole screenshots this way take about 45 ms longer
+// than the shared stream, so those only do it for "Show Scend in recordings".
+// Each area opens a new control in the helper, and it may open 32.
+const clickPatches = () =>
+  process.platform === "win32" &&
+  process.arch === "x64" &&
+  config.showCursor !== false &&
+  !recordable();
+// The helper starts with a task, so the first click needn't wait for it, and
+// goes with it.
+function readyClickPatch(on) {
+  if (!on) return clickShot?.close();
+  if (!clickPatches()) return;
+  clickShot ??= new CleanShot(captureHelper, 30);
+  clickShot.ready();
+}
+async function clickPatch(step) {
+  if (!clickPatches() || !Number.isFinite(step.x)) return null;
+  clickShot ??= new CleanShot(captureHelper, 30);
+  return clickShot.grab(
+    clickRect(step, screen.dipToScreenRect(null, primary().bounds)),
+    leftOut(),
   );
+}
+async function withoutScend() {
+  cleanShot ??= new CleanShot(captureHelper);
   if (!cleanShot.available) return null;
   // Input that was just sent shows from the next frame on.
   await delay(20);
   const shot = await cleanShot.grab(
     screen.dipToScreenRect(null, primary().bounds),
-    [bar, overlay, ...layerWindows()]
-      .filter((w) => w && !w.isDestroyed())
-      .map((w) => w.getNativeWindowHandle()),
+    leftOut(),
   );
   if (!shot) return null;
   const { width, height, data } = shot;
@@ -2784,12 +2825,12 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     const result = targetWindow
       ? await executeBound(steps, batch, signal, targetWindow)
       : await execute(steps, localOnly, resolveStep, batch);
-    if (
-      token === epoch &&
-      !localOnly &&
-      (guard.awaitingScreen || guard.unverified)
-    )
-      recovery.protect(batch.inputs);
+    if (token === epoch && !localOnly) {
+      // Before protect, so this batch never releases its own input.
+      if (clearlyWorked(batch, guard.resultPending)) recovery.worked();
+      if (guard.awaitingScreen || guard.unverified)
+        recovery.protect(batch.inputs);
+    }
     if (batch.entry?.state === "Dispatching")
       batch.entry.state =
         guard.unverified || guard.awaitingScreen ? "Unconfirmed" : "Sent";
@@ -2815,7 +2856,10 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     // gone out. The model gets a plain account and a new screen, and the
     // task only stops after repeated blocks with no progress (tasks.js).
     if (error.code === "ALREADY_SENT" && !localOnly && !resolveStep) {
-      if (batch.entry) batch.entry.state = "Duplicate skipped";
+      if (batch.entry) {
+        batch.entry.state = "Duplicate skipped";
+        batch.entry.reason = error.rule;
+      }
       if (batch.inputs.length && (guard.unverified || guard.awaitingScreen))
         recovery.protect(batch.inputs);
       // Keep all existing protections. Only a new observation unlocks input.
@@ -3622,6 +3666,7 @@ function connect() {
       const hint = bound
         ? workspace.instructions(bound)
         : await guard.observe(frame, share && config.shareControls === true);
+      recovery.observed();
       const recent =
         voice && share && interruption && Date.now() - interruption.at < 30000
           ? "Previous request interrupted. Only use this to avoid duplicate input, never to resume without instructions. " +
@@ -4477,6 +4522,7 @@ function mcpDesktop() {
 }
 function cleanup() {
   cleanShot?.close();
+  clickShot?.close();
   cua.close();
   whisper?.stop();
   numbers.clear();
