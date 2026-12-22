@@ -91,13 +91,26 @@ async function* events(body, signal, onUsage) {
   }
 }
 
-function appendTool(call, part) {
+// One reply can hold several calls. Each fragment names its call by index,
+// and a new call always takes the next one. A gateway that omits the index
+// sends a single call.
+const maxCalls = 20;
+function appendTool(calls, part) {
+  const index = part?.index === undefined ? 0 : part?.index;
   if (
     !object(part) ||
-    (part.index !== undefined && part.index !== 0) ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index > calls.length ||
+    index >= maxCalls ||
     (part.type != null && part.type !== "function")
   )
     throw Error("Unsupported tool request.");
+  const call = (calls[index] ??= {
+    id: "",
+    type: "function",
+    function: { name: "", arguments: "" },
+  });
   if (part.id != null) {
     if (typeof part.id !== "string" || (call.id && call.id !== part.id))
       throw Error("Unsupported tool request.");
@@ -159,7 +172,8 @@ async function readMessage(
   }
 
   const message = { role: "assistant", content: null };
-  let call, generation;
+  const calls = [];
+  let generation;
   for await (const chunk of events(response.body, signal, onUsage)) {
     signal?.throwIfAborted();
     if (chunk?.error != null || chunk?.type === "error")
@@ -201,16 +215,9 @@ async function readMessage(
         message.reasoning_details.push(detail);
     }
     if (delta.tool_calls != null) {
-      if (!Array.isArray(delta.tool_calls) || delta.tool_calls.length > 1)
+      if (!Array.isArray(delta.tool_calls))
         throw Error("Unsupported tool request.");
-      if (delta.tool_calls.length) {
-        call ??= {
-          id: "",
-          type: "function",
-          function: { name: "", arguments: "" },
-        };
-        appendTool(call, delta.tool_calls[0]);
-      }
+      for (const part of delta.tool_calls) appendTool(calls, part);
     }
     if (delta.content) onText?.(message.content);
     signal?.throwIfAborted();
@@ -218,15 +225,19 @@ async function readMessage(
     // Even valid JSON may be followed by another tool, an error, or more
     // arguments. Only an explicit, matching finish reason commits the choice.
     if (choice.finish_reason == null) continue;
-    if (call) {
+    if (calls.length) {
       if (
         choice.finish_reason !== "tool_calls" ||
-        !call.id.trim() ||
-        !call.function.name.trim() ||
-        !object(parse(call.function.arguments))
+        new Set(calls.map((call) => call.id)).size !== calls.length ||
+        calls.some(
+          (call) =>
+            !call.id.trim() ||
+            !call.function.name.trim() ||
+            !object(parse(call.function.arguments)),
+        )
       )
         throw Error("Unsupported tool request.");
-      message.tool_calls = [call];
+      message.tool_calls = calls;
     } else if (choice.finish_reason !== "stop") invalid();
     return message;
   }
