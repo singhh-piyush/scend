@@ -48,6 +48,57 @@ const samePatch = (a, b) =>
   a.height === b.height &&
   !differs(a.data, b.data, noise(a.width * a.height));
 
+// Did a stroke draw? A thin line changes too few pixels for the checks above,
+// so this follows the stroke's own path, in the area around its middle. Most
+// of the path has to look different: a dot where the stroke began is a stroke
+// that was lost. The arrow must be left out of both pictures.
+const middle = ({ x, y, toX, toY }) => ({
+  action: "drag",
+  x: (x + toX) / 2,
+  y: (y + toY) / 2,
+});
+const REACH = 3; // pixels beside the path, for rounding
+const DRAWN = 0.6; // share of the path
+function strokeShows(a, b, step, display) {
+  const area = clickRect(middle(step), display);
+  for (const { width, height } of [a, b])
+    if (width !== area.width || height !== area.height) return false;
+  const at = (x, y) => [
+    display.x + (x * display.width) / 1000 - area.x,
+    display.y + (y * display.height) / 1000 - area.y,
+  ];
+  const [x, y] = at(step.x, step.y),
+    [toX, toY] = at(step.toX, step.toY);
+  const length = Math.ceil(Math.hypot(toX - x, toY - y));
+  // One pixel sideways from the path.
+  const across = [(y - toY) / length, (toX - x) / length];
+  let points = 0,
+    drawn = 0;
+  for (let i = 0; i <= length; i++) {
+    const px = x + ((toX - x) * i) / length,
+      py = y + ((toY - y) * i) / length;
+    if (px < 0 || py < 0 || px >= a.width || py >= a.height) continue;
+    points++;
+    for (let side = -REACH; side <= REACH; side++) {
+      const col = Math.round(px + across[0] * side),
+        row = Math.round(py + across[1] * side);
+      if (col < 0 || row < 0 || col >= a.width || row >= a.height) continue;
+      const pixel = (row * a.width + col) * 4;
+      if (
+        differs(
+          a.data.subarray(pixel, pixel + 4),
+          b.data.subarray(pixel, pixel + 4),
+          0,
+        )
+      ) {
+        drawn++;
+        break;
+      }
+    }
+  }
+  return points > 0 && drawn >= points * DRAWN;
+}
+
 // More of a whole screenshot changed than the arrow, its glow and its click
 // ring can cover where they were and where they are now: a menu or a dialog
 // away from the target, so the click did something.
@@ -59,6 +110,8 @@ module.exports = {
   differs,
   clickRect,
   samePatch,
+  middle,
+  strokeShows,
   changedElsewhere,
   ARROW,
 };

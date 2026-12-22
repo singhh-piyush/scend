@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Scend notices thin lines it draws. On Windows it now looks along the whole stroke, not only at its two ends, so a drawing no longer stops after each line to check. A stroke that draws nothing, or only a dot, is still caught.
 - The first stroke after picking a tool or colour in Paint is drawn. Paint ignores it after a mouse click in its toolbar, so Scend first clicks once on the stroke's path. This happens only in Paint on Windows.
 - A step that breaks a rule, such as a click with a position off the screen, no longer ends the task with "Invalid position". Nothing runs, the model hears what was wrong, and it can correct itself twice in a row. This now works on every connection.
 - When the model says it is done too early, Scend sends it back to work. Two times was the limit for a whole task. Now the count starts again after work that changed the screen, up to six times in a task.

@@ -63,7 +63,7 @@ function repeats(attempt, retry) {
   );
 }
 const { beforeInput } = require("../tasks");
-const { samePatch } = require("../click-patch");
+const { middle, samePatch, strokeShows } = require("../click-patch");
 const stale = (reason = "Paused · The target changed. Ask again.") => {
   throw Error(reason);
 };
@@ -555,14 +555,16 @@ class Guard {
       : { frame, reviewed };
   }
   // The last look before a click also keeps the area around the target
-  // without the agent cursor, for after() to compare with. It is taken
-  // during the screenshot, so it adds no wait of its own.
+  // without the agent cursor, for after() to compare with. For a stroke it is
+  // the area around its middle. It is taken during the screenshot, so it adds
+  // no wait of its own.
   async recheck(proposal, step, context, afterReview = false) {
     this.untouched = null;
     const { signal } = this;
+    const stroke = step.action === "drag";
     const patch = () =>
-      step.action.includes("click") && !afterReview
-        ? this.clickPatch(step).catch(() => null)
+      (stroke || step.action.includes("click")) && !afterReview
+        ? this.clickPatch(stroke ? middle(step) : step).catch(() => null)
         : null;
     const early = patch();
     const steady = await this.compareTarget(
@@ -788,14 +790,23 @@ class Guard {
       Number.isFinite(step.y);
     const untouched = this.untouched;
     this.untouched = null;
+    // A thin line changes too little around its ends. Look along the stroke.
+    const drew = async () => {
+      if (step.action !== "drag" || !untouched) return false;
+      const display = this.bounds();
+      const patch =
+        display && (await this.clickPatch(middle(step)).catch(() => null));
+      signal.throwIfAborted();
+      return !!patch && strokeShows(untouched, patch, step, display);
+    };
     const unchanged = async (frame) => {
       if (
         frame === observation.frame ||
         (local && this.patchMatches(observation.frame, frame, step))
       )
-        return true;
+        return !(await drew());
       // Only the agent cursor may have arrived. Look again without it.
-      if (!local || !untouched) return false;
+      if (!local || !untouched || step.action === "drag") return false;
       const patch = await this.clickPatch(step).catch(() => null);
       signal.throwIfAborted();
       return (

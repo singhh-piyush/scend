@@ -22,6 +22,6 @@ The run before the fixes ended after 66 s with seven lines.
 
 ## What went wrong
 
-- **Thin lines are not noticed.** 23 of 43 drags were marked "Unconfirmed", although the thin lines are in the final picture. Scend compares a small area around the start of a stroke and ignores up to 78 changed pixels there. A fence post changes fewer. Each time, the rest of the call was skipped and the model sent it again, so most of the last 18 calls ran one or two strokes and used up a step.
+- **Thin lines are not noticed.** 23 of 43 drags were marked "Unconfirmed", although the thin lines are in the final picture. Scend compares a small area around the start and the end of a stroke and ignores up to 78 changed pixels in each. A fence post changes fewer. Each time, the rest of the call was skipped and the model sent it again, so most of the last 18 calls ran one or two strokes and used up a step.
 - **A new shape moves when the next stroke starts on it.** Paint keeps a new shape selected. The door started inside the house outline, so it moved the outline instead of drawing. The position and size of the thick rectangle match that. The first roof line was changed by the next stroke in the same way.
 - Two clicks were skipped as repeats when the model tried to pick the ellipse tool again.
