@@ -245,11 +245,7 @@ app
           $("homeReview").textContent,
         ]`,
       );
-      assert.deepEqual(
-        marks,
-        [red, red, red, red, true, "Ask when it matters"],
-        theme,
-      );
+      assert.deepEqual(marks, [red, red, red, red, true, "Autopilot"], theme);
       await titleBar(desktop, theme);
     }
     console.log("Window buttons and red approval marks passed at", scale);
