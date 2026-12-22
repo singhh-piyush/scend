@@ -1,6 +1,8 @@
 # Scend privacy
 
-Use **Stop** in the bar or tray to end a task and its sharing session. Muting the mic can leave live screen sharing on. Automatic listening can start a session when Scend opens if you enabled it.
+Use **Stop** in the bar or tray to end a task and its sharing session. Muting the mic can leave live screen sharing on. Automatic listening can start a session when Scend opens if you enabled it. With **Hold to talk** on, holding the shortcut opens the mic and letting go closes it.
+
+Scend finds speech in the microphone's sound with a small model on your computer. That model sends and stores nothing. A live connection still receives the sound between sentences.
 
 ## Data sent to a connection
 
@@ -10,7 +12,7 @@ A model request can contain what you typed or said, screenshots, earlier message
 
 To check whether a task is done, Scend can look at a file the task names (does it exist, does it hold a given text) and at the titles of open windows. This happens on your computer. A model can learn that a file is missing or still there, but never gets the file's text or a window title from this check.
 
-When a task looks finished, Scend sends one more screenshot, your request and a short list of its steps to the same connection and model, to check the result. This counts toward your usage. On long tasks with the automatic step limit, it sends the same kind of request after every 30 actions, to check for progress. If Scend has drawn on the screen, that screenshot includes its drawings, with a line saying what they are.
+When a task looks finished, Scend sends one more screenshot, your request and a short list of its steps to the same connection and model, to check the result. This counts toward your usage. On long tasks with the automatic step limit, it sends the same kind of request after every 30 actions, to check for progress. If Scend has drawn or written on the screen, that screenshot includes it, with a line saying what it is. A request that was only a drawing or text on the screen skips the final check.
 
 To put a mark on the right button or word, Scend may take an extra screenshot and read its text on your computer. That screenshot isn't sent anywhere. The model is told where the mark landed, or where the words were found if they appear more than once.
 
@@ -18,6 +20,6 @@ To put a mark on the right button or word, Scend may take an extra screenshot an
 
 The state of the last 20 tasks is kept so "continue" works after a restart. It holds your request, the conditions for being done, the remaining steps and the names of the actions, including keys such as Escape or Delete that can undo work. It never holds typed text or screenshots.
 
-Settings, workflow templates, preference notes, and task summaries can be stored as plain text. Saved API keys use system encryption where available. Remove saved keys and clear history before sharing an app profile. A hosted service has its own retention policy for data Scend sends.
+Settings, workflow templates, preference notes, and task summaries can be stored as plain text. The local task log also keeps the reason a service gives for refusing a request, without your API key, pictures or anything it quotes. Saved API keys use system encryption where available. Remove saved keys and clear history before sharing an app profile. A hosted service has its own retention policy for data Scend sends.
 
 Report model output with a redacted example and the Scend version. See [Security](../SECURITY.md) for private vulnerability reporting at launch.

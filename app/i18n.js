@@ -1,4 +1,19 @@
 const korean = {
+  "Hold {shortcut} to talk": "{shortcut} 키를 누른 채 말하기",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "누르고 있는 동안에만 마이크가 켜집니다. 짧게 누르면 전처럼 바가 열립니다.",
+  "Pause that ends a sentence": "문장이 끝나는 멈춤",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "말이 끊기면 ‘길게’를 선택하세요. ‘짧게’는 더 빨리 답합니다.",
+  "Short \u00b7 0.4 s": "짧게 · 0.4초",
+  "Normal \u00b7 0.7 s": "보통 · 0.7초",
+  "Long \u00b7 1.2 s": "길게 · 1.2초",
+  "Voice sensitivity": "음성 감도",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "‘높음’은 작은 목소리도 듣습니다. ‘낮음’은 주변 말소리를 더 무시합니다.",
+  Low: "낮음",
+  High: "높음",
+  Normal: "보통",
   App: "앱",
   "Automatic · Match language": "자동 · 언어에 맞춤",
   "Find a setting": "설정 찾기",
@@ -367,6 +382,8 @@ const korean = {
     "알아듣지 못했습니다. 다시 말하거나 입력하세요.",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 응답이 중간에 끊겼습니다. 연결을 확인하세요.",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 답변이 길이 한도에 도달했습니다. 더 작게 나누어 요청하세요.",
   Listening: "듣는 중",
   Working: "작업 중",
   Failed: "실패",
@@ -742,6 +759,7 @@ const korean = {
   "Auto mode": "자동 모드",
   Auto: "자동",
   "Turn off Auto mode": "자동 모드 끄기",
+  "Clear drawings": "그림 지우기",
   Responding: "답변 중",
   "Model changed. Approvals are back to risky actions.":
     "모델이 바뀌어 승인이 ‘위험한 작업만 확인’으로 돌아갔습니다.",
@@ -752,6 +770,21 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Hold {shortcut} to talk": "按住 {shortcut} 说话",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "只有按住时麦克风才开启。短按仍会打开输入栏。",
+  "Pause that ends a sentence": "结束一句话的停顿",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "如果 Scend 打断您，请选“长”。“短”会更快回应。",
+  "Short \u00b7 0.4 s": "短 · 0.4 秒",
+  "Normal \u00b7 0.7 s": "正常 · 0.7 秒",
+  "Long \u00b7 1.2 s": "长 · 1.2 秒",
+  "Voice sensitivity": "语音灵敏度",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "“高”能听到轻声说话。“低”会忽略更多背景说话声。",
+  Low: "低",
+  High: "高",
+  Normal: "正常",
   App: "应用",
   "Automatic · Match language": "自动 · 匹配语言",
   "Find a setting": "查找设置",
@@ -1096,6 +1129,8 @@ const simplifiedChinese = {
   "Didn’t catch that. Try again or type it.": "没听清。请再说一次或直接输入。",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 的回复中断了。请检查网络连接。",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 的回复达到了长度上限。请缩小请求范围。",
   Listening: "正在监听",
   Working: "正在处理",
   Failed: "失败",
@@ -1515,6 +1550,7 @@ const simplifiedChinese = {
   "Auto mode": "自动模式",
   Auto: "自动",
   "Turn off Auto mode": "关闭自动模式",
+  "Clear drawings": "清除绘图",
   Responding: "正在回复",
   "Model changed. Approvals are back to risky actions.":
     "模型已更改，确认已恢复为“仅询问有风险的操作”。",
@@ -1525,6 +1561,21 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Hold {shortcut} to talk": "按住 {shortcut} 說話",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "只有按住時麥克風才會開啟。短按仍會打開輸入列。",
+  "Pause that ends a sentence": "結束一句話的停頓",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "如果 Scend 打斷您，請選「長」。「短」會更快回應。",
+  "Short \u00b7 0.4 s": "短 · 0.4 秒",
+  "Normal \u00b7 0.7 s": "一般 · 0.7 秒",
+  "Long \u00b7 1.2 s": "長 · 1.2 秒",
+  "Voice sensitivity": "語音靈敏度",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "「高」能聽到輕聲說話。「低」會忽略更多背景說話聲。",
+  Low: "低",
+  High: "高",
+  Normal: "一般",
   App: "應用程式",
   "Automatic · Match language": "自動 · 配合語言",
   "Find a setting": "尋找設定",
@@ -1871,6 +1922,8 @@ const traditionalChinese = {
     "沒聽清楚。請再說一次或直接輸入。",
   "{provider} stopped mid-reply. Check your connection.":
     "{provider} 的回覆中斷了。請檢查網路連線。",
+  "{provider} reached its reply limit. Try a smaller request.":
+    "{provider} 的回覆達到長度上限。請縮小請求範圍。",
   Listening: "正在聆聽",
   Working: "正在處理",
   Failed: "失敗",
@@ -2291,6 +2344,7 @@ const traditionalChinese = {
   "Auto mode": "自動模式",
   Auto: "自動",
   "Turn off Auto mode": "關閉自動模式",
+  "Clear drawings": "清除繪圖",
   Responding: "正在回覆",
   "Model changed. Approvals are back to risky actions.":
     "模型已變更，確認已恢復為「僅詢問有風險的操作」。",

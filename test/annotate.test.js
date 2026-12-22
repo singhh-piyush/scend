@@ -2,8 +2,10 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   Annotations,
+  asksToClear,
   check,
   choose,
+  clearsScreen,
   composite,
   findWords,
   paint,
@@ -11,7 +13,7 @@ const {
 } = require("../app/annotate");
 const { COLORS, contrast, ink } = require("../app/ink");
 const { requested } = require("../app/driver-tools");
-const { validate } = require("../app/commands");
+const { validate, LocalCommands } = require("../app/commands");
 
 function checked(marks) {
   const step = { action: "annotate", marks };
@@ -120,11 +122,11 @@ test("errors identify the bad mark and how to fix it", () => {
   }
 });
 
-test("a call needs one to eight marks", () => {
-  const marks = Array(8).fill({ kind: "point", target: "Save" });
-  assert.equal(checked(marks).length, 8);
-  assert.throws(() => checked([]), /1 to 8 marks/);
-  assert.throws(() => checked([...marks, marks[0]]), /1 to 8 marks/);
+test("a call needs 1 to 24 marks", () => {
+  const marks = Array(24).fill({ kind: "point", target: "Save" });
+  assert.equal(checked(marks).length, 24);
+  assert.throws(() => checked([]), /1 to 24 marks/);
+  assert.throws(() => checked([...marks, marks[0]]), /1 to 24 marks/);
 });
 
 function word(text, left, top, flags = 0, confidence = 0.95) {
@@ -204,62 +206,34 @@ function showing(marks) {
   return a;
 }
 
-test("acting clears pointers and next-action marks, finishing clears task marks", () => {
+test("only bare pointers go when Scend acts, and nothing goes with a new request", () => {
   const a = showing([
     ...["point", "circle", "arrow", "highlight"].map((kind) => ({
       kind,
       id: kind,
       target: area,
     })),
+    { kind: "arrow", id: "label", target: area, label: "Core" },
     {
-      kind: "text",
-      id: "hint",
+      kind: "circle",
+      id: "press",
       target: area,
-      text: "Here",
+      label: "Press this",
       until: "next_action",
     },
-    { kind: "circle", id: "end", target: area, until: "task_end" },
+    { kind: "text", id: "note", target: area, text: "Here" },
     { kind: "path", id: "drawing", points: [0, 0, 50, 50] },
-    { kind: "arrow", id: "pin", target: area, until: "manual" },
   ]);
+  for (let i = 0; i < 5; i++) a.begin();
+  assert.equal(a.size, 8);
   assert.deepEqual(a.acting().sort(), [
     "arrow",
     "circle",
     "highlight",
-    "hint",
     "point",
+    "press",
   ]);
-  assert.deepEqual(a.finished(), ["end"]);
-  assert.deepEqual(a.begin(), ["drawing"]);
-  assert.equal(a.size, 1);
-  assert.deepEqual(a.begin(), ["pin"]);
-  assert.equal(a.size, 0);
-});
-
-test("pointers fade before text and drawings, manual marks stay", () => {
-  const a = showing([
-    { kind: "circle", id: "ring", target: area },
-    { kind: "text", id: "note", text: "Done", target: area },
-    { kind: "path", id: "line", points: [0, 0, 100, 100] },
-    { kind: "point", id: "pin", target: area, until: "manual" },
-  ]);
-  assert.deepEqual(a.finished(), []);
-  assert.deepEqual(a.linger(), ["ring"]);
-  assert.deepEqual(a.linger(true).sort(), ["line", "note"]);
-  assert.deepEqual(a.clear(), ["pin"]);
-});
-
-test("only manual marks survive the next request", () => {
-  const a = showing(
-    ["auto", "next_action", "task_end", "manual"].map((until) => ({
-      kind: "point",
-      id: until,
-      target: area,
-      until,
-    })),
-  );
-  assert.deepEqual(a.begin().sort(), ["auto", "next_action", "task_end"]);
-  assert.deepEqual(a.begin(), ["manual"]);
+  assert.deepEqual([...a.marks.keys()], ["label", "note", "drawing"]);
 });
 
 test("generated names avoid collisions and explicit names replace marks", () => {
@@ -277,43 +251,61 @@ test("generated names avoid collisions and explicit names replace marks", () => 
   assert.equal(a.size, 2);
 });
 
-test("the oldest automatic mark makes room before a manual one", () => {
-  const a = showing({
-    kind: "point",
-    id: "pin",
-    target: area,
-    until: "manual",
-  });
+test("only bare pointers make room, drawings and labels are never dropped", () => {
+  const a = showing({ kind: "path", id: "line", points: [0, 0, 50, 50] });
   const add = (id) => a.add({ kind: "point", id, target: area, until: "auto" });
   for (let i = 1; i < MAX.marks; i++) assert.deepEqual(add(`p${i}`), []);
   assert.deepEqual(add("new"), ["p1"]);
   assert.equal(a.size, MAX.marks);
-  assert.deepEqual(a.remove(["pin", "p1", "new"]), ["pin", "new"]);
+  assert.ok(a.marks.has("line"));
 });
 
-test("text and labels share a limit that spares unlabelled marks", () => {
-  const a = showing({ kind: "point", id: "plain", target: area });
-  for (let i = 0; i < MAX.labels; i++) {
-    assert.deepEqual(
-      a.add({
-        kind: "arrow",
-        id: `a${i}`,
-        label: "Here",
-        target: area,
-        until: "auto",
-      }),
-      [],
-    );
+test("a label past the limit is refused, and none of the others goes", () => {
+  const a = new Annotations();
+  const label = (id) => ({ kind: "text", id, text: "Here", target: area });
+  for (let i = 0; i < MAX.labels; i++) a.add(label("l" + i));
+  assert.throws(() => a.add(label("more")), /already 40 labels/);
+  assert.deepEqual(a.add({ ...label("l0"), text: "New" }), []);
+  assert.equal(a.size, MAX.labels);
+  assert.equal(a.marks.get("l0").text, "New");
+});
+
+test("a name used twice in one call, or before for something else, stays apart", () => {
+  const a = new Annotations();
+  const text = { kind: "text", id: "part", named: true, target: area };
+  a.add(text);
+  assert.equal(a.name(text), "part", "a later call may change it");
+  assert.equal(a.name(text, new Set(["part"])), "part-2");
+  a.begin();
+  assert.equal(a.name({ ...text, kind: "sketch" }), "part-2");
+});
+
+test("only words that ask for it clear the screen", () => {
+  for (const said of [
+    "clear the drawings",
+    "Please remove the drawing.",
+    "erase all my sketches from the screen",
+    "清除画",
+    "그림 지워줘",
+  ]) {
+    assert.ok(clearsScreen(said), said);
+    assert.ok(asksToClear(said), said);
   }
-  const [note] = checked({
-    kind: "text",
-    id: "note",
-    text: "Next",
-    target: area,
-  });
-  assert.deepEqual(a.add(note), ["a0"]);
-  assert.deepEqual(a.add({ ...note, text: "Done" }), []);
-  assert.equal(a.size, MAX.labels + 1);
+  for (const said of [
+    "remove the labels",
+    "draw a sun",
+    "clear the drawing in Paint",
+    "delete drawing.png",
+  ])
+    assert.ok(!clearsScreen(said), said);
+  for (const said of ["label it with fun facts", "make the rocket smaller"])
+    assert.ok(!asksToClear(said), said);
+  const local = new LocalCommands();
+  assert.equal(local.match("clear the drawings"), undefined);
+  local.drawn = () => true;
+  const step = local.match("clear the drawings");
+  assert.equal(step.asked, true);
+  assert.doesNotThrow(() => validate([step]));
 });
 
 test("premultiplied BGRA blends once over an opaque screenshot", () => {
@@ -333,8 +325,12 @@ test("one annotate call becomes one valid step with all its marks", () => {
     { kind: "circle", target: "Save" },
     { kind: "point", x: 10, y: 20 },
   ];
-  const steps = requested([], "annotate", { marks });
+  const steps = requested([], "annotate", { marks, done: false });
   assert.deepEqual(steps, [{ action: "annotate", marks }]);
+  assert.deepEqual(
+    requested([], "annotate", { marks, done: true, say: " Here. " }),
+    [{ action: "annotate", marks, done: true, say: "Here." }],
+  );
   validate(steps);
   assert.deepEqual(
     steps[0].marks.map((m) => m.target),

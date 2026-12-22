@@ -33,7 +33,11 @@ let voice = false,
   display,
   opening,
   displayVersion = 0,
-  version = 0;
+  version = 0,
+  // Main heard speech (speech.js), and the key to talk was just let go.
+  hearing = false,
+  released = false,
+  micRate = 24000;
 const video = document.createElement("video");
 video.muted = true;
 
@@ -147,9 +151,10 @@ function refresh() {
   const text = !!input.value.trim();
   if (text || !invoked || voice) $("command").classList.remove("submitted");
   const state = barState({
-    busy,
+    busy: busy || released,
     progress,
     voice,
+    hearing: hearing && !released,
     speaking: playback.active,
     paused,
     outcome,
@@ -183,6 +188,13 @@ function refresh() {
     result: outcome && tr(outcomeLabel(outcome)),
     notice,
   }[state];
+  // Hearing you is shown by the lines. Everything else is said in words.
+  const hears =
+    state === "listening" && !playback.active && audioReady && !muted;
+  bar.dataset.sign = playback.active ? "speaks" : "hears";
+  $("lines").hidden = !hears;
+  $("lines").classList.toggle("waiting", !hearing);
+  $("state").classList.toggle("unseen", hears);
   const ended = state === "done" || state === "result";
   $("stop").hidden = ended || state === "notice" || state === "input";
   $("result").hidden = !ended;
@@ -303,18 +315,23 @@ function releaseDisplay() {
   frameCanvas.width = 0;
   opening = null;
 }
-function reset() {
+let micVersion = 0;
+function closeMic() {
+  micVersion++;
   clearTimeout(audioTimer);
   audioReady = false;
-  playback.stop();
-  release();
   context?.close();
   context = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
-  voice = busy = false;
-  muted = false;
   motion.volume(0);
+}
+function reset() {
+  playback.stop();
+  release();
+  closeMic();
+  voice = busy = hearing = released = false;
+  muted = false;
   clearPreview();
   refresh();
 }
@@ -325,18 +342,24 @@ async function startVoice(automatic) {
   clearTimeout(restTimer);
   invoked = true;
   voice = true;
+  micRate = session.rate || 24000;
   refresh();
+  await openMic();
+  if (v === version && session.capture) await capture();
+}
+async function openMic() {
+  const v = ++micVersion;
   const mic = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
-  if (v !== version) {
+  if (v !== micVersion) {
     mic.getTracks().forEach((t) => t.stop());
     return;
   }
   stream = mic;
   for (const track of mic.getAudioTracks()) track.enabled = !muted;
   function audioFailed() {
-    if (v !== version) return;
+    if (v !== micVersion) return;
     scend.send("stop", "microphone");
     reset();
   }
@@ -347,16 +370,16 @@ async function startVoice(automatic) {
   // detects device stalls without starting a timer for every audio block.
   let lastBlock = performance.now();
   function checkAudio() {
-    if (v !== version) return;
+    if (v !== micVersion) return;
     const remaining = 5000 - (performance.now() - lastBlock);
     if (remaining <= 0) return audioFailed();
     audioTimer = setTimeout(checkAudio, remaining);
   }
   checkAudio();
-  const rate = session.rate || 24000;
+  const rate = micRate;
   context = new AudioContext({ sampleRate: rate });
   await context.audioWorklet.addModule("audio.js");
-  if (v !== version) return;
+  if (v !== micVersion) return;
   const processor = new AudioWorkletNode(context, "pcm");
   processor.onprocessorerror = audioFailed;
   const source = context.createMediaStreamSource(stream);
@@ -373,7 +396,7 @@ async function startVoice(automatic) {
   const bins = meter && new Uint8Array(meter.frequencyBinCount);
   let paint = false;
   processor.port.onmessage = (e) => {
-    if (!voice || v !== version) return;
+    if (!voice || v !== micVersion) return;
     if (e.data?.byteLength !== rate / 25) return audioFailed();
     lastBlock = performance.now();
     if (!audioReady) {
@@ -386,10 +409,39 @@ async function startVoice(automatic) {
     if (!paint || !meter || document.hidden) return;
     meter.getByteFrequencyData(bins);
     const levels = micBands(bins, meter.fftSize, meter.context.sampleRate);
-    motion.volume(muted ? 0 : Math.max(...levels) - 0.14);
+    // Lines that jump at every sound would say that Scend hears you when it
+    // doesn't. Other sounds only stir them.
+    const heard = hearing ? levels : levels.map((v) => 0.14 + (v - 0.14) / 5);
+    motion.volume(muted ? 0 : Math.max(...heard) - 0.14, heard);
   };
   await context.resume();
-  if (v === version && session.capture) await capture();
+}
+// The shortcut is held to talk, or was let go. Letting go closes the mic a
+// moment later, so the last sound isn't cut off, and main takes the sentence.
+let talking = false;
+async function talk(on) {
+  if (on === talking) return;
+  talking = on;
+  if (on) {
+    released = false;
+    if (!voice) return beginVoice();
+    try {
+      await openMic();
+    } catch (e) {
+      scend.send("stop");
+      fail(e);
+    }
+    return;
+  }
+  // Let go before the mic was on.
+  if (!voice) return scend.send("stop");
+  released = true;
+  refresh();
+  setTimeout(() => {
+    if (talking || !voice) return;
+    closeMic();
+    scend.send("talked");
+  }, 120);
 }
 function micBands(bins, size, rate) {
   let start = Math.max(1, Math.round((75 * size) / rate));
@@ -605,8 +657,8 @@ scend.on("ui", async (name, data, token) => {
     case "anchor":
       motion.anchor(data);
       break;
-    case "glide":
-      bar.classList.toggle("gliding", data);
+    case "arrive":
+      motion.arrive(data);
       break;
     case "setup":
       input.value = data;
@@ -627,6 +679,20 @@ scend.on("ui", async (name, data, token) => {
       break;
     case "preferences":
       applyPreferences(data);
+      break;
+    case "hearing":
+      hearing = data;
+      refresh();
+      break;
+    case "talk":
+      await talk(data);
+      break;
+    // The sentence said with the key held is over. Its answer stays.
+    case "voiceEnd":
+      closeMic();
+      voice = hearing = released = talking = false;
+      if (!busy) stay();
+      else refresh();
       break;
     case "startMic":
       await beginVoice();
@@ -690,7 +756,13 @@ scend.on("ui", async (name, data, token) => {
       if (data === true) playback.stop();
       refresh();
       break;
+    case "writing":
+      if (!busy) break;
+      progress = writingStep(data);
+      refresh();
+      break;
     case "status":
+      if (busy && isWaiting(data, tr)) progress = null;
       status(data);
       break;
     case "whisperUnavailable":

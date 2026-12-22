@@ -119,8 +119,15 @@
 #bar:not(.visible) :is(#activity, #command) {
   transition: none;
 }
-/* .gliding: a task sent from the app is still flying here. */
-:is(#bar.away, #bar.gliding) {
+/* The words go before the approval card takes the bar's shape, and come back
+   once it has given it back. */
+#bar.handoff :is(#activity, #command) {
+  opacity: 0;
+  transition-duration: 110ms;
+  transition-timing-function: ease;
+}
+/* .arriving: a task sent from the app isn't ready to show yet. */
+:is(#bar.away, #bar.arriving) {
   opacity: 0;
   transition: none;
 }
@@ -154,6 +161,25 @@ button:focus-visible {
   /* Stays at the bar's right edge while the bar catches up with the row. */
   transform: translateX(var(--edge, 0px));
 }
+#edge {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 12px);
+  translate: -50% 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.up #edge {
+  translate: -50% -100%;
+}
+#edge rect {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px var(--fg));
+  opacity: 0;
+}
 /* Closes the bar, on hover, on its corner like the one on Scend's text.
    bar-motion.js places it. */
 #close {
@@ -178,7 +204,7 @@ button:focus-visible {
   scale: 1;
   pointer-events: auto;
 }
-#bar.gliding ~ #close {
+#bar.arriving ~ #close {
   opacity: 0;
   pointer-events: none;
 }
@@ -286,8 +312,9 @@ button.tag {
   stroke-width: var(--ring);
   vector-effect: non-scaling-stroke;
 }
-/* One sign at a time in the mark's place: Tide while Scend thinks or
-   acts, level bars while it listens, a tick when done, a dot when paused. */
+/* One sign at a time in the mark's place: Tide while Scend thinks or acts, a
+   pen while it draws, a microphone while it listens, bars while it speaks, a
+   tick when done, a dot when paused. */
 .water > :is(svg, span) {
   position: absolute;
   inset: 0;
@@ -296,25 +323,73 @@ button.tag {
     scale 220ms var(--ease-out-expo);
 }
 .water > :not(:first-child),
-#bar:is([data-state="listening"], [data-state="done"], [data-state="paused"])
+#bar:is(
+    [data-state="drawing"],
+    [data-state="listening"],
+    [data-state="done"],
+    [data-state="paused"]
+  )
   .water
   > :first-child {
   opacity: 0;
   scale: 0.6;
 }
-#bar[data-state="listening"] .voice,
+#bar[data-state="drawing"] .pen,
+#bar[data-state="listening"]:not([data-sign="speaks"]) .hears,
+#bar[data-state="listening"][data-sign="speaks"] .voice,
 #bar[data-state="done"] .tick,
 #bar[data-state="paused"] .dot {
   opacity: 1;
   scale: 1;
 }
+/* The pen writes, lifts and starts again (bar-motion.js). At rest it has
+   just finished its line. */
+.pen :first-child,
+.hears {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.water .hears {
+  inset: 3px;
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.2;
+  fill: none;
+}
+/* What Scend hears, middle lines first. bar-motion.js sets their length. */
+#lines:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 22px;
+  transition: opacity 120ms;
+}
+/* Nobody is talking yet: it waits, and doesn't follow other sounds. */
+#lines.waiting {
+  opacity: 0.45;
+}
+#lines i {
+  width: 2.4px;
+  height: 20px;
+  background: currentColor;
+  clip-path: inset(8.8px 0 round 1.2px);
+}
+#state.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .voice {
-  --voice: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 2px;
-  scale: 1 calc(0.5 + var(--voice) * 0.5);
+  scale: 1 0.7;
 }
 .voice i {
   width: 2px;
@@ -385,26 +460,31 @@ button.tag {
   background: currentColor;
   border-radius: 1.5px;
 }
-#bar[data-state="thinking"] #state {
+/* A bright band runs through the dimmed word, so it never sits still. */
+#bar:is([data-state="thinking"], [data-state="working"], [data-state="drawing"])
+  #state {
+  --dim: color-mix(in srgb, var(--fg) 50%, var(--desktop));
   background: linear-gradient(
       100deg,
-      var(--fg) 35%,
-      var(--muted) 50%,
-      var(--fg) 65%
+      var(--dim) 38%,
+      var(--fg) 47% 53%,
+      var(--dim) 62%
     )
     100% 0 / 300% 100%;
   background-clip: text;
   color: transparent;
-  animation: shimmer 2.8s linear infinite;
+  animation: shimmer 1.6s linear infinite;
 }
 @keyframes shimmer {
   to {
-    background-position: -50% 0;
+    background-position: 0 0;
   }
 }
-@media (forced-colors: active) {
-  #bar[data-state="thinking"] #state {
-    color: CanvasText;
+@media (prefers-reduced-motion: reduce), (forced-colors: active) {
+  #bar[data-state] #state {
+    animation: none;
+    background: none;
+    color: inherit;
   }
 }
 #middle {

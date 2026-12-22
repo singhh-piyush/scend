@@ -1,7 +1,13 @@
 const { requestModel } = require("./live-recovery");
 const { unconfirmed } = require("./turn-result");
 const { conversation } = require("./conversation");
-const { LocalCommands, validate, modelSteps, tool } = require("./commands");
+const {
+  LocalCommands,
+  instant,
+  validate,
+  modelSteps,
+  tool,
+} = require("./commands");
 const { pointTarget } = require("./controls/map");
 const { instructions } = require("./realtime");
 
@@ -70,19 +76,21 @@ class LocalVision {
       (audio, pending, revision) => this.ask(null, audio, pending, revision),
       this.prepare,
       this.rate,
+      this.pause,
     );
     this.speech.useLocalTranscription(
       (audio, signal) =>
         transcribe(audio, this.request, signal, this.language, this.tr),
       this.partial && ((text) => this.partial(text)),
+      (text) => instant(text, this.language),
     );
   }
   voiceReady() {
     return ready("whisper", this.request);
   }
-  audio(bytes) {
+  audio(bytes, talking) {
     if (this.closed) return;
-    this.speech.push(bytes);
+    this.speech.push(bytes, talking);
   }
   async complete(messages, point, signal, { textOnly = false } = {}) {
     const studio = this.provider === "studio";
