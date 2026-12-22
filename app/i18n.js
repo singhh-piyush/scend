@@ -1,4 +1,19 @@
 const korean = {
+  "Hold {shortcut} to talk": "{shortcut} 키를 누른 채 말하기",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "누르고 있는 동안에만 마이크가 켜집니다. 짧게 누르면 전처럼 바가 열립니다.",
+  "Pause that ends a sentence": "문장이 끝나는 멈춤",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "말이 끊기면 ‘길게’를 선택하세요. ‘짧게’는 더 빨리 답합니다.",
+  "Short \u00b7 0.4 s": "짧게 · 0.4초",
+  "Normal \u00b7 0.7 s": "보통 · 0.7초",
+  "Long \u00b7 1.2 s": "길게 · 1.2초",
+  "Voice sensitivity": "음성 감도",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "‘높음’은 작은 목소리도 듣습니다. ‘낮음’은 주변 말소리를 더 무시합니다.",
+  Low: "낮음",
+  High: "높음",
+  Normal: "보통",
   App: "앱",
   "Automatic · Match language": "자동 · 언어에 맞춤",
   "Find a setting": "설정 찾기",
@@ -755,6 +770,21 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Hold {shortcut} to talk": "按住 {shortcut} 说话",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "只有按住时麦克风才开启。短按仍会打开输入栏。",
+  "Pause that ends a sentence": "结束一句话的停顿",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "如果 Scend 打断您，请选“长”。“短”会更快回应。",
+  "Short \u00b7 0.4 s": "短 · 0.4 秒",
+  "Normal \u00b7 0.7 s": "正常 · 0.7 秒",
+  "Long \u00b7 1.2 s": "长 · 1.2 秒",
+  "Voice sensitivity": "语音灵敏度",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "“高”能听到轻声说话。“低”会忽略更多背景说话声。",
+  Low: "低",
+  High: "高",
+  Normal: "正常",
   App: "应用",
   "Automatic · Match language": "自动 · 匹配语言",
   "Find a setting": "查找设置",
@@ -1531,6 +1561,21 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Hold {shortcut} to talk": "按住 {shortcut} 說話",
+  "The mic is on only while you hold it. A short press still opens the bar.":
+    "只有按住時麥克風才會開啟。短按仍會打開輸入列。",
+  "Pause that ends a sentence": "結束一句話的停頓",
+  "Choose Long if Scend cuts you off. Short answers sooner.":
+    "如果 Scend 打斷您，請選「長」。「短」會更快回應。",
+  "Short \u00b7 0.4 s": "短 · 0.4 秒",
+  "Normal \u00b7 0.7 s": "一般 · 0.7 秒",
+  "Long \u00b7 1.2 s": "長 · 1.2 秒",
+  "Voice sensitivity": "語音靈敏度",
+  "High hears a quiet voice. Low ignores more talk in the background.":
+    "「高」能聽到輕聲說話。「低」會忽略更多背景說話聲。",
+  Low: "低",
+  High: "高",
+  Normal: "一般",
   App: "應用程式",
   "Automatic · Match language": "自動 · 配合語言",
   "Find a setting": "尋找設定",

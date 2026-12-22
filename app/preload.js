@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("scend", {
         "quit",
         "result",
         "audio",
+        "talked",
         "silenceReader",
         "command",
         "rest",

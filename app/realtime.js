@@ -145,7 +145,7 @@ class Live {
               format: { type: "audio/pcm", rate: 24000 },
               turn_detection: {
                 type: "server_vad",
-                silence_duration_ms: 270,
+                silence_duration_ms: this.pause || 270,
                 prefix_padding_ms: 300,
                 create_response: false,
                 interrupt_response: false,
@@ -231,7 +231,7 @@ class Live {
     else if (this.queue.length < 500) this.queue.push({ type, json });
     else this.fail("Connection timed out.");
   }
-  audio(bytes) {
+  audio(bytes, talking) {
     if (this.closed) return;
     if (this.reconnecting) return;
     this.streaming = true;
@@ -242,7 +242,7 @@ class Live {
     // The server can finish the response while its desktop call is
     // still waiting for a window. Invalidate both on local speech.
     if (
-      this.onset.push(data, 24000) &&
+      this.onset.push(data, 24000, talking) &&
       (this.pending || this.executingTurn === this.generation)
     ) {
       this.interrupt();

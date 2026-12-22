@@ -3,12 +3,16 @@ function barState({
   busy,
   progress,
   voice,
+  hearing,
   speaking,
   paused,
   outcome,
   notice,
 }) {
   if (paused && !busy) return "paused";
+  // Talking starts a turn at once. Show that Scend hears you, not that it
+  // thinks, until you stop.
+  if (voice && hearing) return "listening";
   if (busy && progress)
     return ["label", "line", "box", "numbers", "annotate"].includes(
       progress.action,

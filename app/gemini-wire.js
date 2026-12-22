@@ -13,7 +13,7 @@ function prompt(preferences) {
 
 // window: tokens to keep before the oldest turns are dropped. 0 leaves it to
 // Google (80% of the model's window). Google accepts 5,000 to 128,000.
-function google(key, model, preferences, voiceName, window = 0) {
+function google(key, model, preferences, voiceName, window = 0, pause = 260) {
   return {
     url:
       "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=" +
@@ -34,7 +34,7 @@ function google(key, model, preferences, voiceName, window = 0) {
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         realtimeInputConfig: {
-          automaticActivityDetection: { silenceDurationMs: 260 },
+          automaticActivityDetection: { silenceDurationMs: pause },
         },
         contextWindowCompression: {
           ...(window ? { triggerTokens: Math.min(window, 128000) } : {}),
@@ -127,7 +127,7 @@ function google(key, model, preferences, voiceName, window = 0) {
   };
 }
 
-function router(key, model, preferences) {
+function router(key, model, preferences, _voice, _window, pause = 260) {
   const item = (item) => ({ type: "conversation.item.create", item });
   const message = (part) =>
     item({ type: "message", role: "user", content: [part] });
@@ -148,7 +148,7 @@ function router(key, model, preferences) {
         audio: {
           input: {
             format: { type: "audio/pcm", rate: 24000 },
-            turn_detection: { type: "server_vad", silence_duration_ms: 260 },
+            turn_detection: { type: "server_vad", silence_duration_ms: pause },
           },
         },
       },

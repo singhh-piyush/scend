@@ -1,4 +1,5 @@
 const ChatCompletions = require("./chat-completions");
+const { instant } = require("./commands");
 const { ready, transcribe } = require("./local-services");
 const { usableModel, supports } = require("./providers");
 const { normalizeBaseUrl, chatCompletionsPath } = require("./gateway-url");
@@ -35,6 +36,7 @@ class WhisperGateway extends ChatCompletions {
       (audio, signal) =>
         transcribe(audio, this.request, signal, this.language, this.tr),
       this.partial && ((text) => this.partial(text)),
+      (text) => instant(text, this.language),
     );
   }
   voiceReady() {

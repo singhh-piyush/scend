@@ -1,6 +1,8 @@
 # Scend privacy
 
-Use **Stop** in the bar or tray to end a task and its sharing session. Muting the mic can leave live screen sharing on. Automatic listening can start a session when Scend opens if you enabled it.
+Use **Stop** in the bar or tray to end a task and its sharing session. Muting the mic can leave live screen sharing on. Automatic listening can start a session when Scend opens if you enabled it. With **Hold to talk** on, holding the shortcut opens the mic and letting go closes it.
+
+Scend finds speech in the microphone's sound with a small model on your computer. That model sends and stores nothing. A live connection still receives the sound between sentences.
 
 ## Data sent to a connection
 

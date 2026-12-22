@@ -109,6 +109,8 @@ function windows() {
     typing: (waiting) => windowsTyping(held, waiting),
     settleModifiers: (options) => settleModifiers(held, options),
     mouseDown: () => [1, 2, 4, 5, 6].some((vk) => held(vk) < 0),
+    // The key both of Scend's own shortcuts end in.
+    spaceHeld: () => held(32) < 0,
     enterHeld: () => held(13) < 0,
     waitForApprovalRelease: (options) => waitForApprovalRelease(held, options),
     waitForEnterRelease: (options) => waitForEnterRelease(held, options),

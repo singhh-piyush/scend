@@ -7,6 +7,10 @@
 - Home has slow black and white water, and screens move smoothly into each other. When you send a task from the app, its window closes and the pill pops up with a light that runs once round its edge. All of it follows the system's reduced motion setting.
 - Auto mode is marked in red in the sidebar, on Home and next to Approvals.
 - The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
+- Scend tells talking from other sounds with a small speech model on your computer. A fan or typing no longer counts as talking, and a quiet voice is heard. It adds 1.2 MB and no download.
+- Scend waits 0.7 seconds before it takes a sentence as finished, so a short pause no longer cuts you off. Choose a shorter or longer pause and the sensitivity in Settings > Voice. Commands such as "scroll down" still run sooner.
+- While you talk, the bar keeps showing the lines instead of "Thinking". They are faint and still until Scend hears a voice.
+- On Windows you can hold the shortcut to talk and let go to send. The mic is on only while you hold it. Turn it on in Settings > Voice.
 - Text on screen arrives as a small ball that stretches into its background while the words rise out of it, and leaves the same way. The background is only as wide as the longest line.
 - The bar is as wide as what you type, then adds lines. It changes size smoothly, also while you type fast.
 - Hover the bar for an X that closes it. The X stays away while a task runs or is paused, so Stop is always in reach.

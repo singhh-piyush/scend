@@ -32,7 +32,7 @@ function spokenAnswer(text, { yes, no }) {
 }
 
 class Answer {
-  constructor({ rate, words, transcribe, answer }) {
+  constructor({ rate, pause, words, transcribe, answer }) {
     this.controller = new AbortController();
     // Whatever was being said when the question appeared isn't an answer to it.
     this.quiet = 0;
@@ -50,20 +50,23 @@ class Answer {
       },
       undefined,
       rate,
+      pause,
     );
   }
-  audio(bytes) {
+  // talking: whether main.js heard speech in this block (Ears).
+  audio(bytes, talking) {
     if (this.controller.signal.aborted) return;
     const data = Buffer.from(bytes);
     if (data.length !== this.speech.rate / 25) return;
     if (this.quiet < 8) {
-      let peak = 0;
+      let power = 0;
       for (let i = 0; i + 1 < data.length; i += 2)
-        peak += data.readInt16LE(i) ** 2;
-      this.quiet = peak / (data.length / 2) < 380 ** 2 ? this.quiet + 1 : 0;
+        power += data.readInt16LE(i) ** 2;
+      const loud = talking ?? power / (data.length / 2) >= 380 ** 2;
+      this.quiet = loud ? 0 : this.quiet + 1;
       return;
     }
-    this.speech.push(data);
+    this.speech.push(data, talking);
   }
   close() {
     this.controller.abort();

@@ -168,10 +168,11 @@ class ChatCompletions {
       (audio, pending, revision) => this.ask(null, audio, pending, revision),
       this.prepare,
       this.rate,
+      this.pause,
     );
   }
-  audio(data) {
-    if (!this.closed) this.speech.push(data);
+  audio(data, talking) {
+    if (!this.closed) this.speech.push(data, talking);
   }
   async ask(text, audio, pending, revision) {
     if (this.closed) return;
