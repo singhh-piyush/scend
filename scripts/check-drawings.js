@@ -614,6 +614,12 @@ async function run() {
     path.join(output, "layouts-" + scale + "x.png"),
     picture.toPNG({ scaleFactor: scale }),
   );
+  wc.send("annotate", { op: "remove", ids: step.marks.map((m) => m.id) });
+  await page(settle);
+  const kept = await page(
+    () => document.querySelectorAll("#marks > *, .mark-text, .mock").length,
+  );
+  report("layouts remove after fade", kept === 0, kept + " elements remain");
   win.destroy();
 }
 

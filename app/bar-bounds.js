@@ -69,7 +69,7 @@ function draggedPill(area, bounds, rect) {
 // `from` is the pill's rectangle inside the window, where the morph starts.
 const review = { width: 340, min: 170, max: 480, fallback: 220, radius: 20 };
 // Without a visible pill, the card starts from an idle-sized pill.
-const restingPill = { width: 320, height: 34 };
+const restingPill = { width: 190, height: 34 };
 function reviewHeight(measured) {
   return Number.isFinite(measured)
     ? Math.round(Math.min(review.max, Math.max(review.min, measured)))
