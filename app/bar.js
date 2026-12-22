@@ -203,8 +203,12 @@ function refresh() {
   $("stop").hidden = ended || state === "notice" || state === "input";
   $("result").hidden = !ended;
   $("dismiss").hidden = state !== "notice";
+  // The answer as words, without its Markdown (app/markdown.js).
   $("state").title =
-    spoken || progressText || progress?.label || (ended ? message : "");
+    spoken ||
+    progressText ||
+    progress?.label ||
+    (ended ? markdown.plain(message) : "");
   motion.label($("state"), label);
   motion.update(
     state,

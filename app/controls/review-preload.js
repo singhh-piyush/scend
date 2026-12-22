@@ -20,6 +20,35 @@ function natural() {
   return height;
 }
 const frame = () => new Promise((r) => requestAnimationFrame(r));
+// The model's words with their Markdown drawn (app/markdown.js parses it in
+// the main process): runs of text, each set as text in <strong>, <em> or
+// <code>. Anything unexpected shows the plain words instead.
+function fill(el, runs, words) {
+  const valid =
+    Array.isArray(runs) &&
+    runs.every(
+      (r) => typeof r?.text === "string" && Number.isInteger(r?.style),
+    );
+  if (!valid) {
+    el.textContent = words || "";
+    return;
+  }
+  el.replaceChildren();
+  for (const { text, style } of runs) {
+    let node = document.createTextNode(text);
+    for (const [flag, tag] of [
+      [4, "code"],
+      [2, "em"],
+      [1, "strong"],
+    ])
+      if (style & flag) {
+        const wrap = document.createElement(tag);
+        wrap.append(node);
+        node = wrap;
+      }
+    el.append(node);
+  }
+}
 let up = false;
 // Put the shape at a rectangle in the window, the content staying still.
 function place(r, radius) {
@@ -50,16 +79,16 @@ function answers({ options, own, send, speak, listening }) {
     ipcRenderer.send("scend:review", value);
     from.classList.add("chosen");
   };
-  options.forEach(({ label, detail }, i) => {
+  options.forEach(({ label, detail, labelRuns, detailRuns }, i) => {
     const button = document.createElement("button");
     button.type = "button";
     const name = document.createElement("b");
-    name.textContent = label;
+    fill(name, labelRuns, label);
     name.dir = "auto";
     button.append(name);
     if (detail) {
       const more = document.createElement("small");
-      more.textContent = detail;
+      fill(more, detailRuns, detail);
       more.dir = "auto";
       button.append(more);
     }
@@ -145,6 +174,7 @@ ipcRenderer.once("proposal", async (_, data) => {
     "more",
   ])
     $(key).textContent = data[key] || "";
+  if (data.actionRuns) fill($("action"), data.actionRuns, data.action);
   $("stop").hidden = data.pause;
   $("stop").title = data.stop || "";
   $("stop").setAttribute("aria-label", data.stop || "");

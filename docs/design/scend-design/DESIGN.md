@@ -22,7 +22,7 @@ The app window and bar use separate preloads. Keep microphone, command, and plac
 
 ## Narration and overlays
 
-Narration is passive while a task is running. It can show short text near a target without taking focus. Text arrives as a ball of its background colour that stretches into the box while the words rise, and the box is only as wide as its longest line ([drop](../../../app/drop.js)). Its lifetime is separate from labels, boxes, and numbered overlays. Use the existing [narration view](../../../app/narrate-view.js) and [overlay](../../../app/overlay.html).
+Narration is passive while a task is running. It can show short text near a target without taking focus. Text arrives as a ball of its background colour that stretches into the box while the words rise, and the box is only as wide as its longest line ([drop](../../../app/drop.js)). Its lifetime is separate from labels, boxes, and numbered overlays. Use the existing [narration view](../../../app/narrate-view.js) and [overlay](../../../app/overlay.html). Simple Markdown in the model's text shows as bold, italic and code words and as list items, always set as text and never as HTML ([markdown](../../../app/markdown.js)).
 
 ## Approval and pause cards
 
