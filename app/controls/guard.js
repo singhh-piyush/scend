@@ -63,7 +63,14 @@ function repeats(attempt, retry) {
   );
 }
 const { beforeInput } = require("../tasks");
-const { samePatch, sameEnds, strokeShows } = require("../click-patch");
+const {
+  samePatch,
+  sameEnds,
+  strokeShows,
+  strokeRect,
+  clickRect,
+  cut,
+} = require("../click-patch");
 const stale = (reason = "Paused · The target changed. Ask again.") => {
   throw Error(reason);
 };
@@ -87,6 +94,12 @@ class Guard {
     // The area around a click without the agent cursor, or null where that
     // isn't available (click-patch.js).
     clickPatch = async () => null,
+    // The whole screen without the agent cursor, or null where that isn't
+    // available or not needed.
+    cleanScreen = async () => null,
+    // Whether a click that changed nothing may still be followed by this
+    // stroke, as when a tool that is already selected is picked again.
+    sameTool = () => false,
     screenChanged = () => true,
     // Whether a stroke shows in two screenshots, where those leave the agent
     // cursor out by themselves.
@@ -95,6 +108,8 @@ class Guard {
     Object.assign(this, {
       windowArea,
       clickPatch,
+      cleanScreen,
+      sameTool,
       screenChanged,
       strokeDrawn,
       access,
@@ -133,7 +148,7 @@ class Guard {
     // A numbered selection spans two commands and needs the original AX references.
     if (!keepAccess) this.access.close();
     this.observation = this.retry = this.cached = this.attempt = null;
-    this.untouched = null;
+    this.untouched = this.known = null;
     this.confirmedChange = false;
     this.unverified = false;
     this.unverifiedClick = false;
@@ -280,7 +295,7 @@ class Guard {
       : null;
   }
   requireObservation() {
-    this.observation = this.cached = this.preparing = null;
+    this.observation = this.cached = this.preparing = this.known = null;
     this.awaitingScreen = true;
   }
   // The rest of a batch may go on in the window it just opened
@@ -606,6 +621,7 @@ class Guard {
     const now = await read(!afterReview);
     if (this.patchMatches(frame, now, step)) return true;
     if (!context) shifted(changed);
+    if (!proposal.reviewed && (await this.onlyCursor(step, frame, now))) return;
     // A closing dialog, pointer or animation can appear in one video frame.
     // Retry the observation once, never the input, even without an AX label.
     await this.delay(125);
@@ -695,6 +711,49 @@ class Guard {
     // Feedback must be measured from the confirmed hover state.
     this.observation = { frame: settled, map: null };
   }
+  // After a stroke the agent cursor can still be on its way in the screenshot
+  // that the next input is compared with. Where it arrives, or was, the target
+  // looks changed. Compare the target without the cursor, with a picture from
+  // before that screenshot (remember). Anything else that changed there, or
+  // more of the screen than the cursor covers, still holds the input.
+  async onlyCursor(step, frame, now) {
+    const { known, signal } = this;
+    const display = known && this.bounds();
+    if (!display) return false;
+    const stroke = step.action === "drag";
+    if (!stroke && !step.action.includes("click")) return false;
+    if (this.screenChanged(frame, now)) return false;
+    const patch = await this.clickPatch(step).catch(() => null);
+    signal.throwIfAborted();
+    if (!patch) return false;
+    const area = (stroke ? strokeRect : clickRect)(step, display);
+    const before = known.step
+      ? ["action", "x", "y", "toX", "toY"].every(
+          (key) => known.step[key] === step[key],
+        ) && known.picture
+      : cut(known.picture, {
+          ...area,
+          x: area.x - display.x,
+          y: area.y - display.y,
+        });
+    if (!before) return false;
+    const same = stroke
+      ? sameEnds(before, patch, step, display)
+      : samePatch(before, patch);
+    if (same) this.diagnostic("cursor-only");
+    return same;
+  }
+  // Around the next target if it is known, otherwise the whole screen. Always
+  // taken before the screenshot that the next input is compared with.
+  async remember(following) {
+    const { signal } = this;
+    this.known = null;
+    const picture = await (
+      following ? this.clickPatch(following) : this.cleanScreen()
+    ).catch(() => null);
+    signal.throwIfAborted();
+    if (picture) this.known = { step: following, picture };
+  }
   // Wait for a view that stopped changing: two reads in a row that match
   // in `area` (or around the step's point). Returns that read, or null if
   // it kept changing past `limit`. Observation only, never retries input.
@@ -779,9 +838,12 @@ class Guard {
     this.confirmedChange = false;
     if (!mutates(step)) return "";
     const { signal, observation } = this;
+    this.known = null;
     if (!observation) return "";
+    const drag = step.action === "drag";
     const next = async () => {
       signal.throwIfAborted();
+      if (drag && more && following) await this.remember(following);
       const frame = await this.read(fresh);
       signal.throwIfAborted();
       if (!frame) throw Error("No current screen. Paused.");
@@ -892,6 +954,7 @@ class Guard {
     // later, so the next input would be held. Strokes inside one call keep
     // the first picture: a window that opens in between must still hold them.
     if (step.action === "drag" && !more && !same) {
+      await this.remember();
       const whole = { action: "look" };
       const area = this.windowArea() || undefined;
       frame = (await this.steady(whole, area, 500)) || (await next());
@@ -905,11 +968,19 @@ class Guard {
       following?.action === "type"
         ? await this.retainedField(step, observation.keyboard, signal)
         : undefined;
+    // Picking a selected tool again changes nothing there, and the stroke that
+    // follows is checked by itself.
+    const retool =
+      same &&
+      more &&
+      step.action === "click" &&
+      following?.action === "drag" &&
+      this.sameTool(step, following);
     signal.throwIfAborted();
-    this.unverified = same && !pinnedField;
+    this.unverified = same && !pinnedField && !retool;
     this.unverifiedClick =
       this.unverified && local && step.action.includes("click");
-    this.retry = same ? this.attempt : null;
+    this.retry = same && !retool ? this.attempt : null;
     this.focusClick = null;
     this.cached =
       binary || pinnedField
@@ -921,6 +992,8 @@ class Guard {
     this.confirmedChange = confirmed;
     if (pinnedField)
       return "The same writable field still has focus. Do not repeat the click.";
+    if (retool)
+      return "No visible change near the click. The next stroke was still sent, because picking a selected tool again changes nothing there. Check the result.";
     if (confirmed)
       return (
         "Accessibility confirmed the same control is now " +

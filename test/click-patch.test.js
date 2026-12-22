@@ -297,3 +297,94 @@ test("strokes in one call wait for the cursor before the next baseline", async (
   assert.equal(guard.unverified, false);
   assert.equal(guard.observation.frame, "arrived");
 });
+
+// Two strokes near each other with the agent cursor in the screenshots. The
+// first screenshot is taken before the cursor arrives beside the next target.
+async function second({ later = [], known = true, batch = true, reviewed }) {
+  const first = stroke([200, 100], [200, 165]);
+  const next = stroke([230, 100], [230, 165]);
+  let clean = picture(),
+    cursor = [];
+  const boxes = [[200, 100, 1, 66, 0]];
+  const seen = [];
+  const guard = new Guard({
+    access: { run: async () => null, close() {} },
+    bounds: () => display,
+    read: async () => ({ clean, cursor }),
+    clickPatch: async (step) =>
+      cut(
+        clean,
+        (step.action === "drag" ? strokeRect : clickRect)(step, display),
+      ),
+    cleanScreen: async () => (known ? clean : null),
+    patchMatches: (a, b, step) =>
+      a === b ||
+      (a.clean === b.clean && a.cursor === b.cursor) ||
+      step.action === "look",
+    screenChanged: (a, b) => changedElsewhere(a.clean.data, b.clean.data),
+    approve: async () => true,
+    delay: async () => {},
+    diagnostic: (name) => seen.push(name),
+  });
+  await guard.observe(await guard.read());
+  const { frame: start } = guard.observation;
+  await guard.recheck({ frame: start }, first, { check: async () => {} });
+  clean = picture(...boxes);
+  await guard.after(first, batch, true, undefined, batch ? next : undefined);
+  assert.equal(guard.unverified, false);
+  const { frame } = guard.observation;
+  // The cursor arrives, and perhaps something else.
+  cursor = [arrow];
+  if (later.length) clean = picture(...boxes, ...later);
+  await guard.recheck({ frame, reviewed }, next, { check: async () => {} });
+  return seen;
+}
+
+test("the agent cursor arriving does not hold the next stroke", async () => {
+  for (const batch of [true, false])
+    assert.deepEqual(await second({ batch }), ["cursor-only"]);
+});
+
+test("anything else that changed still holds the next stroke", async () => {
+  const held = { message: "Paused · The drag target changed." };
+  for (const batch of [true, false]) {
+    // Something opened on the target.
+    await assert.rejects(
+      second({ batch, later: [[210, 90, 60, 40, 90]] }),
+      held,
+    );
+    // A window opened beside it: more than the cursor covers.
+    await assert.rejects(
+      second({ batch, later: [[380, 0, 100, 270, 90]] }),
+      held,
+    );
+    // An approval is never carried over to a changed picture.
+    await assert.rejects(second({ batch, reviewed: true }), held);
+  }
+  // Without a picture from before, the check stays as it was.
+  await assert.rejects(second({ batch: false, known: false }), held);
+});
+
+test("a selected tool picked again keeps the stroke after it", async () => {
+  const tool = { action: "click", x: 100, y: 100 };
+  const drag = stroke(...strokes[0]);
+  const pick = async (following, sameTool, more = true) => {
+    const guard = new Guard({
+      access: { run: async () => null, close() {} },
+      bounds: () => display,
+      read: async () => "frame",
+      patchMatches: () => true,
+      delay: async () => {},
+      ...(sameTool && { sameTool }),
+    });
+    await guard.observe("frame");
+    const text = await guard.after(tool, more, true, undefined, following);
+    return [guard.unverified, /still sent/.test(text)];
+  };
+  const same = () => true;
+  assert.deepEqual(await pick(drag, same), [false, true]);
+  // Not in another app, before another click, or at the end of a call.
+  assert.deepEqual(await pick(drag), [true, false]);
+  assert.deepEqual(await pick(tool, same), [true, false]);
+  assert.deepEqual(await pick(undefined, same, false), [true, false]);
+});

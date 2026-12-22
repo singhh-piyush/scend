@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Scend no longer holds a stroke because its own cursor is still arriving near it. On Windows it compares the target without the cursor. Anything else that changed there still holds the stroke.
+- In Paint, picking a tool that is already selected no longer drops the strokes after it.
 - The model knows that Paint keeps a new shape selected, so drawing a door inside a house no longer moves the house.
 - ChatGPT models go past 30 actions by default, as hosted chat models already do. After every 30 actions a separate reviewer looks at a fresh screenshot, and Scend goes on only if the task got closer. It stops at 120 actions or 4 million tokens. Longer tasks use more of your ChatGPT plan. The caps and a fixed limit are in Settings > Model > More.
 - Scend notices thin lines it draws. On Windows, or with the agent cursor off, it now looks along the whole stroke, not only at its two ends, so a drawing no longer stops after each line to check. A stroke that draws nothing, or only a dot, is caught, also when Scend's cursor arriving there looked like a change.
