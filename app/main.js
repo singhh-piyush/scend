@@ -45,6 +45,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { Cua, cursorTheme } = require("./cua");
 const { cursorAccent } = require("./cursor-theme");
+const { ClickRipple } = require("./click-ripple");
 const { Ears, Hearing, listening, pauses, sensitivities } = require("./speech");
 const { HoldToTalk } = require("./hold-to-talk");
 const {
@@ -1417,7 +1418,7 @@ setupHandler("windowsBar", (event, key, enabled) => {
       visibility.excluded = bar.isContentProtected();
       if (visibility.excluded === value)
         throw Error("Windows could not change capture protection.");
-      for (const win of [...layerWindows(), overlay])
+      for (const win of [...layerWindows(), overlay, clickRipple?.win])
         if (win && !win.isDestroyed()) win.setContentProtection(!value);
     }
   };
@@ -1979,6 +1980,7 @@ function excludeFromCapture(win) {
     return false;
   }
 }
+let clickRipple;
 function clearOverlay() {
   clearTimeout(clearMarks);
   if (overlay && !overlay.isDestroyed()) {
@@ -2354,7 +2356,7 @@ function shield(on) {
   if (!recordable()) return false;
   shields = Math.max(0, shields + (on ? 1 : -1));
   if (!on && (shields || voice)) return false;
-  for (const win of [...layerWindows(), overlay])
+  for (const win of [...layerWindows(), overlay, clickRipple?.win])
     if (win && !win.isDestroyed())
       try {
         win.setContentProtection(on);
@@ -2375,7 +2377,7 @@ const captureHelper = () =>
 // Every window a screenshot leaves out: Scend's own and the agent cursor,
 // which the driver keeps out of its own captures only.
 const leftOut = () => [
-  ...[bar, overlay, ...layerWindows()]
+  ...[bar, overlay, clickRipple?.win, ...layerWindows()]
     .filter((w) => w && !w.isDestroyed())
     .map((w) => w.getNativeWindowHandle()),
   ...driver.windowsOf(cua.client?.transport?.pid),
@@ -4959,6 +4961,18 @@ else
       ...primary().bounds,
     });
     overlay.setIgnoreMouseEvents(true);
+    // Elsewhere the driver draws the ripple of a click.
+    if (process.platform === "win32") {
+      const win = windowFor("click-ripple", {
+        focusable: false,
+        ...ClickRipple.size,
+      });
+      if (excludeFromCapture(win) && config.captureBar)
+        win.setContentProtection(false);
+      clickRipple = new ClickRipple(win);
+      cua.ripple = (at, lands) =>
+        clickRipple.after(lands, at, primary().bounds);
+    }
     bar = windowFor("bar", {
       ...frame,
       skipTaskbar: process.platform !== "win32" || config.barInTaskbar !== true,

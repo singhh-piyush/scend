@@ -19,6 +19,23 @@ const label = "Scend";
 // ends or pauses.
 const holdMs = 0;
 const endMs = 900;
+// How long the arrow travels before it lands, in ms: in proportion to the
+// distance in pixels, with a limit so that a move across the screen stays
+// short. These numbers and the ripple (click-ripple.js) are all there is to
+// tune.
+const travel = { start: 60, perPixel: 0.18, longest: 300 };
+const landsAfter = (distance, slow) => {
+  const ms = Math.min(
+    travel.longest,
+    travel.start + travel.perPixel * distance,
+  );
+  return Math.round(slow ? Math.max(300, 2.5 * ms) : ms);
+};
+// Without a known distance: the driver's own series of clicks (run_steps).
+const usualDistance = 330;
+// The driver wants the time of the whole glide. The arrow lands about here
+// in it; the rest is the soft settle.
+const landsAt = 0.6;
 // Keep the legacy "sunset" value for profiles saved before the Scend theme.
 const cursorTheme = (value) => (value === "default" ? "default" : "scend");
 const env = { DO_NOT_TRACK: "1" };
@@ -305,7 +322,7 @@ class Cua {
           session: label,
           theme_id: theme,
         });
-        await this.motion(slow);
+        await this.motion();
         await this.lean(cuaTheme === "scend");
       }
     } catch (e) {
@@ -348,17 +365,58 @@ class Cua {
   }
   // The cursor stays on screen for the whole task and glides between
   // actions. When the task ends or pauses it fades out shortly after.
-  motion(slow = this.prefs().slow) {
+  // Input never waits for the glide.
+  motion(lands = landsAfter(usualDistance, this.prefs().slow), ripple = "on") {
+    this.paced = false;
     return this.request("set_agent_cursor_motion", {
       session: label,
-      // A quick arc whose time grows with the distance, so a long move stays
-      // smooth. Input never waits for it.
       style: "spring_settle",
-      timing: slow ? "calm" : "fitts",
+      timing: "fixed",
+      glide_duration_ms: Math.round(lands / landsAt),
       idle_hide_ms: this.holding ? holdMs : endMs,
       // The accent glow is part of the theme; the driver adds none.
-      effects: { ripple: "on", glow: "off" },
+      effects: { ripple, glow: "off" },
     });
+  }
+  // Where the arrow is now, in screen pixels, or null.
+  async arrowAt(signal) {
+    if (!this.style || this.overlayError || this.prefs().showCursor === false)
+      return null;
+    try {
+      const { position } = await this.request(
+        "get_agent_cursor_state",
+        {},
+        signal,
+      );
+      return Number.isFinite(position?.x) && Number.isFinite(position?.y)
+        ? position
+        : null;
+    } catch {
+      return null;
+    }
+  }
+  // Set the travel time for the next mouse input. Resolves to how long after
+  // it the arrow lands, or null without an arrow. The driver draws its ripple
+  // when it clicks, however far away the arrow still is, so for a click it
+  // stays off where Scend draws its own (this.ripple).
+  async pace(from, to, click) {
+    from = await from;
+    if (!from || this.prefs().showCursor === false) return null;
+    const lands = landsAfter(
+      Math.hypot(to.x - from.x, to.y - from.y),
+      this.prefs().slow,
+    );
+    try {
+      await this.motion(lands, click && this.ripple ? "off" : "on");
+      this.paced = true;
+      return lands;
+    } catch {
+      return null; // Only looks: the input works the same.
+    }
+  }
+  // Back to the usual pace before the driver moves the arrow by itself.
+  async unpace() {
+    if (this.paced) await this.motion().catch(() => {});
   }
   // The agent cursor is up exactly while Scend works, so it is always clear
   // who has the pointer: shown when a task starts, hidden the moment it
@@ -427,6 +485,7 @@ class Cua {
   }
 }
 module.exports = {
+  landsAfter,
   cursorTheme,
   Cua,
   resolveApp,
