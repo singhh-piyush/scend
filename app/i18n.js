@@ -358,10 +358,10 @@ const korean = {
     "Codex 로그인과 ChatGPT 요금제 한도를 사용합니다. 필요할 때 스크린샷과 음성 클립이 ChatGPT로 전송됩니다.",
   "Billed by OpenAI, apart from ChatGPT. While listening, OpenAI gets your audio and some screenshots.":
     "ChatGPT와 별도로 OpenAI가 요금을 청구합니다. 듣는 동안 음성과 일부 스크린샷이 OpenAI로 전송됩니다.",
-  "While listening, Google gets your mic and main screen, up to 1 frame a second, even in silence. On the free tier, Google may use this data to improve its products.":
-    "듣는 동안 조용할 때도 Google이 마이크 음성과 주 화면을 초당 최대 1프레임으로 받습니다. 무료 등급에서는 Google이 이 데이터를 제품 개선에 사용할 수 있습니다.",
-  "While listening, OpenRouter and Google get your mic and main screen, up to 1 frame a second, even in silence. Uses your OpenRouter credits. Realtime is in alpha.":
-    "듣는 동안 조용할 때도 OpenRouter와 Google이 마이크 음성과 주 화면을 초당 최대 1프레임으로 받습니다. OpenRouter 크레딧을 사용합니다. Realtime은 알파 버전입니다.",
+  "While listening, Google gets your mic and the screen in use, up to 1 frame a second, even in silence. On the free tier, Google may use this data to improve its products.":
+    "듣는 동안 조용할 때도 Google이 마이크 음성과 사용 중인 화면을 초당 최대 1프레임으로 받습니다. 무료 등급에서는 Google이 이 데이터를 제품 개선에 사용할 수 있습니다.",
+  "While listening, OpenRouter and Google get your mic and the screen in use, up to 1 frame a second, even in silence. Uses your OpenRouter credits. Realtime is in alpha.":
+    "듣는 동안 조용할 때도 OpenRouter와 Google이 마이크 음성과 사용 중인 화면을 초당 최대 1프레임으로 받습니다. OpenRouter 크레딧을 사용합니다. Realtime은 알파 버전입니다.",
   "Gemini 4 Neon Fast uses Vercel’s pricier Fast tier. Vercel and the model provider get prompts and screenshots when needed. Voice uses local Whisper.":
     "Gemini 4 Neon Fast는 Vercel의 더 비싼 Fast 등급을 사용합니다. Vercel과 모델 제공업체가 필요할 때 프롬프트와 스크린샷을 받습니다. 음성은 로컬 Whisper를 사용합니다.",
   "DeepSeek gets prompts and screenshots when needed. Thinking is off for faster clicks. Voice uses local Whisper.":
@@ -385,8 +385,8 @@ const korean = {
     "Scend를 열면 마이크 음성과 화면을 로컬 MiniCPM 서버로 전송합니다.",
   "Turns on the mic when Scend opens. Whisper transcribes here; the model gets text and screenshots when needed.":
     "Scend를 열면 마이크를 켭니다. Whisper가 이 컴퓨터에서 받아쓰고, 모델은 필요할 때 텍스트와 스크린샷을 받습니다.",
-  "From when Scend opens until you stop, your mic and main screen stream to {provider}. API charges may apply.":
-    "Scend를 열 때부터 중지할 때까지 마이크 음성과 주 화면이 {provider}에 전송됩니다. API 요금이 부과될 수 있습니다.",
+  "From when Scend opens until you stop, your mic and the screen in use stream to {provider}. API charges may apply.":
+    "Scend를 열 때부터 중지할 때까지 마이크 음성과 사용 중인 화면이 {provider}에 전송됩니다. API 요금이 부과될 수 있습니다.",
   "OpenRouter and Google": "OpenRouter와 Google",
   "Streams your mic to OpenAI when Scend opens.":
     "Scend를 열면 마이크 음성을 OpenAI로 전송합니다.",
@@ -631,9 +631,11 @@ const korean = {
     "Scend가 일시 중지하기 전까지 마우스를 움직일 수 있는 정도입니다.",
   Adaptive: "자동 조정",
   "Work area": "작업 영역",
-  "Work in one window and share only its controls. Resets on quit.":
-    "한 창에서만 작업하고 그 창의 컨트롤만 공유합니다. 종료하면 초기화됩니다.",
+  "The screens Scend sees and works on, one at a time. Or one window: then it shares only the controls in it, until you quit.":
+    "Scend가 보고 작업하는 화면이며, 한 번에 하나씩 봅니다. 창 하나를 고르면 종료할 때까지 그 창의 컨트롤만 공유합니다.",
   "Main screen": "주 화면",
+  "All screens": "모든 화면",
+  "Screen {number}": "화면 {number}",
   "Find windows": "창 찾기",
   "Simulate actions": "작업 시뮬레이션",
   "Shows the first steps without doing them. Resets on quit.":
@@ -1218,10 +1220,10 @@ const simplifiedChinese = {
     "使用你的 Codex 登录和 ChatGPT 套餐额度。需要时，截图和语音片段会发送给 ChatGPT。",
   "Billed by OpenAI, apart from ChatGPT. While listening, OpenAI gets your audio and some screenshots.":
     "由 OpenAI 单独计费，与 ChatGPT 无关。监听期间，OpenAI 会接收你的音频和部分截图。",
-  "While listening, Google gets your mic and main screen, up to 1 frame a second, even in silence. On the free tier, Google may use this data to improve its products.":
-    "监听期间，即使没有说话，Google 也会接收你的麦克风音频和主屏幕画面，每秒最多 1 帧。免费层级的数据可能被 Google 用于改进其产品。",
-  "While listening, OpenRouter and Google get your mic and main screen, up to 1 frame a second, even in silence. Uses your OpenRouter credits. Realtime is in alpha.":
-    "监听期间，即使没有说话，OpenRouter 和 Google 也会接收你的麦克风音频和主屏幕画面，每秒最多 1 帧。使用你的 OpenRouter 额度。Realtime 处于 Alpha 阶段。",
+  "While listening, Google gets your mic and the screen in use, up to 1 frame a second, even in silence. On the free tier, Google may use this data to improve its products.":
+    "监听期间，即使没有说话，Google 也会接收你的麦克风音频和正在使用的屏幕画面，每秒最多 1 帧。免费层级的数据可能被 Google 用于改进其产品。",
+  "While listening, OpenRouter and Google get your mic and the screen in use, up to 1 frame a second, even in silence. Uses your OpenRouter credits. Realtime is in alpha.":
+    "监听期间，即使没有说话，OpenRouter 和 Google 也会接收你的麦克风音频和正在使用的屏幕画面，每秒最多 1 帧。使用你的 OpenRouter 额度。Realtime 处于 Alpha 阶段。",
   "Gemini 4 Neon Fast uses Vercel’s pricier Fast tier. Vercel and the model provider get prompts and screenshots when needed. Voice uses local Whisper.":
     "Gemini 4 Neon Fast 使用 Vercel 价格更高的 Fast 层级。Vercel 和模型服务商在需要时接收提示和截图。语音使用本地 Whisper。",
   "DeepSeek gets prompts and screenshots when needed. Thinking is off for faster clicks. Voice uses local Whisper.":
@@ -1245,8 +1247,8 @@ const simplifiedChinese = {
     "Scend 打开时，将麦克风音频和屏幕画面传输到本地 MiniCPM 服务器。",
   "Turns on the mic when Scend opens. Whisper transcribes here; the model gets text and screenshots when needed.":
     "Scend 打开时开启麦克风。Whisper 在本机转写；模型在需要时接收文字和截图。",
-  "From when Scend opens until you stop, your mic and main screen stream to {provider}. API charges may apply.":
-    "从 Scend 打开起，麦克风音频和主屏幕画面会实时传输给 {provider}，直到你停止监听。可能会产生 API 费用。",
+  "From when Scend opens until you stop, your mic and the screen in use stream to {provider}. API charges may apply.":
+    "从 Scend 打开起，麦克风音频和正在使用的屏幕画面会实时传输给 {provider}，直到你停止监听。可能会产生 API 费用。",
   "OpenRouter and Google": "OpenRouter 和 Google",
   "Streams your mic to OpenAI when Scend opens.":
     "Scend 打开时，将麦克风音频传输给 OpenAI。",
@@ -1561,9 +1563,11 @@ const simplifiedChinese = {
     "鼠标移动多少后 Scend 会暂停。",
   Adaptive: "自适应",
   "Work area": "工作区域",
-  "Work in one window and share only its controls. Resets on quit.":
-    "只在一个窗口中操作，并只共享其控件。退出后重置。",
+  "The screens Scend sees and works on, one at a time. Or one window: then it shares only the controls in it, until you quit.":
+    "Scend 查看和操作的屏幕，每次一个。也可以只选一个窗口：在你退出之前，只共享其中的控件。",
   "Main screen": "主屏幕",
+  "All screens": "所有屏幕",
+  "Screen {number}": "屏幕 {number}",
   "Find windows": "查找窗口",
   "Simulate actions": "模拟操作",
   "Shows the first steps without doing them. Resets on quit.":
@@ -2117,10 +2121,10 @@ const traditionalChinese = {
     "使用你的 Codex 登入和 ChatGPT 方案額度。需要時，螢幕截圖和語音片段會傳送給 ChatGPT。",
   "Billed by OpenAI, apart from ChatGPT. While listening, OpenAI gets your audio and some screenshots.":
     "由 OpenAI 另行計費，與 ChatGPT 無關。聆聽期間，OpenAI 會接收你的音訊和部分螢幕截圖。",
-  "While listening, Google gets your mic and main screen, up to 1 frame a second, even in silence. On the free tier, Google may use this data to improve its products.":
-    "聆聽期間，即使沒有說話，Google 也會接收你的麥克風音訊和主螢幕畫面，每秒最多 1 格。免費層級的資料可能被 Google 用於改善其產品。",
-  "While listening, OpenRouter and Google get your mic and main screen, up to 1 frame a second, even in silence. Uses your OpenRouter credits. Realtime is in alpha.":
-    "聆聽期間，即使沒有說話，OpenRouter 和 Google 也會接收你的麥克風音訊和主螢幕畫面，每秒最多 1 格。使用你的 OpenRouter 額度。Realtime 處於 Alpha 階段。",
+  "While listening, Google gets your mic and the screen in use, up to 1 frame a second, even in silence. On the free tier, Google may use this data to improve its products.":
+    "聆聽期間，即使沒有說話，Google 也會接收你的麥克風音訊和使用中的螢幕畫面，每秒最多 1 格。免費層級的資料可能被 Google 用於改善其產品。",
+  "While listening, OpenRouter and Google get your mic and the screen in use, up to 1 frame a second, even in silence. Uses your OpenRouter credits. Realtime is in alpha.":
+    "聆聽期間，即使沒有說話，OpenRouter 和 Google 也會接收你的麥克風音訊和使用中的螢幕畫面，每秒最多 1 格。使用你的 OpenRouter 額度。Realtime 處於 Alpha 階段。",
   "Gemini 4 Neon Fast uses Vercel’s pricier Fast tier. Vercel and the model provider get prompts and screenshots when needed. Voice uses local Whisper.":
     "Gemini 4 Neon Fast 使用 Vercel 價格較高的 Fast 層級。Vercel 和模型供應商在需要時接收提示和螢幕截圖。語音使用本機 Whisper。",
   "DeepSeek gets prompts and screenshots when needed. Thinking is off for faster clicks. Voice uses local Whisper.":
@@ -2144,8 +2148,8 @@ const traditionalChinese = {
     "Scend 開啟時，將麥克風音訊和螢幕畫面傳送到本機 MiniCPM 伺服器。",
   "Turns on the mic when Scend opens. Whisper transcribes here; the model gets text and screenshots when needed.":
     "Scend 開啟時開啟麥克風。Whisper 在本機轉錄；模型在需要時接收文字和螢幕截圖。",
-  "From when Scend opens until you stop, your mic and main screen stream to {provider}. API charges may apply.":
-    "從 Scend 開啟起，麥克風音訊和主螢幕畫面會即時傳送給 {provider}，直到你停止聆聽。可能會產生 API 費用。",
+  "From when Scend opens until you stop, your mic and the screen in use stream to {provider}. API charges may apply.":
+    "從 Scend 開啟起，麥克風音訊和使用中的螢幕畫面會即時傳送給 {provider}，直到你停止聆聽。可能會產生 API 費用。",
   "OpenRouter and Google": "OpenRouter 和 Google",
   "Streams your mic to OpenAI when Scend opens.":
     "Scend 開啟時，將麥克風音訊傳送給 OpenAI。",
@@ -2461,9 +2465,11 @@ const traditionalChinese = {
     "滑鼠移動多少後 Scend 會暫停。",
   Adaptive: "自動調整",
   "Work area": "工作區域",
-  "Work in one window and share only its controls. Resets on quit.":
-    "只在一個視窗中操作，並只分享其控制項。結束後重設。",
+  "The screens Scend sees and works on, one at a time. Or one window: then it shares only the controls in it, until you quit.":
+    "Scend 查看和操作的螢幕，每次一個。也可以只選一個視窗：在你結束之前，只分享其中的控制項。",
   "Main screen": "主螢幕",
+  "All screens": "所有螢幕",
+  "Screen {number}": "螢幕 {number}",
   "Find windows": "尋找視窗",
   "Simulate actions": "模擬操作",
   "Shows the first steps without doing them. Resets on quit.":

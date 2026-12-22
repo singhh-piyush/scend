@@ -1,11 +1,30 @@
 let workScope = "",
-  simulating = false;
+  simulating = false,
+  workScreens = { ids: [], choice: "all" };
+// With more than one screen: all of them, or one. The main one is first.
+function screenOptions(list) {
+  const { ids, choice } = workScreens;
+  if (ids.length < 2)
+    return list.replaceChildren(new Option(tr("Main screen"), ""));
+  const option = (label, value) => {
+    const on = !workScope && value === choice;
+    return new Option(label, "screen:" + value, on, on);
+  };
+  list.replaceChildren(
+    option(tr("All screens"), "all"),
+    ...ids.map((id, i) =>
+      i
+        ? option(tr("Screen {number}", { number: i + 1 }), id)
+        : option(tr("Main screen"), "main"),
+    ),
+  );
+}
 $("listWindows").onclick = async () => {
   $("listWindows").disabled = true;
   try {
     const rows = await scend.invoke("windows");
     const list = $("workWindow");
-    list.replaceChildren(new Option(tr("Main screen"), ""));
+    screenOptions(list);
     if (workScope && !rows.some((w) => w.selected))
       list.add(new Option(workScope + " · unavailable", "missing", true, true));
     for (const w of rows)
@@ -22,6 +41,8 @@ $("workWindow").onchange = async () => {
   list.disabled = true;
   try {
     await scend.invoke("windows", list.value);
+    if (list.value.startsWith("screen:"))
+      workScreens.choice = list.value.slice(7);
   } catch (e) {
     warning(message(e));
     refreshActivity();
@@ -29,11 +50,19 @@ $("workWindow").onchange = async () => {
     list.disabled = false;
   }
 };
-function renderActivity({ simulation, entries, scope, windowSupport }) {
+function renderActivity({
+  simulation,
+  entries,
+  scope,
+  windowSupport,
+  screens = [],
+  workScreen = "all",
+}) {
   workScope = scope || "";
+  workScreens = { ids: screens, choice: workScreen };
   $("windowOptions").hidden = !windowSupport;
   const list = $("workWindow");
-  list.replaceChildren(new Option(tr("Main screen"), ""));
+  screenOptions(list);
   if (workScope)
     list.add(new Option(workScope + " · background", "current", true, true));
   simulating = simulation;

@@ -613,7 +613,7 @@ function capture() {
         // Main found no screen to share (screen-share.js). Chromium only says
         // "Invalid capture constraints".
         throw e.name === "AbortError"
-          ? Error("Scend couldn’t see your main screen. Try again.")
+          ? Error("Scend couldn’t see your screen. Try again.")
           : e;
       });
     if (v !== displayVersion) {
@@ -892,6 +892,10 @@ scend.on("ui", async (name, data, token) => {
       break;
     case "release":
       release();
+      break;
+    // Scend went to another screen. The next picture opens that one.
+    case "screen":
+      releaseDisplay();
       break;
     case "cancel":
       if (recorder?.state === "recording") recorder.stop();

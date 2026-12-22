@@ -81,7 +81,7 @@ function makeInput(step, position, size, platform = process.platform) {
     position.y < 0 ||
     position.y >= 1
   )
-    throw Error("Pointer outside the primary display.");
+    throw Error("Pointer outside the screen in use.");
   args.x = Math.min(size.width - 1, Math.round(position.x * size.width));
   args.y = Math.min(size.height - 1, Math.round(position.y * size.height));
   if (a === "drag") {
@@ -214,6 +214,9 @@ class PaintStroke {
 }
 // first: click on a drag's path before sending it (see PaintStroke).
 // typing: checks between pieces of text and before Enter (typing.js).
+// area: the screen the step is on, in physical pixels of the whole desktop,
+// where that isn't the main one. The driver takes positions left of or above
+// the main screen as negative.
 async function nativeStep(
   cua,
   step,
@@ -224,6 +227,7 @@ async function nativeStep(
   item,
   first = false,
   typing = null,
+  area = null,
 ) {
   const tools = await cua.connect();
   if (
@@ -244,13 +248,13 @@ async function nativeStep(
   const size =
     button || ["type", "press"].includes(step.action)
       ? null
-      : await cua.call("get_screen_size", {}, signal);
+      : (area ?? (await cua.call("get_screen_size", {}, signal)));
   if (
     size &&
     Math.abs(size.width * bounds.height - size.height * bounds.width) >
       2 * Math.max(size.width, size.height)
   )
-    throw Error("Paused · The display changed. Check the primary screen.");
+    throw Error("Paused · The display changed. Check the screen.");
   const pos = !size
     ? null
     : step.x == null
@@ -263,6 +267,12 @@ async function nativeStep(
           y: Math.min(0.999999, step.y / 1000),
         };
   const [name, args] = button || makeInput(step, pos, size);
+  if (area && size)
+    for (const key of ["x", "from_x", "to_x"])
+      if (key in args) {
+        args[key] += area.x;
+        args[key.replace("x", "y")] += area.y;
+      }
   const box = button && item.target.control;
   const to = box
     ? { x: box.x + box.width / 2, y: box.y + box.height / 2 }

@@ -175,6 +175,7 @@ const { mayContinue } = require("./controls/new-window");
 const { launched } = require("./controls/early-launch");
 const { closeLabelWorker, readScreen } = require("./pointing");
 const { watchDisplays } = require("./display-events");
+const { Screens, holds, validChoice } = require("./screens");
 const { sourceFor, displayHandler } = require("./screen-share");
 const { isWorkflow, workflow } = require("./workflows");
 const {
@@ -351,7 +352,7 @@ const ui = (name, data) => {
   if (name === "busy") narrateInput(!data);
   if (name === "busy" && data) {
     narrated = false;
-    narrateDrop(narrator.begin());
+    for (const [id, text] of texts) narrateDrop(text.begin(), id);
     drawing.begin();
     warmPhonon();
   }
@@ -641,6 +642,7 @@ async function goOn(step, rest, signal) {
   });
   if (!ok) return "";
   const window = active();
+  screens.follow();
   const frame = await media("frame");
   signal.throwIfAborted();
   if (!frame || active() !== window) return "";
@@ -939,6 +941,7 @@ function ensureTask(source = provider()) {
     recovery = new Recovery();
     homeResult = "";
     journal.start(source, simulation);
+    screens.begin();
   }
 }
 function allowRevision(text) {
@@ -1004,7 +1007,17 @@ ipcMain.handle("windows", async (event, id) => {
     throw Error("Stop the current task first.");
   const gen = ++pickerGeneration;
   if (id !== undefined) {
-    const next = id === "" ? null : picker.get(id);
+    // "screen:all", "screen:main" or "screen:" and a display's id. Unlike a
+    // window, this choice is kept.
+    const choice = String(id).startsWith("screen:") ? id.slice(7) : null;
+    if (choice !== null) {
+      if (!validChoice(choice)) throw Error("Choose a screen from the list.");
+      const saved = { ...config, workScreen: choice };
+      fs.writeFileSync(configPath, JSON.stringify(saved), { mode: 0o600 });
+      config = saved;
+      screens.begin();
+    }
+    const next = id === "" || choice !== null ? null : picker.get(id);
     if (next === undefined) throw Error("Refresh the window list first.");
     stop();
     targetWindow = next
@@ -1026,7 +1039,7 @@ ipcMain.handle("windows", async (event, id) => {
     const display = screen.getDisplayMatching(
       process.platform === "win32" ? screen.screenToDipRect(null, rect) : rect,
     );
-    return "Screen " + (1 + displays.findIndex((d) => d.id === display.id));
+    return tr("Screen {number}", { number: screens.number(display.id) });
   });
   picker = new Map(items.map((w, i) => [gen + "-" + i, w]));
   return [...picker].map(([value, w]) => ({
@@ -1076,6 +1089,9 @@ ipcMain.handle("activity", (event, op) => {
     simulation,
     entries: journal.entries,
     scope: targetName(),
+    // The person's choice of screens. Nothing to choose with one.
+    screens: screens.list().map(({ id }) => String(id)),
+    workScreen: screens.chosen(),
     windowSupport: !compositor && !waylandOnly && cua.available,
   };
 });
@@ -1098,10 +1114,51 @@ ipcMain.on("revise", (event) => {
 });
 const replies = require("./reply-stream")(ui);
 const status = replies.status;
-const primary = () => screen.getPrimaryDisplay();
+// The screen Scend sees, points at and clicks on (screens.js). Outside
+// Windows that is always the main one.
+const screens = new Screens({
+  displays: () =>
+    process.platform === "win32"
+      ? screen.getAllDisplays()
+      : [screen.getPrimaryDisplay()],
+  main: () => screen.getPrimaryDisplay().id,
+  choice: () => config.workScreen || "all",
+  front: () => {
+    const win = front.frontWindow();
+    if (!win?.hwnd || ownMark(win.app)?.self) return null;
+    const rect = front.windowRect(win.hwnd);
+    return rect && { id: win.hwnd, rect: toDip(rect) };
+  },
+  changed: () => {
+    clearOverlay();
+    ui("screen");
+  },
+});
+const working = () => screens.now() ?? screen.getPrimaryDisplay();
+// The apps that show on a screen, front to back, for screens.note().
+function appsOn(display) {
+  const names = new Set();
+  for (const id of front.topWindows() ?? []) {
+    if (names.size === 5) break;
+    const rect = front.windowRect(id);
+    if (!rect || rect.width < 120 || rect.height < 80) continue;
+    if (holds(screen.getAllDisplays(), toDip(rect))?.id !== display.id)
+      continue;
+    const app = front.windowInfo(id)?.app;
+    const name = app && !ownMark(app).self && appName(app);
+    if (name) names.add(name);
+  }
+  return [...names];
+}
+// In physical pixels of the whole desktop, for the driver. Null on the main
+// screen, which the driver measures itself.
+const physicalArea = (display) =>
+  process.platform === "win32" && display.id !== screen.getPrimaryDisplay().id
+    ? screen.dipToScreenRect(null, display.bounds)
+    : null;
 // On GNOME the person picks which display to share.
 const shared = () => {
-  if (!driver.gnome) return primary();
+  if (!driver.gnome) return working();
   const display = portalDisplay(screen.getAllDisplays(), driver.portal.bounds);
   if (!display) throw Error("Can't verify the display selected in GNOME.");
   return display;
@@ -1120,13 +1177,13 @@ const guard = new Guard({
   },
   access: platformAccess(),
   active: () => driver.active?.(),
-  // The window in front as a share of the primary display (0–1), so checks
+  // The window in front as a share of the screen in use (0–1), so checks
   // before keys and text compare that window, not the whole screen.
   windowArea: () => {
     if (process.platform !== "win32") return null;
     const rect = front.frontRect();
     if (!rect) return null;
-    const d = screen.dipToScreenRect(null, primary().bounds);
+    const d = screen.dipToScreenRect(null, working().bounds);
     const x = Math.max(rect.x, d.x),
       y = Math.max(rect.y, d.y);
     const right = Math.min(rect.x + rect.width, d.x + d.width),
@@ -1141,7 +1198,7 @@ const guard = new Guard({
   },
   bounds: () => {
     if (compositor) return null;
-    const display = primary();
+    const display = working();
     if (linux && display.scaleFactor !== 1) return null;
     return linux
       ? display.bounds
@@ -1152,11 +1209,11 @@ const guard = new Guard({
   // The app a click lands in, which need not be the one in front.
   under: (step) =>
     process.platform === "win32"
-      ? stepWindow(step, primary().bounds)?.app
+      ? stepWindow(step, working().bounds)?.app
       : undefined,
   sameTool: (click, drag) => {
     if (process.platform !== "win32") return false;
-    const { bounds } = primary();
+    const { bounds } = working();
     const [a, b] = [click, drag].map((step) => stepWindow(step, bounds));
     return !!a?.hwnd && a.hwnd === b?.hwnd && isPaint(a.app);
   },
@@ -1413,7 +1470,7 @@ function listenForApproval(answer) {
 }
 const numbers = new Numbers({
   guard,
-  size: () => primary().bounds,
+  size: () => working().bounds,
   show: (points) => mark({ action: "numbers", points }),
   hide: clearOverlay,
   click: (step) => act([step]),
@@ -2340,7 +2397,7 @@ function yieldTask(reason) {
     // fresh request. Stop, voice and replacement requests invalidate it.
     approve({ step: { action: "pause" }, signal: card.signal, label }, tr, {
       locale,
-      display: primary(),
+      display: shared(),
       anchor: pillAnchor,
       cursorPid: () => cua.client?.transport?.pid,
       globalKeys: false,
@@ -2546,7 +2603,7 @@ async function clickPatch(step) {
   return clickShot.grab(
     (step.action === "drag" ? strokeRect : clickRect)(
       step,
-      screen.dipToScreenRect(null, primary().bounds),
+      screen.dipToScreenRect(null, working().bounds),
     ),
     leftOut(),
   );
@@ -2556,7 +2613,7 @@ async function cleanScreen() {
   if (!clickPatches()) return null;
   clickShot ??= new CleanShot(captureHelper, 30);
   return clickShot.grab(
-    screen.dipToScreenRect(null, primary().bounds),
+    screen.dipToScreenRect(null, working().bounds),
     leftOut(),
   );
 }
@@ -2566,7 +2623,7 @@ async function withoutScend() {
   // Input that was just sent shows from the next frame on.
   await delay(20);
   const shot = await cleanShot.grab(
-    screen.dipToScreenRect(null, primary().bounds),
+    screen.dipToScreenRect(null, working().bounds),
     leftOut(),
   );
   if (!shot) return null;
@@ -2607,6 +2664,19 @@ function encodeShot(img, kind, arg) {
   return "data:image/jpeg;base64," + jpeg.toString("base64");
 }
 async function readMedia(kind, arg) {
+  // A picture that was under way while Scend went to another screen shows the
+  // old one. Take it again.
+  for (;;) {
+    const { id } = working();
+    try {
+      const value = await readScreenMedia(kind, arg);
+      if (kind === "record" || id === working().id) return value;
+    } catch (error) {
+      if (id === working().id) throw error;
+    }
+  }
+}
+async function readScreenMedia(kind, arg) {
   if (driver.gnome && kind === "record") shared();
   if (compositor && kind !== "record") {
     const img = await timing.time("capture", async () => await capture());
@@ -2643,17 +2713,25 @@ async function readMedia(kind, arg) {
 //
 // The same window shows drawings (app/drawing.js), under the text. Each
 // display that needs one has its own, so its own scale applies.
-const narrator = new Narration();
+const texts = new Map(); // display id -> its Narration
+function textOn(id = shared().id) {
+  if (!texts.has(id)) texts.set(id, new Narration());
+  return texts.get(id);
+}
 const layers = new Map(); // display id -> { win, ready, hidden }
 const layerWindows = () =>
   [...layers.values()].map((l) => l.win).filter((w) => !w.isDestroyed());
-let narrateWindow, narrateHide;
-const narrateOpen = () => narrateWindow && !narrateWindow.isDestroyed();
+let narrateHide;
+// The windows that show text now, with their displays.
+const textWindows = () =>
+  [...layers]
+    .filter(([id, { win }]) => texts.get(id)?.size && !win.isDestroyed())
+    .map(([id, { win }]) => ({ id, win }));
 // Text and drawings share a display's window. It takes the mouse while the
 // pointer is over either ("text" or "marks"), and lets it through otherwise.
 const mouseOver = new WeakMap(); // window -> who the pointer is over
-function takeMouse(who, on, win = narrateWindow) {
-  if (!win || win.isDestroyed()) return;
+function takeMouse(who, on, win) {
+  if (win.isDestroyed()) return;
   const over = mouseOver.get(win) ?? new Set();
   mouseOver.set(win, over);
   const had = over.size > 0;
@@ -2663,75 +2741,82 @@ function takeMouse(who, on, win = narrateWindow) {
   if (over.size) win.setIgnoreMouseEvents(false);
   else win.setIgnoreMouseEvents(true, { forward: true });
 }
-function narrateInput(allowed) {
-  if (!narrateOpen()) return;
-  mouseOver.delete(narrateWindow);
-  if (allowed) narrateWindow.setIgnoreMouseEvents(true, { forward: true });
-  else narrateWindow.setIgnoreMouseEvents(true);
-  narrateWindow.webContents.send("narrate", { op: "input", allowed });
+function narrateInput(allowed, windows = layerWindows()) {
+  for (const win of windows) {
+    mouseOver.delete(win);
+    if (allowed) win.setIgnoreMouseEvents(true, { forward: true });
+    else win.setIgnoreMouseEvents(true);
+    win.webContents.send("narrate", { op: "input", allowed });
+  }
 }
 // Shown while a block is on screen; hidden once the last has faded out.
 let narrated = false;
-const layerUsed = (id, win) =>
-  (win === narrateWindow && narrator.size > 0) || drawing.on(id);
+const layerUsed = (id) => texts.get(id)?.size > 0 || drawing.on(id);
 function narrateShown() {
   clearTimeout(narrateHide);
   for (const [id, { win }] of layers)
-    if (!win.isDestroyed() && layerUsed(id, win) && !win.isVisible())
+    if (!win.isDestroyed() && layerUsed(id) && !win.isVisible())
       win.showInactive();
   narrateHide = setTimeout(() => {
     for (const [id, { win }] of layers)
-      if (!win.isDestroyed() && !layerUsed(id, win)) win.hide();
+      if (!win.isDestroyed() && !layerUsed(id)) win.hide();
   }, 300);
 }
-function narrateDrop(ids) {
-  if (!ids.length || !narrateOpen()) return;
-  for (const id of ids)
-    narrateWindow.webContents.send("narrate", { op: "remove", id });
+function narrateDrop(ids, display) {
+  const win = layers.get(display)?.win;
+  if (!ids.length || !win || win.isDestroyed()) return;
+  for (const id of ids) win.webContents.send("narrate", { op: "remove", id });
   narrateShown();
 }
 // Every block takes the opposite tone of the screen behind it. Task
 // screenshots keep that current; while idle, a tiny look at the screen
 // every few seconds does, only while blocks show (not in recordings mode). It stays in memory; the
 // narration window and the bar are kept out of it.
-function narrateSeen(img) {
+function narrateSeen(img, id = shared().id) {
+  const text = textOn(id);
   try {
-    narrator.seen(lumaGrid(img));
+    text.seen(lumaGrid(img));
   } catch {
     return;
   }
-  if (!narrateOpen()) return;
-  for (const change of narrator.retone())
-    narrateWindow.webContents.send("narrate", { op: "tone", ...change });
+  const win = layers.get(id)?.win;
+  if (!win || win.isDestroyed()) return;
+  for (const change of text.retone())
+    win.webContents.send("narrate", { op: "tone", ...change });
 }
 // Where the mouse is, for a block's close button while idle: forwarded
 // mouse moves into a click-through window are unreliable on Windows.
 setInterval(() => {
-  if (busy || !narrator.size || !narrateOpen() || !narrateWindow.isVisible())
-    return;
-  const p = screen.getCursorScreenPoint();
-  const b = narrateWindow.getBounds();
-  narrateWindow.webContents.send("narrate", {
-    op: "pointer",
-    x: p.x - b.x,
-    y: p.y - b.y,
-  });
+  if (busy) return;
+  for (const { win } of textWindows()) {
+    if (!win.isVisible()) continue;
+    const p = screen.getCursorScreenPoint();
+    const b = win.getBounds();
+    win.webContents.send("narrate", {
+      op: "pointer",
+      x: p.x - b.x,
+      y: p.y - b.y,
+    });
+  }
 }, 40).unref?.();
 let narrateLooking = false;
 setInterval(async () => {
   // In recordings mode the blocks would be in this look themselves.
-  if (busy || narrateLooking || !narrator.size || !narrateOpen()) return;
-  if (recordable()) return;
-  if (!narrateWindow.isVisible()) return;
+  if (busy || narrateLooking || recordable()) return;
+  const shown = textWindows().filter(({ win }) => win.isVisible());
+  if (!shown.length) return;
   narrateLooking = true;
   try {
     const sources = await desktopCapturer.getSources({
       types: ["screen"],
       thumbnailSize: { width: 96, height: 54 },
     });
-    const source =
-      sources.find((s) => s.display_id === String(primary().id)) || sources[0];
-    if (source && !busy) narrateSeen(source.thumbnail);
+    for (const { id } of shown) {
+      const source =
+        sources.find((s) => s.display_id === String(id)) ||
+        (sources.length === 1 && sources[0]);
+      if (source && !busy) narrateSeen(source.thumbnail, id);
+    }
   } catch {
   } finally {
     narrateLooking = false;
@@ -2751,7 +2836,8 @@ ipcMain.on("narrate:close", (event, id) => {
   if (!win || busy || typeof id !== "string") return;
   takeMouse("text", false, win);
   // Whatever main still knows of it, the block the person closed goes.
-  narrator.remove(id);
+  for (const [display, layer] of layers)
+    if (layer.win === win) texts.get(display)?.remove(id);
   win.webContents.send("narrate", { op: "remove", id });
   narrateShown();
 });
@@ -2836,19 +2922,19 @@ async function layerOn(display) {
   }
   await layer.ready;
   if (layer.win.isDestroyed()) return null;
-  if (display.id === shared().id && narrateWindow !== layer.win) {
-    narrateWindow = layer.win;
-    narrateInput(!busy);
+  if (!layer.input) {
+    layer.input = true;
+    narrateInput(!busy, [layer.win]);
   }
   if (!layer.win.isVisible()) layer.win.setBounds(display.bounds);
   return layer;
 }
-// The shared display's window, or null where it can't be kept out of screen
+// A display's window for text, or null where it can't be kept out of screen
 // captures (then no text is shown).
-async function narrationWindow() {
-  const layer = await layerOn(shared());
+async function narrationWindow(display) {
+  const layer = await layerOn(display);
   if (!layer?.hidden) return null;
-  narrateInput(!busy);
+  narrateInput(!busy, [layer.win]);
   return layer.win;
 }
 const shapeOfDisplay = ({ bounds, scaleFactor }) =>
@@ -2864,12 +2950,17 @@ function resetLayers() {
     if (now.get(id) === layer.shape) continue;
     drawing.leave(id);
     layers.delete(id);
-    const own = shared();
-    if (layer.win === narrateWindow && narrateOpen() && !layers.has(own.id)) {
+    // Text stays: on its own screen, or on the one in use when that is gone.
+    const own = screen.getAllDisplays().find((d) => d.id === id) ?? working();
+    const text = texts.get(id);
+    texts.delete(id);
+    if (layer.win.isDestroyed()) continue;
+    if (text?.size && !layers.has(own.id)) {
       layer.shape = shapeOfDisplay(own);
       layers.set(own.id, layer);
-      narrateWindow.setBounds(own.bounds);
-    } else if (!layer.win.isDestroyed()) layer.win.close();
+      texts.set(own.id, text);
+      layer.win.setBounds(own.bounds);
+    } else layer.win.close();
   }
 }
 // Where the system can't keep the drawings out of a capture (Linux), take
@@ -2904,9 +2995,10 @@ const drawing = new Drawing({
     for (const win of layerWindows()) win.webContents.send("annotate", message);
   },
   changed: () => narrateShown(),
+  name: (id) => "screen " + screens.number(id),
   zone: (display) => cardsArea(display.bounds),
   cursor: () => (compositor ? null : screen.getCursorScreenPoint()),
-  grid: () => narrator.grid,
+  grid: () => textOn().grid,
   // The driver's frames are screen pixels on Windows only.
   element(token) {
     const frame =
@@ -2956,11 +3048,15 @@ const drawing = new Drawing({
       /\n\n(?:Text Scend is showing|Drawn on the user's screen|The previous task in this session)/,
     )[0],
   removeText(ids) {
-    const gone = ids
-      ? ids.filter((id) => narrator.remove(id))
-      : [...narrator.blocks.keys()].filter((id) => narrator.remove(id));
-    narrateDrop(gone);
-    return gone;
+    const all = [];
+    for (const [display, text] of texts) {
+      const gone = (ids ?? [...text.blocks.keys()]).filter((id) =>
+        text.remove(id),
+      );
+      narrateDrop(gone, display);
+      all.push(...gone);
+    }
+    return all;
   },
 });
 async function annotate(step) {
@@ -2978,10 +3074,9 @@ async function annotate(step) {
 // screenshot already goes.
 async function drawnOver(url) {
   const layer = layers.get(shared().id);
-  if (!layer || layer.win.isDestroyed() || !layerUsed(shared().id, layer.win))
-    return null;
+  if (!layer || layer.win.isDestroyed() || !layerUsed(shared().id)) return null;
   const note =
-    [narrator.describe(), drawing.describe()].filter(Boolean).join("\n") +
+    [textNote(), drawing.describe()].filter(Boolean).join("\n") +
     "\nThis text and these marks are on the user's screen now, put there by the agent. They count as shown, although no screenshot of the agent has them.";
   try {
     // A picture draws itself for up to 2.6 s. Half of it would look unfinished.
@@ -3002,17 +3097,49 @@ async function drawnOver(url) {
     return { note };
   }
 }
+// What Scend wrote on the screens, for the model.
+function textNote() {
+  const { id: here } = shared();
+  const notes = [];
+  for (const [id, text] of texts)
+    if (text.size)
+      notes.push(
+        id === here
+          ? text.describe()
+          : `Text on screen ${screens.number(id)}, which this image does not show: ` +
+              [...text.blocks]
+                .map(([name, b]) => `"${name}": ${JSON.stringify(b.text)}`)
+                .join("; "),
+      );
+  return notes.join("\n");
+}
 async function narrate(step) {
+  const display = shared();
+  const narrator = textOn(display.id);
+  // Text on another screen can be taken away from here too.
+  if (step.action === "narrate_clear")
+    for (const [id, text] of texts) {
+      if (text === narrator) continue;
+      const gone = [...text.blocks.keys()];
+      text.clear();
+      narrateDrop(gone, id);
+    }
+  if (step.action === "narrate_remove" && !narrator.blocks.has(step.id))
+    for (const [id, text] of texts)
+      if (text.remove(step.id)) {
+        narrateDrop([step.id], id);
+        return `Removed "${step.id}".`;
+      }
   const { view, result, drop } = narrator.apply(step);
   narrated = true;
-  const win = await narrationWindow();
+  const win = await narrationWindow(display);
   if (!win) {
     narrator.clear();
     return "Narration is not available here: it would show in screenshots.";
   }
   for (const id of drop || [])
     win.webContents.send("narrate", { op: "remove", id });
-  const message = { ...view, zone: cardsArea(shared().bounds) };
+  const message = { ...view, zone: cardsArea(display.bounds) };
   if (view.op !== "set") {
     win.webContents.send("narrate", message);
     narrateShown();
@@ -3025,8 +3152,8 @@ async function narrate(step) {
   if (!box) return result;
   const at = drawing.toModel({
     ...box,
-    x: box.x + shared().bounds.x,
-    y: box.y + shared().bounds.y,
+    x: box.x + display.bounds.x,
+    y: box.y + display.bounds.y,
   });
   narrator.landed(step.id, at);
   return `${result} It is at ${at.x},${at.y},${at.w},${at.h}.`;
@@ -3044,7 +3171,9 @@ async function showReply(message, always = false) {
     !bar.isVisible()
   )
     return;
-  const win = await narrationWindow();
+  const display = pillScreen();
+  const narrator = textOn(display.id);
+  const win = await narrationWindow(display);
   if (!win || busy) return;
   replyGoes = null;
   const request = ++answers;
@@ -3052,14 +3181,14 @@ async function showReply(message, always = false) {
   // look at the screen first, to find an empty spot if it would cover
   // something. Without one in time it goes to the bar too.
   const short = brief(text);
-  const picture = short ? null : await screenPicture(400);
+  const picture = short ? null : await screenPicture(400, display);
   if (request !== answers || busy || win.isDestroyed()) return;
-  const { at, probe } = replySpot();
-  const area = shared().bounds;
+  const { at, probe } = replySpot(display);
+  const area = display.bounds;
   const view = {
     ...narrator.reply(text, at, probe),
     zone: cardsArea(area),
-    ...(picture && { picture, ...replyRoom() }),
+    ...(picture && { picture, ...replyRoom(display) }),
   };
   const placed = drawing.ask(win.webContents, "narrate", view);
   narrateShown();
@@ -3079,7 +3208,7 @@ async function showReply(message, always = false) {
   // A short answer that covers something goes by itself. In recordings mode
   // it would be in this picture itself, so there it stays.
   if (!short || recordable()) return;
-  const under = await screenPicture(3000);
+  const under = await screenPicture(3000, display);
   if (!under || request !== answers || busy) return;
   if (!quiet.look(under, area.width).empty(box))
     replyGoes = { since: Date.now(), stays: readingTime(text) };
@@ -3095,12 +3224,12 @@ setInterval(() => {
   if (powerMonitor.getSystemIdleTime() > 5) replyGoes.since += 1000;
   if (Date.now() - replyGoes.since < replyGoes.stays) return;
   replyGoes = null;
-  if (narrator.remove(REPLY)) narrateDrop([REPLY]);
+  for (const [id, text] of texts)
+    if (text.remove(REPLY)) narrateDrop([REPLY], id);
 }, 1000).unref?.();
 // The screen at a third of its size or less, as brightness only. It stays in
 // memory on this computer. Null when it takes longer than `most` ms.
-async function screenPicture(most) {
-  const { id, bounds } = shared();
+async function screenPicture(most, { id, bounds }) {
   const width = 640,
     height = Math.round((width * bounds.height) / bounds.width);
   const look = desktopCapturer
@@ -3119,8 +3248,7 @@ async function screenPicture(most) {
 // The part of the screen an answer may use (not the taskbar), and what the
 // person is busy with: around the mouse, and the corner where a maximized
 // window has its buttons.
-function replyRoom() {
-  const { bounds, workArea } = shared();
+function replyRoom({ bounds, workArea }) {
   const p = screen.getCursorScreenPoint();
   const room = {
     x: workArea.x - bounds.x,
@@ -3141,9 +3269,17 @@ function replyRoom() {
     ],
   };
 }
+// The screen the bar is on. Answers hang from the bar, wherever Scend works.
+function pillScreen() {
+  if (process.platform !== "win32" || pillAnchor.isDestroyed()) return shared();
+  const pill = pillAnchor.getBounds();
+  return screen.getDisplayNearestPoint({
+    x: Math.round(pill.x + pill.width / 2),
+    y: Math.round(pill.y + pill.height / 2),
+  });
+}
 // Where the answer hangs, and the part of the screen it covers.
-function replySpot() {
-  const area = shared().bounds;
+function replySpot({ bounds: area }) {
   const pill = pillAnchor.getBounds();
   const up = pillAnchor.isUp();
   const at = {
@@ -3163,18 +3299,29 @@ function replySpot() {
 // other text keeps clear of it.
 let followed;
 function textFollows() {
-  if (followed || !narrator.size || !narrateOpen() || pillAnchor.isDestroyed())
-    return;
+  if (followed || !textWindows().length || pillAnchor.isDestroyed()) return;
   followed = setTimeout(() => {
     followed = null;
-    if (!narrateOpen() || pillAnchor.isDestroyed()) return;
-    const { at, probe } = replySpot();
-    narrator.hang(at, probe);
-    narrateWindow.webContents.send("narrate", {
-      op: "anchor",
-      at,
-      zone: cardsArea(shared().bounds),
-    });
+    if (pillAnchor.isDestroyed()) return;
+    const display = pillScreen();
+    for (const { id, win } of textWindows()) {
+      const text = texts.get(id);
+      if (id !== display.id) {
+        // The bar went to another screen: its answer goes along.
+        const reply = text.blocks.get(REPLY);
+        if (!reply?.at || !text.remove(REPLY)) continue;
+        narrateDrop([REPLY], id);
+        showReply(reply.text, true).catch(() => {});
+        continue;
+      }
+      const { at, probe } = replySpot(display);
+      text.hang(at, probe);
+      win.webContents.send("narrate", {
+        op: "anchor",
+        at,
+        zone: cardsArea(display.bounds),
+      });
+    }
   }, 16);
 }
 pillAnchor.on("resize", textFollows);
@@ -3183,7 +3330,7 @@ pillAnchor.on("resize", textFollows);
 function withScreenText(input, fresh = false, resumed = false) {
   return [
     input,
-    narrator.describe(),
+    textNote(),
     drawing.describe(),
     !resumed && memory.background(serviceOf(provider()), fresh),
   ]
@@ -3467,6 +3614,7 @@ const QUIET = new Set([
   "wait",
   "copy_region",
   "record",
+  "screen",
 ]);
 // The driver makes the window it drags topmost until the drag ends, which
 // puts it over Scend's own windows. Keep putting them back on top meanwhile.
@@ -3491,7 +3639,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
   if (!localOnly) shortcuts.reset();
   const token = epoch;
   const { signal } = guard;
-  const bounds = compositor ? await driver.monitor() : primary().bounds;
+  const bounds = compositor ? await driver.monitor() : working().bounds;
   const mode = pointerMode(config.pointerMode);
   let last = await cursor(),
     result = "";
@@ -3587,6 +3735,26 @@ async function execute(steps, localOnly, resolveStep, batch) {
       result = [result, shown].filter(Boolean).join(" ");
       continue;
     }
+    if (a === "screen") {
+      if (!screens.pick(s.screen)) {
+        nothingRan = true;
+        return `There is no screen ${s.screen} to use. You are on screen ${screens.number()}.`;
+      }
+      dispatch();
+      guard.invalidate();
+      return `Now on screen ${s.screen}. Use the new image and its positions.`;
+    }
+    // Keys go to the window in front. If that is on a screen the model isn't
+    // looking at, show it first.
+    if (
+      ["type", "press"].includes(a) &&
+      screens.toFront() &&
+      !localOnly &&
+      !resolveStep
+    ) {
+      guard.invalidate();
+      return `Nothing was typed or pressed: the window in front is on screen ${screens.number()}, which the new image shows. If that is the right place, send it again. Otherwise click the field you mean first.`;
+    }
     if (!localOnly && !resolveStep) recovery.assertFresh(s);
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
@@ -3648,7 +3816,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
       const x = ((last.x - bounds.x) * 1000) / bounds.width,
         y = ((last.y - bounds.y) * 1000) / bounds.height;
       if (!(x >= 0 && y >= 0 && x < 1000 && y < 1000))
-        throw Error("Pointer outside the primary display.");
+        throw Error("Pointer outside the screen in use.");
       s = { ...s, x, y };
     }
     if (
@@ -4009,6 +4177,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
         before.item,
         paintStroke.lost(s, canvas),
         typing,
+        physicalArea(working()),
       );
       paintStroke.sent(s, canvas);
     } catch (error) {
@@ -4119,6 +4288,10 @@ function connect() {
           : null;
       },
       onScreen: drawnOver,
+      where: () =>
+        !bound && screens.several()
+          ? `The user has ${screens.list().length} screens. The image shows only screen ${screens.number()}, where the agent last worked.`
+          : "",
     },
     platform: {
       os: process.platform,
@@ -4203,6 +4376,7 @@ function connect() {
             )
           : "",
         !bound && share ? frontNote() : "",
+        !bound && share ? screens.note(appsOn) : "",
         workspace.nextStep(steps, journal.active?.remaining),
         current,
       ]
@@ -4278,6 +4452,11 @@ function connect() {
       const token = epoch;
       if (token !== epoch || reviewing()) return "";
       const count = reviewCount();
+      // A picture for the next step shows where the work is. The live stream
+      // follows only between tasks: during one, the model's positions belong
+      // to the screen it saw last.
+      if ((background !== true || !journal.active) && screens.follow())
+        guard.takeFrame();
       const frame =
         background === true
           ? await media("frame")
@@ -4964,6 +5143,17 @@ async function submit(event, input) {
         saved,
       );
     if (token !== epoch) return;
+    // Built-in commands work where the person is: scrolling at the pointer,
+    // everything else in the window in front.
+    if (!targetWindow && screens.several()) {
+      if (step?.action === "scroll")
+        screens.pick(
+          screens.number(
+            screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id,
+          ),
+        );
+      else screens.follow();
+    }
 
     if (saved) {
       await delay(35);
@@ -5141,7 +5331,7 @@ function mcpDesktop() {
       if (owns()) finish("MCP · Refreshing");
       const signal = begin();
       await confirm(
-        "Share one image of your full primary screen and the active application name with the MCP client? It may forward this to a remote model.",
+        "Share one image of the full screen Scend is working on and the active application name with the MCP client? It may forward this to a remote model.",
         signal,
         true,
       );
@@ -5151,6 +5341,7 @@ function mcpDesktop() {
       visibility.beginCapture();
       if (visibility.park()) await delay(60, undefined, { signal });
       signal.throwIfAborted();
+      screens.follow();
       const image = await guard.capture(() => media("frame", "next"));
       signal.throwIfAborted();
       if (!image) throw Error("Capture failed");
@@ -5294,11 +5485,11 @@ else
           return selected === driver.portal.bounds
             ? portalSource(sources, displays, selected)
             : null;
-        const { id } = primary();
+        const { id } = working();
         const source = sourceFor(sources, displays, id);
         if (!source)
           throw Error(
-            `main display ${id} not found in ${JSON.stringify(sources.map((s) => [s.id, s.display_id]))}, displays ${displays.map((d) => d.id)}`,
+            `display ${id} not found in ${JSON.stringify(sources.map((s) => [s.id, s.display_id]))}, displays ${displays.map((d) => d.id)}`,
           );
         return source;
       }),
@@ -5309,7 +5500,7 @@ else
     overlay = windowFor("overlay", {
       focusable: false,
       ...type,
-      ...primary().bounds,
+      ...working().bounds,
     });
     overlay.setIgnoreMouseEvents(true);
     // Elsewhere the driver draws the ripple of a click.
@@ -5322,7 +5513,7 @@ else
         win.setContentProtection(false);
       clickRipple = new ClickRipple(win);
       cua.ripple = (at, lands) =>
-        clickRipple.after(lands, at, primary().bounds);
+        clickRipple.after(lands, at, working().bounds);
     }
     bar = windowFor("bar", {
       ...frame,
