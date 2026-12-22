@@ -55,11 +55,11 @@ const listening = (config = {}) => ({
 // music can be louder than a voice, so this asks a small speech model on this
 // computer (vad.js) and not the volume. The volume is only the fallback.
 class Ears {
-  constructor(rate, sensitivity = "normal", vad) {
+  constructor(rate, sensitivity = "normal", model = () => new Vad()) {
     this.rate = rate;
     this.sure = sensitivities[sensitivity];
     try {
-      this.vad = vad ?? new Vad();
+      this.vad = model();
     } catch (error) {
       console.warn("Speech model:", error.message);
       this.floor = new NoiseFloor();
@@ -133,9 +133,11 @@ function noTranscript(client) {
 }
 class Speech {
   floor = new NoiseFloor();
-  constructor(start, submit, prepare, rate = 24000) {
+  // pause: the silence that ends a sentence, in ms. Settings decides it.
+  constructor(start, submit, prepare, rate = 24000, pause) {
     this.rate = rate;
-    this.pauseBlocks = 18;
+    this.chosen = pause;
+    this.pauseBlocks = pause ? pause / 20 : 18;
     this.prepare = prepare;
     this.start = start;
     this.submit = submit;
@@ -144,7 +146,7 @@ class Speech {
   // whole(text) says that a text is a complete built-in command, such as
   // "scroll down". Those don't wait for the full pause.
   useLocalTranscription(recognize, onPartial, whole) {
-    this.pauseBlocks = 13;
+    if (!this.chosen) this.pauseBlocks = 13;
     this.recognize = recognize;
     this.onPartial = onPartial;
     this.whole = whole;
@@ -196,6 +198,8 @@ class Speech {
     this.quiet = 0;
     this.active = false;
   }
+  // held: the key to talk is down, so a pause doesn't end the sentence.
+  held = false;
   // The key to talk was let go: what was said so far is the whole sentence.
   finish() {
     if (this.active) this.end();
@@ -267,8 +271,7 @@ class Speech {
         this.pending?.text &&
         this.whole?.(this.pending.text);
       if (
-        this.quiet >= this.pauseBlocks ||
-        whole ||
+        (!this.held && (this.quiet >= this.pauseBlocks || whole)) ||
         this.parts.length >= 1500
       )
         this.end();

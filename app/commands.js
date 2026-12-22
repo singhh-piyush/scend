@@ -477,7 +477,13 @@ function modelSteps(steps) {
     }),
   );
 }
+// A spoken text that is a whole command by itself, so Scend needn't wait to
+// hear whether more follows. "Open Chrome" often goes on, so it isn't one.
+function instant(text, language) {
+  return ["scroll", "press"].includes(local(text, language)?.action);
+}
 module.exports = {
+  instant,
   modelSteps,
   chineseCommands,
   spoken,

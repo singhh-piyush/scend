@@ -89,14 +89,7 @@ class Vad {
         spectrum[f * 4 + t] = Math.sqrt(re * re + im * im);
       }
     const layer = (y, inputs, length, n, stride) =>
-      conv(
-        y,
-        inputs,
-        length,
-        w[`conv${n}.weight`],
-        w[`conv${n}.bias`],
-        stride,
-      );
+      conv(y, inputs, length, w[`conv${n}.weight`], w[`conv${n}.bias`], stride);
     let y = layer(spectrum, 129, 4, 1, 1);
     y = layer(y, 128, 4, 2, 2);
     y = layer(y, 64, 2, 3, 2);

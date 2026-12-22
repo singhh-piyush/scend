@@ -219,6 +219,38 @@ test("the microphone reports real audio readiness and stops on an invalid frame"
   processor().port.onmessage({ data: new ArrayBuffer(2) });
   assert.deepEqual(sent.at(-1), ["stop", "microphone"]);
 });
+test("the lines wait, follow a voice while a turn starts, and stop with it", async () => {
+  const { elements, submit, ui, processor } = loadBar();
+  await submit();
+  processor().port.onmessage({ data: new ArrayBuffer(960) });
+  const shown = elements.get("lines");
+  assert(shown.classList.contains("waiting"));
+  // Main starts the turn as soon as it hears you.
+  await ui("busy", true);
+  await ui("hearing", true);
+  assert.equal(elements.get("bar").dataset.state, "listening");
+  assert.equal(shown.hidden, false);
+  assert(!shown.classList.contains("waiting"));
+  await ui("hearing", false);
+  assert.equal(elements.get("bar").dataset.state, "thinking");
+  assert.equal(shown.hidden, true);
+});
+test("letting go of the key closes the mic, sends the sentence and keeps the task", async () => {
+  const timers = [];
+  const { elements, sent, ui, processor } = loadBar({
+    setTimeout: (run, ms) => timers.push({ run, ms }),
+  });
+  await ui("talk", true);
+  processor().port.onmessage({ data: new ArrayBuffer(960) });
+  assert.equal(elements.get("bar").dataset.state, "listening");
+  await ui("talk", false);
+  assert.equal(elements.get("bar").dataset.state, "thinking");
+  assert(!sent.some(([name]) => name === "talked"));
+  timers.findLast(({ ms }) => ms === 120).run();
+  assert.deepEqual(sent.at(-1), ["talked"]);
+  await ui("voiceEnd");
+  assert.equal(elements.get("bar").dataset.state, "input");
+});
 test("the microphone display follows speech frequencies and rests in silence", () => {
   const { micBands } = loadBar();
   for (const rate of [16000, 24000, 48000]) {
