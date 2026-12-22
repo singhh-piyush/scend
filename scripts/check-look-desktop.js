@@ -135,11 +135,15 @@ async function run() {
         return Number(s.opacity) > 0.9;
       };
       return JSON.stringify([bar.dataset.state, bar.classList.contains("visible"),
-        ["svg:first-child", ".pen", ".hears", ".voice", ".tick", ".dot"].filter(seen)]);
+        ["svg:first-child", ".pen", ".step.web", ".step.app", ".step.point", ".step.keys", ".hears", ".voice", ".tick", ".dot"].filter(seen)]);
     })()`);
   const signs = {
     "svg:first-child": "the wave",
     ".pen": "the pen",
+    ".step.web": "a globe",
+    ".step.app": "a window",
+    ".step.point": "a pointer",
+    ".step.keys": "keys",
     ".hears": "the microphone",
     ".voice": "speaking bars",
     ".tick": "a tick",
@@ -150,17 +154,28 @@ async function run() {
     ["listening", 'outcome="";voice=audioReady=true;', ".hears"],
     ["paused", "voice=audioReady=false;paused=true;", ".dot"],
     ["thinking", "paused=false;busy=true;", "svg:first-child"],
-    ["drawing", 'progress={action:"annotate"};', ".pen"],
+    ...[
+      ["web", "Going to youtube.com"],
+      ["app", "Opening Notepad"],
+      ["point", "Clicking in Chrome"],
+      ["keys", "Typing in Notepad"],
+    ].map(([sign, text]) => [
+      "working",
+      `stepLine.clear();stepLine.set(${JSON.stringify({ sign, text })});`,
+      ".step." + sign,
+      "step-" + sign,
+    ]),
+    ["drawing", 'stepLine.clear();progress={action:"annotate"};', ".pen"],
   ];
-  for (const [state, set, want] of states) {
+  for (const [state, set, want, name = state] of states) {
     // A task that ends in an answer skips the tick, so ask the bar for it.
     // Done leaves after a moment: hold it for the picture.
     await inBar(`${set}clearTimeout(doneTimer);invoked=true;refresh()`);
     await wait(900);
     const [now, visible, shown] = JSON.parse(await sign());
-    await picture("bar-" + state);
+    await picture("bar-" + name);
     report(
-      `${state} shows ${signs[want]}`,
+      `${name} shows ${signs[want]}`,
       now === state && visible && shown.length === 1 && shown[0] === want,
       `${now}, ${shown.map((s) => signs[s]).join(" and ")}`,
     );
