@@ -78,6 +78,18 @@ function requestFailure(error) {
   }
 }
 
+// The plan arguments when a reply only says that the task is finished.
+function loneFinish({ tool_calls: calls }) {
+  if (!Array.isArray(calls) || calls.length !== 1) return null;
+  if (calls[0]?.function?.name !== "plan") return null;
+  try {
+    const args = JSON.parse(calls[0].function.arguments);
+    return typeof args?.finish === "string" && args.finish.trim() ? args : null;
+  } catch {
+    return null;
+  }
+}
+
 class ChatCompletions {
   constructor(key, callbacks, request = fetch) {
     Object.assign(this, callbacks);
@@ -290,6 +302,14 @@ class ChatCompletions {
           );
           if (turn.signal.aborted) return;
           if (!message) throw Error("No response from " + label + ".");
+          // A finishing plan with no action left to run is the answer itself.
+          // Asking the model to say it again would cost a request.
+          const claim = state?.steps ? loneFinish(message) : null;
+          if (claim) {
+            state.setPlan(claim);
+            message.content = claim.finish.trim();
+            delete message.tool_calls;
+          }
           if (!message.tool_calls?.length) {
             if (typeof message.content !== "string" || !message.content.trim())
               return unconfirmed(this, seen.size);
