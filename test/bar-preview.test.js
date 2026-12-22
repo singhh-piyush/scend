@@ -100,6 +100,8 @@ function loadBar(options = {}) {
         bar.covered = covered;
       },
       volume() {},
+      wrote: () => false,
+      words: (list) => (bar.words = list),
       label(el, text) {
         el.textContent = text;
       },
@@ -570,4 +572,28 @@ test("the bar's close button puts it away, never during a task", async () => {
   // The reset that follows must not bring it back.
   await ui("reset");
   assert(!bar.classList.contains("visible"));
+});
+
+test("the pill writes what you say, and starts empty for the next sentence", async () => {
+  const { elements, ui, submit, read } = loadBar();
+  const bar = elements.get("bar");
+  const text = () => bar.words.map(({ word }) => word).join("");
+  await submit();
+  read("audioReady = true");
+  await ui("hearing", true);
+  assert.equal(text(), "");
+  await ui("partial", "open disc");
+  assert.equal(text(), "open disc");
+  // You stop. The words stay until the final ones were up for a moment.
+  await ui("busy", true);
+  await ui("hearing", false);
+  assert.equal(bar.dataset.state, "listening");
+  await ui("partial", "Open Discord.");
+  assert.equal(text(), "Open Discord.");
+  assert(bar.words.every(({ sure }) => sure));
+  // A quick command ends before you could read them. The mic is still on.
+  await ui("busy", false);
+  assert.equal(text(), "Open Discord.");
+  await ui("hearing", true);
+  assert.equal(text(), "");
 });

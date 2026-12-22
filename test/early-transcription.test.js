@@ -255,3 +255,78 @@ test("a remote audio provider gets no speculative request", async () => {
   assert.equal(signals.length, 0);
   assert.deepEqual(actions, []);
 });
+
+function talk(recognize) {
+  const { Speech } = require("../app/speech");
+  const partials = [],
+    signals = [],
+    sent = [];
+  const speech = new Speech(
+    () => {},
+    (audio, pending) => sent.push(pending),
+    undefined,
+    16000,
+    700,
+  );
+  speech.useLocalTranscription(
+    (_, signal) => {
+      signals.push(signal);
+      return recognize(signals.length);
+    },
+    (text) => partials.push(text),
+  );
+  const say = (blocks, loud = true) => {
+    for (let i = 0; i < blocks; i++)
+      speech.push(Buffer.alloc(16000 / 25, loud ? 20 : 0));
+  };
+  return { say, partials, signals, sent };
+}
+
+test("the gaps between words don't stop the partial text", async () => {
+  const first = Promise.withResolvers();
+  const { say, partials, signals } = talk(() => first.promise);
+  say(20);
+  say(4, false);
+  say(4);
+  assert.equal(signals.length, 1);
+  assert(!signals[0].aborted);
+  first.resolve("open discord");
+  await tick();
+  assert.deepEqual(partials, ["open discord"]);
+});
+
+test("words read in a pause show when the person goes on", async () => {
+  const reads = [1, 2, 3].map(() => Promise.withResolvers());
+  const { say, partials, signals, sent } = talk((n) => reads[n - 1].promise);
+  say(20);
+  // The pause reads the whole clip, so the older read is not needed.
+  say(10, false);
+  assert(signals[0].aborted);
+  assert(!signals[1].aborted);
+  say(5);
+  assert(!signals[1].aborted);
+  reads[0].resolve("open");
+  reads[1].resolve("open discord");
+  await tick();
+  assert.deepEqual(partials, ["open discord"]);
+  // It was not the whole sentence, so it is never sent as one.
+  say(35, false);
+  assert.equal(sent.length, 1);
+  assert.notEqual(sent[0]?.controller.signal, signals[1]);
+});
+
+test("a long sentence keeps getting partial text, a little less often", async () => {
+  const { say, partials } = talk(async () => "words");
+  const reads = [];
+  for (let i = 0; i < 50 * 25; i++) {
+    say(1);
+    await null;
+    await null;
+    await null;
+    await null;
+    if (partials.length > reads.length) reads.push(i);
+  }
+  assert(reads.at(-1) > 50 * 22, "Words must still come after 22 seconds");
+  assert(reads[1] - reads[0] <= 18);
+  assert(reads.at(-1) - reads.at(-2) >= 50);
+});

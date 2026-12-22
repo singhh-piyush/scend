@@ -400,6 +400,61 @@ button.tag {
   background: currentColor;
   clip-path: inset(8.8px 0 round 1.2px);
 }
+/* Your words, up to three lines, with the lines of your voice under them. The
+   row keeps to the bar's left edge and the lines to its bottom, so neither
+   jumps while the bar grows. */
+#details.words {
+  position: static;
+  translate: none;
+  justify-content: start;
+  margin-left: -31px;
+  padding: 8px 36px 26px;
+}
+.said:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-width: min(300px, var(--room, 100vw) - 72px);
+  min-width: 86px;
+  max-height: 54px;
+  overflow: hidden;
+  font-size: var(--text-13);
+  line-height: 18px;
+}
+.said > span {
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.said i {
+  font-style: normal;
+  transition: opacity 350ms;
+  animation: word 300ms ease-out;
+}
+.said i.guess {
+  opacity: 0.55;
+}
+/* The words of the last sentence, on their way out. */
+.said.gone {
+  position: absolute;
+  left: 5px;
+  top: 8px;
+}
+.gone i {
+  animation: none;
+}
+@keyframes word {
+  from {
+    opacity: 0;
+  }
+}
+.words #lines {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  width: max-content;
+  margin-inline: auto;
+}
 #state.unseen {
   position: absolute;
   width: 1px;
@@ -472,6 +527,7 @@ button.tag {
 @media (prefers-reduced-motion: reduce) {
   .water > :is(svg, span),
   .voice i,
+  .said i,
   #bar[data-state="done"] .tick :is(circle, path) {
     transition: none;
     animation: none;
@@ -509,6 +565,17 @@ button.tag {
     background: none;
     color: inherit;
   }
+}
+/* The signs stay beside the first line of your words, and everything keeps to
+   the top while the bar shrinks back to one line. */
+#bar:is(
+    [data-state="listening"],
+    [data-state="thinking"],
+    [data-state="working"],
+    [data-state="drawing"]
+  )
+  :is(#stop, .water, #details) {
+  top: 17px;
 }
 #middle {
   position: absolute;

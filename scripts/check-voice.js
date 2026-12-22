@@ -94,8 +94,8 @@ globalShortcut.register = (keys, fn) => {
   );
   const port = await serve(async (_, body) => {
     requests.push(body.toString());
-    // An instant reply can come and go between two looks at the bar.
-    await wait(300);
+    // The words of the request stay for a moment. Thinking shows after them.
+    await wait(1800);
     return {
       choices: [
         {
@@ -132,6 +132,8 @@ globalShortcut.register = (keys, fn) => {
     run(`(() => {
       const lines = $("lines");
       const state = bar.dataset.state;
+      // Your last words, after you stopped.
+      if (spokenWords.held) return "words " + $("words").textContent.trim();
       if (state !== "listening" || lines.hidden) return state + (stream ? " · mic on" : "") ;
       return lines.classList.contains("waiting") ? "waits" : "hears";
     })()`);
@@ -161,7 +163,13 @@ globalShortcut.register = (keys, fn) => {
   );
   const heard = free.indexOf("hears");
   assert.equal(free[heard - 1], "waits", "It must wait through the typing");
-  assert(free[heard + 1].startsWith("thinking"), "Then it must think");
+  // The pill writes the sentence, then thinks.
+  const rest = free.slice(heard + 1);
+  assert(rest.includes("words What did he say"), "It must show the words");
+  assert(
+    rest.some((now) => now.startsWith("thinking")),
+    "Then it must think",
+  );
   assert.equal(free.at(-1), "waits", "Then it must listen again");
   assert.equal(requests.length, 1, "One sentence is one request");
   await run('scend.send("stop")');

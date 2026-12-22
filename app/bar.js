@@ -57,6 +57,7 @@ let reviewing = false,
   restTimer,
   doneTimer;
 const stepLine = new StepLine(() => refresh());
+const spokenWords = new SpokenWords(() => refresh());
 function cancelResult() {
   clearTimeout(doneTimer);
   outcome = "";
@@ -158,6 +159,7 @@ function refresh() {
     progress: progress ?? (stepLine.now && { action: "step" }),
     voice,
     hearing: hearing && !released,
+    heard: spokenWords.held,
     speaking: playback.active,
     paused,
     outcome,
@@ -195,13 +197,16 @@ function refresh() {
   }[state];
   // Hearing you is shown by the lines. Everything else is said in words.
   const hears =
-    state === "listening" && !playback.active && audioReady && !muted;
+    state === "listening" &&
+    !playback.active &&
+    (spokenWords.held || (audioReady && !muted));
   bar.dataset.sign = playback.active ? "speaks" : "hears";
   // A new step rolls in from below, and so does the word after the last one.
-  const before = bar.dataset.step;
+  const before = bar.dataset.step || motion.wrote();
   bar.dataset.step = (state === "working" && stepLine.now?.sign) || "";
   $("lines").hidden = !hears;
-  $("lines").classList.toggle("waiting", !hearing);
+  $("lines").classList.toggle("waiting", !hearing || released);
+  motion.words(hears ? spokenWords.words : []);
   $("state").classList.toggle("unseen", hears);
   const ended = state === "done" || state === "result";
   $("stop").hidden = ended || state === "notice" || state === "input";
@@ -346,6 +351,7 @@ function reset() {
   voice = busy = hearing = released = false;
   muted = false;
   clearPreview();
+  spokenWords.clear();
   refresh();
 }
 async function startVoice(automatic) {
@@ -453,6 +459,7 @@ async function talk(on) {
   // Let go before the mic was on.
   if (!voice) return scend.send("stop");
   released = true;
+  spokenWords.ended();
   refresh();
   setTimeout(() => {
     if (talking || !voice) return;
@@ -730,6 +737,10 @@ scend.on("ui", async (name, data, token) => {
       applyPreferences(data);
       break;
     case "hearing":
+      if (data) {
+        clearPreview();
+        spokenWords.clear();
+      } else if (hearing) spokenWords.ended();
       hearing = data;
       refresh();
       break;
@@ -822,6 +833,8 @@ scend.on("ui", async (name, data, token) => {
       break;
     case "partial":
       preview(data);
+      // After you stop talking, the words are the final ones.
+      if (busy || voice) spokenWords.read(spoken, !hearing || released);
       refresh();
       break;
 
@@ -834,6 +847,9 @@ scend.on("ui", async (name, data, token) => {
         status("");
       } else {
         clearPreview();
+        // A quick command is over before you could read your last words. With
+        // the mic still on, nothing else needs their place.
+        if (!voice) spokenWords.clear();
         progress = null;
         progressText = "";
       }
