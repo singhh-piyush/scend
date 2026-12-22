@@ -119,6 +119,22 @@ test("blocks stay on screen and clear of the cards", () => {
   );
 });
 
+test("an answer makes room for a drawing without going under the pill", () => {
+  const screen = { width: 1000, height: 800 };
+  const pill = { x: 400, y: 10, width: 200, height: 34 };
+  const picture = { x: 380, y: 60, width: 240, height: 400 };
+  const answer = { x: 450, y: 54, width: 100, height: 40 };
+  const free = (o, p) =>
+    p.x + 100 <= o.x ||
+    p.x >= o.x + o.width ||
+    p.y + 40 <= o.y ||
+    p.y >= o.y + o.height;
+  const p = place(answer, screen, null, [pill, picture]);
+  assert.ok(free(pill, p) && free(picture, p), JSON.stringify(p));
+  // With nothing in the way it hangs right under the pill.
+  assert.deepEqual(place(answer, screen, null, [pill]), { x: 450, y: 54 });
+});
+
 test("the narrate tool's calls become narrate steps", () => {
   const { actions } = require("../app/driver-tools");
   assert.deepEqual(
@@ -186,16 +202,43 @@ test("the reply is a block the model can change, outside the limit", () => {
   assert.equal(clean("a".repeat(500), 360).length, 360);
 });
 
-test("blocks age by requests, and new text clears an old answer", () => {
+test("only the answer ages by requests, and new text clears an old answer", () => {
   const n = new Narration();
   n.begin();
   n.reply("Hey!", { x: 1, y: 1 }, { x: 0, y: 0, w: 100, h: 50 });
   assert.deepEqual(n.begin(), []);
   const shown = n.apply({ action: "narrate", id: "a", text: "x", x: 1, y: 1 });
   assert.deepEqual(shown.drop, ["reply"]);
+  for (let i = 0; i < 5; i++) assert.deepEqual(n.begin(), []);
+  assert.equal(n.size, 1);
+  n.reply("Done", { x: 1, y: 1 }, { x: 0, y: 0, w: 100, h: 50 });
   assert.deepEqual(n.begin(), []);
-  assert.deepEqual(n.begin(), ["a"]);
-  assert.equal(n.size, 0);
+  assert.deepEqual(n.begin(), ["reply"]);
+  assert.equal(n.size, 1);
+});
+
+test("text from earlier requests makes room for new text", () => {
+  const n = new Narration();
+  const show = (id) =>
+    n.apply({ action: "narrate", id, text: "x", x: 1, y: 1 });
+  n.begin();
+  for (const id of ["a", "b", "c"]) show(id);
+  assert.throws(() => show("d"), /At most 3/);
+  n.begin();
+  show("a");
+  assert.deepEqual(show("d").drop, ["b"]);
+  assert.deepEqual([...n.blocks.keys()], ["a", "c", "d"]);
+});
+
+test("the answer keeps hanging from the bar until the model moves it", () => {
+  const n = new Narration();
+  n.reply("Hi", { x: 5, y: 50 }, { x: 0, y: 0, w: 9, h: 9 });
+  n.hang({ x: 5, y: 90 }, { x: 0, y: 5, w: 9, h: 9 });
+  const resized = n.apply({ action: "narrate_resize", id: "reply", size: 20 });
+  assert.deepEqual(resized.view.at, { x: 5, y: 90 });
+  n.apply({ action: "narrate_move", id: "reply", x: 9, y: 9 });
+  n.hang({ x: 5, y: 10 }, { x: 0, y: 0, w: 9, h: 9 });
+  assert.equal(n.blocks.get("reply").at, undefined);
 });
 
 test("blocks take a new tone when the screen behind changes", () => {

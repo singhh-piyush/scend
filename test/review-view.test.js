@@ -39,3 +39,22 @@ test("drawing twice needs no plan and no review, a second action does", () => {
   assert.ok(!run.hold(sketch));
   assert.equal(run.hold(click), planFirst);
 });
+
+test("work that was only shown needs no reviewer, unless a mark is missing", () => {
+  const facts = [{ action: "narrate", id: "a", text: "Hot", x: 1, y: 1 }];
+  const plan = { conditions: ["Facts are on screen"] };
+  const run = new TaskRun({ persist: {} }, "show sun facts");
+  run.plan(plan);
+  for (const steps of [facts, sketch]) {
+    assert.ok(!run.hold(steps));
+    run.intent(steps);
+  }
+  assert.equal(run.needsReview("There."), false);
+  run.intent([{ ...sketch[0], drawn: false }]);
+  assert.equal(run.needsReview("There."), true);
+  const app = new TaskRun({ persist: {} }, "draw a sun in Paint");
+  app.plan(plan);
+  app.intent(click);
+  app.intent(sketch);
+  assert.equal(app.needsReview("There."), true);
+});

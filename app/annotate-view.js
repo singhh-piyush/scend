@@ -8,6 +8,9 @@
   const LEADER = 24; // px from the target before a label gets a line to it
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const marks = new Map();
+  // A drawing that only moved doesn't draw itself again.
+  let still = false;
+  const calm = () => still || reduced.matches;
 
   const svg = document.createElementNS(NS, "svg");
   svg.id = "marks";
@@ -32,7 +35,7 @@
     const anims = [];
     if (fill) {
       const el = element("path", { d, fill, stroke: "none" }, group);
-      if (!reduced.matches)
+      if (!calm())
         anims.push(
           el.animate([{ opacity: 0 }, { opacity: 1 }], {
             delay: delay + ms * 0.4,
@@ -59,7 +62,7 @@
         },
         group,
       );
-      if (reduced.matches) continue;
+      if (calm()) continue;
       el.setAttribute("pathLength", 1);
       const drawn = el.animate(
         [
@@ -100,7 +103,7 @@
     return fade(el, delay);
   }
   function fade(el, delay, duration = 220) {
-    if (reduced.matches) return [];
+    if (calm()) return [];
     return [
       el.animate([{ opacity: 0 }, { opacity: 1 }], {
         delay,
@@ -339,7 +342,7 @@
   function taken(self) {
     const out = [];
     for (const m of marks.values()) {
-      if (m === self) continue;
+      if (m === self || m.hidden) continue;
       if (m.text) out.push(m.text.box);
       if (m.area && m.solid) out.push(m.area);
     }
@@ -355,6 +358,43 @@
     return out;
   }
   const state = { zone: null, cursor: null };
+
+  // The label of a part of a picture goes in a column beside the picture,
+  // level with the part, as in a textbook. A part in the middle takes the
+  // side with fewer labels.
+  const COLUMN = 36;
+  function callout(m, size, target, screen) {
+    const picture = marks.get(m.part)?.area;
+    if (!picture) return null;
+    const middle = picture.x + picture.width / 2;
+    const at = centre(target);
+    const off = at.x - middle;
+    let right = off > 0;
+    if (Math.abs(off) < picture.width * 0.12) {
+      let balance = 0;
+      for (const o of marks.values())
+        if (o !== m && o.part === m.part && o.text)
+          balance += centre(o.text.box).x > middle ? 1 : -1;
+      right = balance <= 0;
+    }
+    if (m.side === "left" || m.side === "right") right = m.side === "right";
+    const x = (r) =>
+      r ? picture.x + picture.width + COLUMN : picture.x - COLUMN - size.width;
+    const fits = (r) => x(r) >= 8 && x(r) + size.width <= screen.width - 8;
+    if (!fits(right) && fits(!right)) right = !right;
+    const spot = { ...size, x: x(right), y: at.y - size.height / 2 };
+    // Up or down first, so the column stays a column.
+    const busy = taken(m);
+    const free = (y) =>
+      y >= 8 &&
+      y + size.height <= screen.height - 8 &&
+      !busy.some((o) => placement.overlap({ ...spot, y }, o, 8));
+    if (fits(right))
+      for (let d = 0; d < screen.height; d += 4)
+        for (const y of [spot.y + d, spot.y - d])
+          if (free(y)) return { ...spot, y };
+    return nearestFree(spot, busy, screen);
+  }
 
   const canvas = document.createElement("canvas").getContext("2d");
   const arrivals = new WeakMap();
@@ -395,7 +435,7 @@
     return boxOf(el);
   }
   function appear(el, delay = 0) {
-    if (reduced.matches) return [];
+    if (calm()) return [];
     const arrival = arrivals.get(el);
     if (arrival) return drop(el, arrival.parts, { rtl: arrival.rtl, delay });
     // A mock-up is a picture, not lines of text: it comes in whole.
@@ -410,6 +450,14 @@
   }
 
   function draw(m) {
+    still = m.still === true;
+    try {
+      return drawn(m);
+    } finally {
+      still = false;
+    }
+  }
+  function drawn(m) {
     const old = marks.get(m.id);
     if (old) remove(m.id, true);
     const group = element("g", {}, svg);
@@ -433,17 +481,16 @@
     const label = (around, options = {}) => {
       if (!m.label) return null;
       const el = words(m, "label");
-      const spot = beside(
-        { width: el.offsetWidth, height: el.offsetHeight },
-        around,
-        {
+      const size = { width: el.offsetWidth, height: el.offsetHeight };
+      const spot =
+        callout(own, size, around, screen) ??
+        beside(size, around, {
           screen,
           obstacles: taken(own),
           light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
           side: m.side,
           ...options,
-        },
-      );
+        });
       const box = put(el, spot);
       own.anims.push(...appear(el, 160));
       own.text = { el, box };
@@ -593,12 +640,13 @@
             taken(own),
             screen,
           )
-        : beside(size, target, {
+        : (callout(own, size, target, screen) ??
+          beside(size, target, {
             screen,
             obstacles: taken(own),
             light: [...(m.near || []), ...(state.zone ? [state.zone] : [])],
             side: m.side,
-          });
+          }));
       const box = put(el, spot);
       own.anims.push(...appear(el));
       own.text = { el, box };
@@ -653,6 +701,7 @@
     return {
       id: m.id,
       box: box || m.text.box,
+      area: m.area,
       text: m.text?.box ?? null,
       tip: m.tip ?? null,
     };
@@ -674,6 +723,16 @@
       }).finished.then(done, done);
     }
   }
+  // Its window is covered or minimized, or shows again.
+  function cover(ids, hidden) {
+    for (const id of ids) {
+      const m = marks.get(id);
+      if (!m) continue;
+      m.hidden = hidden;
+      for (const el of [m.group, m.text?.el])
+        el?.classList.toggle("covered", hidden);
+    }
+  }
   // Its window moved: the whole mark goes along.
   function shift({ ids, dx, dy }) {
     for (const id of ids) {
@@ -691,10 +750,70 @@
     }
   }
 
+  // --- The X ---
+  // While no task runs, main says where the mouse is. The drawing under it
+  // shows an X. Only the X takes the mouse: clicks on a drawing still reach
+  // the app below it.
+  const X = 22;
+  const close = document.createElement("button");
+  close.className = "close mark-close";
+  close.setAttribute("aria-label", "Close");
+  close.innerHTML =
+    '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 2l6 6M8 2l-6 6"/></svg>';
+  document.body.append(close);
+  let shown = null; // { id, box } of the drawing with the X
+  // Not onclick: while the bar has the keyboard, Windows gives this window
+  // only the release of a click.
+  close.onpointerup = (event) => {
+    if (event.isTrusted && shown) scend.send("annotate:close", shown.id);
+  };
+  const within = (b, p, by = 0) =>
+    p.x >= b.x - by &&
+    p.y >= b.y - by &&
+    p.x <= b.x + b.width + by &&
+    p.y <= b.y + b.height + by;
+  // Where the mouse finds a drawing: a label by its words, a picture by its
+  // whole area. A pointer without words on a picture belongs to the picture.
+  const grip = (m) =>
+    m.hidden ? null : m.kind === "mockup" || !m.text ? m.area : m.text.box;
+  function under(p) {
+    let best = null;
+    for (const m of marks.values()) {
+      if (m.part && !m.text) continue;
+      const box = grip(m);
+      if (!box || !within(box, p, 6)) continue;
+      const size = box.width * box.height;
+      if (!best || size <= best.size) best = { id: m.id, box, size };
+    }
+    return best;
+  }
+  const corner = (box) => ({
+    x: Math.max(2, Math.min(box.x + box.width - X / 2, innerWidth - X - 2)),
+    y: Math.max(2, Math.min(box.y - X / 2, innerHeight - X - 2)),
+    width: X,
+    height: X,
+  });
+  function pointer(p) {
+    const now = shown && marks.get(shown.id);
+    // On the X it stays with its drawing, whatever else is there.
+    const held = p && now && grip(now) && within(corner(grip(now)), p, 4);
+    if (!held) shown = p && under(p);
+    else shown = { id: now.id, box: grip(now) };
+    close.classList.toggle("on", !!shown);
+    if (shown) {
+      const at = corner(shown.box);
+      close.style.left = at.x + "px";
+      close.style.top = at.y + "px";
+    }
+    // Every time, not only on a change: main may have reset the window.
+    scend.send("annotate:hover", !!(shown && within(corner(shown.box), p, 4)));
+  }
+
   // Text already on screen, for the narration blocks to keep clear of.
   globalThis.layerMarks = () => {
     const out = [];
     for (const m of marks.values()) {
+      if (m.hidden) continue;
       if (m.text) out.push(m.text.box);
       if (m.solid) out.push(m.area);
     }
@@ -709,6 +828,8 @@
       scend.send("layer:placed", m.seq, placed);
     } else if (m.op === "remove") m.ids.forEach((id) => remove(id));
     else if (m.op === "shift") shift(m);
+    else if (m.op === "pointer") pointer(m.x == null ? null : m);
+    else if (m.op === "hide" || m.op === "show") cover(m.ids, m.op === "hide");
     else if (m.op === "veil") {
       // Kept out of a screenshot where the system can't do it (Linux).
       document.documentElement.classList.toggle("veiled", m.on);

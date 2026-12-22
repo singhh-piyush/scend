@@ -19,16 +19,20 @@ const KINDS = [
   "sketch",
   "diagram",
   "mockup",
+  "move",
   "clear",
 ];
-// Marks that say "look here". They are old news once Scend acts.
+// Marks that say "look here".
 const POINTING = new Set(["point", "arrow", "circle", "highlight"]);
+// Pictures. Labels and pointers on one belong to it.
+const PICTURES = new Set(["sketch", "diagram", "mockup", "path"]);
 const UNTIL = ["auto", "next_action", "task_end", "manual"];
 const SHAPES = ["polyline", "polygon", "ellipse", "arc", "text"];
 const MAX = {
-  call: 8, // marks in one call
-  marks: 24, // on screen
-  labels: 6,
+  // A picture with its title, labels and arrows fits in one call.
+  call: 24, // marks in one call
+  marks: 80, // on screen
+  labels: 40,
   points: 128,
   strokes: 40,
   nodes: 24,
@@ -42,11 +46,6 @@ const NODES = ["box", "round", "diamond", "circle"];
 const MIDDLE = { x: 500, y: 450 };
 const WIDE = { x: 200, y: 110, w: 600, h: 700 };
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/;
-// How long marks stay after the task ends: "look here" marks, then drawings.
-const LINGER = 15000;
-const KEEP = 120000;
-// A mark left with "manual" goes when the second request after it starts.
-const AGE = 2;
 
 const finite = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
 const object = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -81,6 +80,17 @@ function target(value, what = "target") {
   if (Array.isArray(t)) t = { x: t[0], y: t[1], w: t[2], h: t[3] };
   if (!object(t)) throw Error(`Give a ${what}: text, element, or x and y.`);
   const out = {};
+  if (t.in != null) {
+    if (
+      typeof t.in !== "string" ||
+      !finite(t.x, 0, 100) ||
+      !finite(t.y, 0, 100)
+    )
+      throw Error(
+        `${what} in is the id of a picture, with x and y 0 to 100 in its own frame.`,
+      );
+    return { in: t.in, x: t.x, y: t.y };
+  }
   if (t.element != null) {
     if (typeof t.element !== "string" || !t.element || t.element.length > 200)
       throw Error("element is an element_token from get_window_state.");
@@ -300,6 +310,8 @@ function mark(value, index) {
       throw Error("ids is a list of names.");
     return { kind, ids: ids.slice(0, 40) };
   }
+  if (kind === "move" && value.id == null)
+    throw Error("move needs the id of a drawing.");
   const id = value.id == null ? `${kind}-${index + 1}` : String(value.id);
   if (!ID.test(id))
     throw Error("Name a mark with a short id (letters, digits, - or _).");
@@ -326,6 +338,11 @@ function mark(value, index) {
     (value.x != null
       ? { x: value.x, y: value.y, w: value.w, h: value.h }
       : undefined);
+  if (kind === "move") {
+    out.target = target(place);
+    if (out.target.x == null) throw Error("move needs x and y.");
+    return out;
+  }
   if (kind === "path") {
     out.points = points(value.points);
     for (const k of ["closed", "smooth"]) if (value[k] === true) out[k] = true;
@@ -533,6 +550,9 @@ function choose(boxes, hint) {
 
 // --- What is showing --------------------------------------------------------
 
+const loose = (m) =>
+  POINTING.has(m.kind) && !m.part && (!m.label || m.until === "next_action");
+
 class Annotations {
   constructor() {
     this.marks = new Map();
@@ -547,30 +567,55 @@ class Annotations {
     for (const id of ids) this.marks.delete(id);
     return ids;
   }
-  // A new request: only "manual" marks may stay, and not for long.
+  // A new request. What is on screen stays: only the person takes it away.
   begin() {
     this.requests++;
-    return this.drop(
-      (m) => m.until !== "manual" || this.requests - m.request >= AGE,
-    );
   }
-  // Scend is about to click, type or scroll.
+  // Scend is about to click, type or scroll. A bare "look here" is old news
+  // then. Pictures, words and the pointers on a picture stay.
   acting() {
-    return this.drop(
-      (m) =>
-        m.until === "next_action" ||
-        (m.until === "auto" && POINTING.has(m.kind)),
-    );
+    return this.drop(loose);
   }
-  finished() {
-    return this.drop((m) => m.until === "task_end");
+  // The picture a place is on, newest first. `box` is in thousandths.
+  under(box, display) {
+    const x = box.x + (box.w || 0) / 2,
+      y = box.y + (box.h || 0) / 2;
+    return [...this.marks.values()]
+      .reverse()
+      .find(
+        (m) =>
+          PICTURES.has(m.kind) &&
+          m.display === display &&
+          m.place &&
+          x >= m.place.x &&
+          y >= m.place.y &&
+          x <= m.place.x + m.place.w &&
+          y <= m.place.y + m.place.h,
+      )?.id;
   }
-  // Marks left over from a finished task: the ones that point (after
-  // LINGER), or with `all` the drawings and text too (after KEEP).
-  linger(all = false) {
-    return this.drop(
-      (m) => m.until === "auto" && (all || POINTING.has(m.kind)),
+  // A picture with everything that belongs to it: what is on it, and the
+  // title and labels of the same request when it was the only picture.
+  family(id) {
+    const main = this.marks.get(id);
+    if (!main) return [];
+    if (!PICTURES.has(main.kind)) return [id];
+    const all = [...this.marks];
+    const alone = !all.some(
+      ([other, m]) =>
+        other !== id && PICTURES.has(m.kind) && m.request === main.request,
     );
+    return [
+      id,
+      ...all
+        .filter(
+          ([other, m]) =>
+            other !== id &&
+            !PICTURES.has(m.kind) &&
+            (m.part === id ||
+              (alone && !m.part && !m.anchor && m.request === main.request)),
+        )
+        .map(([other]) => other),
+    ];
   }
   clear() {
     return this.drop(() => true);
@@ -578,29 +623,38 @@ class Annotations {
   remove(ids) {
     return ids.filter((id) => this.marks.delete(id));
   }
-  // An id nobody chose must not replace another mark.
-  name(m) {
-    if (m.named || !this.marks.has(m.id)) return m.id;
+  // An id nobody chose must not replace another mark. Neither may one that
+  // this call already used (`used`), or that an earlier request gave to
+  // another kind of mark.
+  name(m, used = new Set()) {
+    const old = this.marks.get(m.id);
+    const same = old?.kind === m.kind || old?.request === this.requests;
+    if (!old || (m.named && !used.has(m.id) && same)) return m.id;
+    const stem = m.named ? m.id.slice(0, 20) : m.kind;
     let i = 2;
-    while (this.marks.has(`${m.kind}-${i}`)) i++;
-    return `${m.kind}-${i}`;
+    while (this.marks.has(`${stem}-${i}`)) i++;
+    return `${stem}-${i}`;
   }
-  // Adds or replaces a mark. Returns the ids that had to go to make room,
-  // oldest first, "manual" ones last.
+  // Adds or replaces a mark. Returns the ids that had to go to make room:
+  // bare pointers only, oldest first. Anything else stays, and a mark with
+  // no room left is refused.
   add(m) {
-    this.marks.delete(m.id);
-    this.marks.set(m.id, { ...m, request: this.requests });
-    const gone = [];
-    const evict = (list) => {
-      const [id] = list.find(([, v]) => v.until !== "manual") || list[0];
-      this.marks.delete(id);
-      gone.push(id);
-    };
-    const others = (test) =>
-      [...this.marks].filter(([id, v]) => id !== m.id && test(v));
-    while (this.marks.size > MAX.marks) evict(others(() => true));
+    const others = [...this.marks].filter(([id]) => id !== m.id);
     const wordy = (v) => v.label || v.kind === "text";
-    while (wordy(m) && others(wordy).length >= MAX.labels) evict(others(wordy));
+    if (wordy(m) && others.filter(([, v]) => wordy(v)).length >= MAX.labels)
+      throw Error(
+        `there are already ${MAX.labels} labels on the screen, the most that fit.`,
+      );
+    const gone = others
+      .filter(([, v]) => loose(v))
+      .slice(0, Math.max(0, others.length + 1 - MAX.marks))
+      .map(([id]) => id);
+    if (others.length + 1 - gone.length > MAX.marks)
+      throw Error(
+        `there are already ${MAX.marks} marks on the screen, the most that fit.`,
+      );
+    this.remove([m.id, ...gone]);
+    this.marks.set(m.id, { ...m, request: m.request ?? this.requests });
     return gone;
   }
   // For the model's next request, quoted as data. Its screenshots never
@@ -637,6 +691,37 @@ function composite(under, over) {
   return out;
 }
 
+// Whether the person's own words ask to take something away. Scend's model
+// sometimes clears its work to start again, which nobody asked for.
+const asksToClear = (text) =>
+  /\b(?:clear|remov|delet|eras|wip(?:e|ing)|hid(?:e|ing)|clean|undo|get rid|start over|take (?:\S+ ){0,4}(?:off|away|down)|efface|enl[eè]ve|supprime|retire)/iu.test(
+    text,
+  ) ||
+  /清除|清空|清掉|删|刪|擦|去掉|移除|拿掉|隐藏|隱藏|지워|지우|삭제|제거|없애|치워|숨겨/u.test(
+    text,
+  );
+// "Clear the drawings" and its common forms, alone. Scend does these itself,
+// without a model, while something is drawn. "Remove the labels" is not one
+// of them: the picture must stay.
+const clearsScreen = (text) => {
+  const t = String(text)
+    .trim()
+    .replace(/[.!?。！？]+$/u, "")
+    .replace(/^(?:please\s+|(?:can|could) you\s+(?:please\s+)?)/i, "")
+    .replace(/,?\s+please$/i, "");
+  return (
+    /^(?:clear|remove|delete|erase|hide|wipe|close|get rid of)\s+(?:all\s+)?(?:of\s+)?(?:(?:the|my|your|these|those|this|that)\s+)?(?:drawings?|annotations?|sketch(?:es)?|doodles?|marks)(?:\s+(?:from|on|off)\s+(?:the|my)\s+screen)?$/iu.test(
+      t,
+    ) ||
+    /^(?:请|請)?(?:清除|清空|删除|刪除|擦掉|去掉)(?:屏幕上的|螢幕上的)?(?:所有|全部)?的?(?:图画|圖畫|绘图|繪圖|涂鸦|塗鴉|画|畫|标记|標記)$/u.test(
+      t,
+    ) ||
+    /^(?:화면의?\s*)?(?:모든\s*)?(?:그림|표시|낙서)(?:을|를)?\s*(?:모두\s*|다\s*)?(?:지워|삭제해|없애)\s*(?:줘|주세요)?$/u.test(
+      t,
+    )
+  );
+};
+
 const place = { type: "number", minimum: 0, maximum: 1000 };
 const about = {
   type: "object",
@@ -645,6 +730,11 @@ const about = {
   properties: {
     text: { type: "string" },
     element: { type: "string" },
+    in: {
+      type: "string",
+      description:
+        "For a part of a picture you drew: the picture's id. x and y are then 0 to 100 in the picture's own frame, as in its strokes.",
+    },
     x: place,
     y: place,
     w: place,
@@ -659,10 +749,10 @@ const annotateTool = {
   type: "function",
   name: "annotate",
   description:
-    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks where something is, asks you to show, point, circle, mark or draw, or when a mark makes your answer clearer. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Send related marks together. Labels are placed for you and never cover the target. Marks never appear in your screenshots: the result says where each one landed. Marks that point go by themselves when you next act; use clear for anything no longer needed. Positions are 0 to 1000 on each axis.",
+    "Draw on the user's screen, over any app: point at something, circle it, put an arrow on it, highlight it, write next to it, sketch a picture or a mock-up, or lay out a flowchart. Use it when the user asks where something is, asks you to show, point, circle, mark or draw, or when a mark makes your answer clearer. A request to draw something means here, over whatever is open, unless the user names an app or wants a file. It never edits a document and never clicks. Draw everything in one call: the picture, its title and all its labels. To label the parts of a picture, use one arrow for each part, with a label and target {in: the picture's id, x, y} on that part, using the same 0 to 100 frame as its strokes: it places the words and the arrow together. To label or add notes to something in an app, use text or arrow marks over it, and never write them into the app unless asked. Labels are placed for you and never cover the target. Marks never appear in your screenshots, and that is normal: the result says where each one landed. Everything stays on screen until the user closes it or asks you to remove it, so add to what is there and never clear it to start again. Positions are 0 to 1000 on each axis.",
   parameters: {
     type: "object",
-    required: ["marks"],
+    required: ["marks", "done"],
     properties: {
       marks: {
         type: "array",
@@ -676,7 +766,7 @@ const annotateTool = {
               type: "string",
               enum: KINDS,
               description:
-                "circle, arrow, highlight and point need target. text needs text and target. path needs points. sketch needs strokes, and target x,y,w,h for its place and size. diagram needs nodes and links: use it for any flowchart, process, tree or map of ideas. mockup needs parts: use it for any screen, page, form or app design. clear removes ids, or everything without ids.",
+                "circle, arrow, highlight and point need target. text needs text and target. path needs points. sketch needs strokes, and target x,y,w,h for its place and size. diagram needs nodes and links: use it for any flowchart, process, tree or map of ideas. mockup needs parts: use it for any screen, page, form or app design. move needs the id of a drawing that is showing and target x,y (its new centre) or x,y,w,h: it moves or resizes the drawing with its labels, so never draw it again for that. clear removes ids, or everything without ids, and only when the user asked to remove them.",
             },
             id: {
               type: "string",
@@ -818,12 +908,22 @@ const annotateTool = {
             },
             until: {
               type: "string",
-              enum: UNTIL,
-              description: "manual keeps it for the next request too.",
+              enum: ["next_action"],
+              description:
+                "Only for a pointer that means nothing once you click or type. Leave it out otherwise.",
             },
             ids: { type: "array", items: { type: "string" } },
           },
         },
+      },
+      done: {
+        type: "boolean",
+        description:
+          "true when these marks finish the request: they are shown and the task ends, with no look back. false only when more marks or other work must follow.",
+      },
+      say: {
+        type: "string",
+        description: "With done: one short sentence for the user.",
       },
     },
   },
@@ -838,12 +938,14 @@ module.exports = {
   contrast,
   findWords,
   ink,
+  loose,
   paint,
   textTone,
   COLORS,
   KINDS,
-  KEEP,
-  LINGER,
   MAX,
+  PICTURES,
   POINTING,
+  asksToClear,
+  clearsScreen,
 };

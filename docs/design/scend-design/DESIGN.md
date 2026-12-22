@@ -2,7 +2,7 @@
 
 ## Command bar
 
-The bar floats above the active app. It is hidden at idle. The registered shortcut and the tray's **Control computer** action open it. The non-interactive parts of the window let the pointer pass through. During a task the Tide mark, short status, and Stop button stay together. The bar is as wide as its content, from 190 to 440 px while typing, and then adds lines. Its size moves on a spring ([bar motion](../../../app/bar-motion.js)). Hovering shows a close button on the top right corner, only while no task runs or is paused. The mark shows Tide while Scend thinks, works or draws, level bars while it listens, a tick when done, and a dot when paused. A short answer can appear below the bar. The app window holds the longer result and recent work.
+The bar floats above the active app. It is hidden at idle. The registered shortcut and the tray's **Control computer** action open it. The non-interactive parts of the window let the pointer pass through. During a task the Tide mark, short status, and Stop button stay together. The bar is as wide as its content, from 190 to 440 px while typing, and then adds lines. Its size moves on a spring ([bar motion](../../../app/bar-motion.js)). Hovering shows a close button on the top right corner, only while no task runs or is paused. The mark shows Tide while Scend thinks or works, a pen that writes while it draws, a microphone while it listens, a circle and tick when done, and a dot when paused. A bright band runs through the word of a running task. While Scend hears you, a row of lines that follows your voice takes the word's place. A short answer can appear below the bar. The app window holds the longer result and recent work.
 
 See [bar markup](../../../app/bar.html), [bar state](../../../app/bar-state.js), and [hit regions](../../../app/bar-hit.js). [Tide](mockups/Tide.dc.html) records the mark's motion. [Cursor](mockups/Cursor.dc.html) documents the pointer study. Use the existing Tide paths and rendered app mark for visual assets.
 
@@ -16,7 +16,7 @@ A section is a card of rows, with rarely used ones behind More. A row starts wit
 
 Computer access lists each check with its result, its own button, and what to do if it failed. Red is only for Auto mode, a failed check and Quit. Icons are in [icons.js](../../../app/icons.js) and tooltips in [tips.js](../../../app/tips.js).
 
-Screens fade out as the next one rises in, and one highlight slides between sidebar entries. On Windows, a task sent from Home glides into the pill: the overlay draws the request box on its way up, and the real pill takes over as it lands. The task starts at once and doesn't wait for the animation.
+Screens fade out as the next one rises in, and one highlight slides between sidebar entries. A task sent from Home closes the window the normal way. The pill then pops up and a light runs once round its edge.
 
 The app window and bar use separate preloads. Keep microphone, command, and placement operations scoped to the bar, and settings operations scoped to the app window. See [the app window](../../../app/desktop-window.js) and [its markup](../../../app/desktop.html).
 
@@ -26,7 +26,7 @@ Narration is passive while a task is running. It can show short text near a targ
 
 ## Approval and pause cards
 
-Cards live in a separate sandboxed window. Review controls become usable only after the card has painted and its action and buttons are visible. The app verifies the origin of a decision and blocks agent input through the handoff. Preserve the trust, exposure, cancellation, and scope checks when changing geometry or animation. Keep the requested action, target, explanation, available preview, and decision buttons readable when Details is expanded. See [review implementation](../../../app/controls/review.js).
+Cards live in a separate sandboxed window. The bar's words fade first. The empty pill then widens and unrolls downwards, with the card's lines coming one by one, and closing is the reverse. Review controls become usable only after the card has painted and its action and buttons are visible. The app verifies the origin of a decision and blocks agent input through the handoff. Preserve the trust, exposure, cancellation, and scope checks when changing geometry or animation. Keep the requested action, target, explanation, available preview, and decision buttons readable when Details is expanded. See [review implementation](../../../app/controls/review.js).
 
 A user takeover interrupts queued work and opens the pause card. Resume uses a fresh observation and the current task context. Stop cancels pending actions. Keep Stop accessible from the tray even when other windows are hidden.
 

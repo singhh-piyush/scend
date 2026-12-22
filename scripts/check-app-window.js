@@ -1,5 +1,5 @@
 // The app window on a real Windows desktop: the title bar buttons over the
-// panel, the red Auto mode marks, and a task gliding into the pill, at any
+// panel, the red Auto mode marks, and the pill popping up for a task, at any
 // display scale. Uses a temporary profile. Never sends input or calls a model.
 //
 //   node scripts/start.js scripts/check-app-window.js [scale]
@@ -36,7 +36,9 @@ fs.writeFileSync(
     captureBar: true,
   }),
 );
-// Hosted Windows turns animations off, which would skip the glide.
+// Hosted Windows turns animations off, which would skip the ones checked here.
+// The pages ask Chromium, the main process asks Windows.
+app.commandLine.appendSwitch("force-prefers-no-reduced-motion");
 systemPreferences.getAnimationSettings = () => ({
   shouldRenderRichAnimation: true,
   scrollAnimationsEnabledBySystem: true,
@@ -273,57 +275,52 @@ app
     reply.showInactive();
     desktop.focus();
     await wait(400);
-    // Hold the box at its start, and note what covers the app as it hides.
-    await run(overlay, "glide.ms = 1e7");
-    const ask = await run(
-      desktop,
-      `(({ x, y, width }) => ({
-        x, y, width, radius: parseFloat(getComputedStyle($("ask")).borderRadius),
-      }))($("ask").getBoundingClientRect())`,
+    // The window closes, then the pill pops up with a light round its edge.
+    await run(
+      bar,
+      `(() => {
+        const pill = document.getElementById("bar");
+        window.seenSizes = [];
+        const look = () => {
+          if (+getComputedStyle(pill).opacity > 0)
+            seenSizes.push([pill.offsetWidth, pill.offsetHeight]);
+          requestAnimationFrame(look);
+        };
+        look();
+      })()`,
     );
-    const from = desktop.getContentBounds();
-    let covered;
-    desktop.once("hide", () => {
-      covered = overlay.isVisible();
-    });
+    const box = await run(bar, "$('bar').offsetWidth");
     await send("visit https://example.com/");
     await until("the app to hide", () => !desktop.isVisible());
-    assert(covered, "The box is on screen before the app hides");
     await until("the pill", () => bar.isVisible());
+    await until("the light round the pill", () =>
+      run(
+        bar,
+        'document.querySelector("#edge rect").getAnimations().length === 1',
+      ),
+    );
     assert.deepEqual(
-      front(bar, overlay, reply),
-      [0, 1, 2],
-      "The pill, then the box, then the last reply",
+      front(bar, reply),
+      [0, 1],
+      "The pill, then the last reply",
     );
-    // The app's picture has faded. The box is exactly where it was typed.
-    await wait(420);
-    const shot = look();
-    const y = (from.y + ask.y + 8) * scale;
-    const middle = (from.x + ask.x + ask.width / 2) * scale;
-    const ink = (x) => lum(shot.at(x, y)) > 250;
-    let left = middle,
-      right = middle;
-    // The task text and button are lower and higher than this line.
-    const box = hex("desktop", "light");
-    assert(near(shot.at(middle, y), box), "Box " + shot.at(middle, y));
-    while (left > 0 && ink(left)) left--;
-    while (right < shot.width - 1 && ink(right)) right++;
-    // How far the rounded corner is in from the side, 8 px down.
-    const r = Math.max(8, ask.radius);
-    const inset = r - Math.sqrt(r * r - (r - 8) ** 2);
-    const expected = [
-      (from.x + ask.x + inset) * scale,
-      (from.x + ask.x + ask.width - inset) * scale,
-    ];
-    console.log("Box edges", [left, right], "typed at", expected);
-    assert(Math.abs(left - expected[0]) <= 2 * scale, "Left edge");
-    assert(Math.abs(right - expected[1]) <= 2 * scale, "Right edge");
-    // Then it is gone and only the pill is left.
-    await until("the landing", () =>
-      run(overlay, '!document.getElementById("glide")'),
+    await until("the pill at rest", () =>
+      run(
+        bar,
+        `getComputedStyle(document.getElementById("bar")).opacity === "1" &&
+          !document.querySelector("#edge rect").getAnimations().length`,
+      ),
     );
-    assert.equal(await run(bar, 'bar.classList.contains("gliding")'), false);
-    console.log("The glide starts in place, in front, and lands at", scale);
+    // It shows at its full size at once: never as the wide box it starts
+    // from, and never smaller than it ends up.
+    const sizes = await run(bar, "seenSizes");
+    const [, height] = sizes.at(-1);
+    assert(
+      sizes.every(([w, h]) => w < box - 20 && h >= height),
+      "The pill changed size: " + JSON.stringify(sizes),
+    );
+    assert.equal(desktop.getOpacity(), 1, "The window can show again");
+    console.log("The app closes and the pill pops up at", scale);
     app.exit(0);
   })
   .catch((e) => {

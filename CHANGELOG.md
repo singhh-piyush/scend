@@ -4,18 +4,34 @@
 
 - The app window has a new look. A sidebar holds Home, a search for any setting, and six short sections: Model, Voice, Control, Look, Instructions and App. Rarely used settings wait behind More, and most hints open when you click a name.
 - Settings apply as you change them. Only a new connection waits for a button, **Use this connection**, because it decides who gets your screenshots.
-- Home has slow black and white water, and screens move smoothly into each other. On Windows, a task you send from the app glides up into the pill. All of it follows the system's reduced motion setting.
+- Home has slow black and white water, and screens move smoothly into each other. When you send a task from the app, its window closes and the pill pops up with a light that runs once round its edge. All of it follows the system's reduced motion setting.
 - Auto mode is marked with a red warning sign in the sidebar, on Home, next to Approvals and in setup.
 - Settings > Control lists every access check with its own result and **Test** button, and says what to do when one fails. **Check all** runs them together.
 - Settings, Home and Apps and tools have more icons, and tooltips explain buttons and settings. An arrow marks what opens in another window.
 - Escape in an open menu closes only the menu. It used to go back to Home as well.
 - The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
+- Scend tells talking from other sounds with a small speech model on your computer. A fan or typing no longer counts as talking, and a quiet voice is heard. It adds 1.2 MB and no download.
+- Scend waits 0.7 seconds before it takes a sentence as finished, so a short pause no longer cuts you off. Choose a shorter or longer pause and the sensitivity in Settings > Voice. Commands such as "scroll down" still run sooner.
+- While you talk, the bar keeps showing the lines instead of "Thinking". They are faint and still until Scend hears a voice.
+- On Windows you can hold the shortcut to talk and let go to send. The mic is on only while you hold it. Turn it on in Settings > Voice.
 - Text on screen arrives as a small ball that stretches into its background while the words rise out of it, and leaves the same way. The background is only as wide as the longest line.
 - The bar is as wide as what you type, then adds lines. It changes size smoothly, also while you type fast.
 - Hover the bar for an X that closes it. The X stays away while a task runs or is paused, so Stop is always in reach.
+- Scend's answer under the bar moves with it when the bar grows or is dragged, and other text keeps clear.
+- The X on a piece of text always closes it. The click could reach the app underneath instead.
+- Text Scend puts on screen stays until you close it or ask for it to go. Only its answer under the bar goes by itself.
+- The bar says "Drawing" or "Working" only while the model writes that step or Scend does it, and "Thinking" the rest of the time. Your own gateway now streams its replies where it can, so this works there too.
+- Long replies, such as a detailed drawing, no longer end with "timed out" while they still arrive. Scend waits up to a minute for each new piece, and ten minutes in all. If the connection drops before a reply starts, Scend asks once more. The same goes for a request the service refuses in the middle of a task. The local task log keeps the service's reason.
+- Each state in the bar has its own sign: a pen that writes while Scend draws, a row of lines that follows your voice while it listens, and a circle and tick when it is done. A clear wave of light runs through the word while a task runs.
+- An approval opens without squashing its words: they fade, the empty pill widens and unrolls, and the new words come line by line.
 - The bar no longer shows an "Auto" tag. Auto mode is marked in the app window instead.
 - The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
-- Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.
+- Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about and follow that window. Text never covers other text or what it points at.
+- Drawings and labels stay on screen, also after your next message and after Stop. Hover one for its X, say "clear the drawings", or use **Clear drawings** in the tray menu. The X of a picture takes its labels along. A bare pointer still goes when Scend clicks or types.
+- Scend stops as soon as a drawing is complete. It used to look again, and a picture with more than six labels never counted as finished because the seventh pushed out the first.
+- The X on text and drawings also works right after you typed in the bar. Windows passed on only half of that click. An answer that makes room for a drawing no longer slides under the bar, where its X was out of reach.
+- A picture, its title and all its labels arrive in one go, with the labels beside the parts they name. "Move it to the left" or "make it smaller" moves the same drawing with its labels.
+- Text Scend writes on the screen now counts when it checks its work. It used to miss it, clear it and write it into the open app instead.
 - Ask for a drawing and Scend draws it over whatever is open. It uses Paint or another app only when you name it. It can also lay out flowcharts and mock-ups of a screen.
 - Scend now finishes what it starts. It writes a short done-contract for anything longer than one action, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
 - On Windows, Scend notices when a click did nothing. Its own arrow landing on the button used to look like a change.
@@ -27,8 +43,8 @@
 - The finish check also covers Gemini Live, ChatGPT and OpenAI Realtime. On every connection a single action needs no plan and skips the check, so short commands stay quick.
 - If the reviewer can't be reached, Scend shows "Check result" and leaves the work alone. It used to send the model back to change it.
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.
-- A task no longer stops with "Unsupported tool request" when DeepSeek, OpenRouter or Vercel AI Gateway sends several tool calls in one reply. Scend runs them in order, checks each one, and looks again as soon as a window opens or a result is unclear.
 - Settings > Model > More has a step limit and a context window size.
+- A task no longer stops with "Unsupported tool request" when DeepSeek, OpenRouter or Vercel AI Gateway sends several tool calls in one reply. Scend runs them in order, checks each one, and looks again as soon as a window opens or a result is unclear.
 - The automatic step limit now lets hosted chat models work in rounds of 30 actions. After each round a separate reviewer looks at a fresh screenshot. Scend goes on if the task got closer and stops if it didn't, at 120 actions or 4 million tokens. You can change both caps in Settings > Model > More, or choose a fixed limit instead. Live models and ChatGPT still stop at 30 by default.
 - The local task log says which rule refused an action as a repeat.
 - After an interruption, a new drag is refused only if both its start and its end match an earlier one. A click or key press can be sent again once there is a new screenshot and a later click, drag or checked step has worked. Typing, opening apps and sites, and recordings are still never repeated.
