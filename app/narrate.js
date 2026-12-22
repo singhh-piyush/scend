@@ -129,15 +129,20 @@ class Narration {
     this.grid = null;
     this.task = 0;
   }
-  // A new request. Blocks age by requests: one left untouched through the
-  // last AGE requests goes when the next starts. Returns the ids to remove.
+  // A new request. What the model wrote stays until the person closes it or
+  // it is removed. Scend's own answer goes once the last AGE requests left it
+  // untouched. Returns the ids to remove.
   begin() {
     this.task++;
-    const old = [...this.blocks]
-      .filter(([, b]) => this.task - b.touched >= AGE)
-      .map(([id]) => id);
-    for (const id of old) this.blocks.delete(id);
-    return old;
+    const reply = this.blocks.get(REPLY);
+    if (!reply || this.task - reply.touched < AGE) return [];
+    this.blocks.delete(REPLY);
+    return [REPLY];
+  }
+  // The bar moved or changed size: the answer hangs from its new edge.
+  hang(at, area) {
+    const reply = this.blocks.get(REPLY);
+    if (reply?.at) Object.assign(reply, { at, area });
   }
   // Each block's tone again, for a new look at the screen. Returns the
   // blocks whose tone changed, [{ id, tone }].
@@ -216,11 +221,19 @@ class Narration {
     if (action === "narrate" && !block) {
       if (step.x == null)
         throw Error("Place a new narration block with x and y.");
-      if (this.blocks.size - (this.blocks.has(REPLY) ? 1 : 0) >= MAX_BLOCKS)
-        throw Error(
-          `At most ${MAX_BLOCKS} narration blocks. Update or remove one first.` +
-            this.showing(),
-        );
+      if (this.blocks.size - (this.blocks.has(REPLY) ? 1 : 0) >= MAX_BLOCKS) {
+        // The oldest text of an earlier request makes room.
+        const [old] = [...this.blocks]
+          .filter(([name, b]) => name !== REPLY && b.touched < this.task)
+          .sort(([, a], [, b]) => a.touched - b.touched);
+        if (!old)
+          throw Error(
+            `At most ${MAX_BLOCKS} narration blocks. Update or remove one first.` +
+              this.showing(),
+          );
+        this.blocks.delete(old[0]);
+        drop.push(old[0]);
+      }
       // New text this request makes an earlier answer old news.
       const reply = this.blocks.get(REPLY);
       if (id !== REPLY && reply && reply.touched < this.task) {

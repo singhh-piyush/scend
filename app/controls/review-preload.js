@@ -129,7 +129,7 @@ ipcRenderer.once("proposal", async (_, data) => {
 ipcRenderer.on("open", async (_, { from, radius, up: grows, instant }) => {
   up = grows === true;
   document.body.classList.toggle("up", up);
-  if (instant) document.documentElement.style.setProperty("--morph", "0s");
+  document.body.classList.toggle("instant", instant === true);
   $("card").classList.remove("anim");
   place(from, radius);
   document.body.classList.add("shown");
@@ -139,13 +139,13 @@ ipcRenderer.on("open", async (_, { from, radius, up: grows, instant }) => {
 });
 ipcRenderer.on("morph", async () => {
   await frame();
-  $("card").classList.add("anim");
+  $("card").classList.add("opening");
   place(whole(), RADIUS);
-  $("content").classList.add("in");
+  document.body.classList.add("words");
 });
 ipcRenderer.on("settled", () => {
   const card = $("card");
-  card.classList.remove("anim");
+  card.classList.remove("opening");
   // Anchor to the pill's edge, so Details grows away from it.
   card.style.left = "0px";
   card.style.width = "100%";
@@ -164,14 +164,11 @@ addEventListener("resize", () => {
 ipcRenderer.on("close", async (_, { to, radius }) => {
   const card = $("card");
   const top = card.offsetTop;
-  card.classList.remove("anim");
-  document.body.classList.remove("settled");
-  $("content").classList.add("out");
-  $("content").classList.remove("in");
+  card.classList.remove("anim", "opening");
+  document.body.classList.remove("settled", "words");
   // From the card's current place back to the pill.
   place({ x: 0, y: top, width: innerWidth, height: card.offsetHeight }, RADIUS);
-  card.classList.add("closing");
   await frame();
-  card.classList.add("anim");
+  card.classList.add("closing");
   place(to, radius);
 });

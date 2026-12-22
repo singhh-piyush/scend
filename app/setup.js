@@ -326,6 +326,12 @@ function refreshVoice() {
       ? tr("Voice + screen")
       : tr("Text + screen");
   $("voiceOptions").hidden = !canSpeak();
+  // MiniCPM hears everything and decides by itself.
+  $("hearingOptions").hidden = selected() === "minicpm";
+  $("holdRow").hidden = !prefs.canHoldToTalk || selected() === "minicpm";
+  $("holdLabel").textContent = tr("Hold {shortcut} to talk", {
+    shortcut: prefs.shortcut,
+  });
   // Streaming to a provider is said up front.
   $("voiceNote").parentElement.classList.toggle(
     "keep",
@@ -1054,6 +1060,9 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   $("showCursor").checked = prefs.showCursor;
   $("cursorOptions").hidden = !prefs.showCursor;
   $("speakReplies").checked = prefs.speakReplies;
+  $("holdToTalk").checked = prefs.holdToTalk;
+  $("voicePause").value = prefs.voicePause;
+  $("micSensitivity").value = prefs.micSensitivity;
   $("cuaTheme").value = prefs.cuaTheme || "scend";
   showAccent();
   $("theme").value = prefs.theme || "dark";
@@ -1445,6 +1454,9 @@ $("automaticUpdates").onchange = async () => {
 $("studio").onclick = () => scend.invoke("studio").catch(fail);
 for (const key of [
   "speakReplies",
+  "holdToTalk",
+  "voicePause",
+  "micSensitivity",
   "cuaTheme",
   "theme",
   "geminiVoice",
@@ -1454,7 +1466,7 @@ for (const key of [
 ]) {
   const el = $(key);
   el.onchange = async () => {
-    const field = key === "speakReplies" ? "checked" : "value";
+    const field = el.type === "checkbox" ? "checked" : "value";
     el.disabled = true;
     try {
       if (key === "reader") {

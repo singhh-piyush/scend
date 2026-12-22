@@ -134,19 +134,22 @@ async function run() {
         return Number(s.opacity) > 0.9;
       };
       return JSON.stringify([bar.dataset.state, bar.classList.contains("visible"),
-        ["svg:first-child", ".voice", ".tick", ".dot"].filter(seen)]);
+        ["svg:first-child", ".pen", ".hears", ".voice", ".tick", ".dot"].filter(seen)]);
     })()`);
   const signs = {
     "svg:first-child": "the wave",
-    ".voice": "level bars",
+    ".pen": "the pen",
+    ".hears": "the microphone",
+    ".voice": "speaking bars",
     ".tick": "a tick",
     ".dot": "a dot",
   };
   const states = [
     ["done", 'finished({state:"Finished"});', ".tick"],
-    ["listening", 'outcome="";voice=audioReady=true;', ".voice"],
+    ["listening", 'outcome="";voice=audioReady=true;', ".hears"],
     ["paused", "voice=audioReady=false;paused=true;", ".dot"],
     ["thinking", "paused=false;busy=true;", "svg:first-child"],
+    ["drawing", 'progress={action:"annotate"};', ".pen"],
   ];
   for (const [state, set, want] of states) {
     // A task that ends in an answer skips the tick, so ask the bar for it.
@@ -162,7 +165,7 @@ async function run() {
     );
   }
   // With nothing running, the pill is a box to type in: no Stop.
-  await inBar('busy=false;outcome="";focusInput()');
+  await inBar('busy=false;progress=null;outcome="";focusInput()');
   await wait(900);
   const [resting] = JSON.parse(await sign());
   await picture("bar-input");
@@ -221,6 +224,47 @@ async function run() {
     await wait(200);
     await picture("gone");
     report("the text leaves nothing behind", (await measure()) === "[]");
+
+    // An answer hangs under the bar, also when what is typed adds lines.
+    const answered = new Promise((resolve) =>
+      bench.events.once("answer", resolve),
+    );
+    submit(null, "what is left?");
+    await Promise.race([answered, wait(30000)]);
+    await wait(2500);
+    const spots = async () => {
+      const pill = JSON.parse(
+        await inBar(
+          'JSON.stringify(document.getElementById("bar").getBoundingClientRect())',
+        ),
+      );
+      const text = JSON.parse(
+        await inLayer(
+          'JSON.stringify([...document.querySelectorAll(".block")].map((el) => el.getBoundingClientRect()))',
+        ),
+      );
+      const { y } = bar.getBounds();
+      return {
+        height: Math.round(pill.height),
+        bottom: Math.round(y + pill.bottom - layer.getBounds().y),
+        tops: text.map((r) => Math.round(r.top)),
+      };
+    };
+    const before = await spots();
+    await inBar(
+      'focusInput();input.value="a long request ".repeat(14);input.oninput()',
+    );
+    await wait(1200);
+    const after = await spots();
+    await picture("answer-below-tall-bar");
+    report(
+      "the answer moves down when the bar grows",
+      before.tops.length === 1 &&
+        after.tops.length === 1 &&
+        after.height > before.height + 20 &&
+        [before, after].every((s) => Math.abs(s.tops[0] - s.bottom - 10) <= 2),
+      JSON.stringify({ before, after }),
+    );
   }
   server.close();
   app.exit(failed ? 1 : 0);
@@ -231,5 +275,5 @@ const stop = (error) => {
   app.exit(1);
 };
 process.on("uncaughtException", stop);
-setTimeout(() => stop("Timed out"), 120000).unref();
+setTimeout(() => stop("Timed out"), 150000).unref();
 run().catch(stop);

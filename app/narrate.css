@@ -105,6 +105,20 @@ body.input .block.hot .close {
   stroke-width: 1.8;
   stroke-linecap: round;
 }
+/* The X of a drawing (app/annotate-view.js). */
+.mark-close {
+  top: 0;
+  right: auto;
+  z-index: 1;
+}
+.mark-close.on {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.covered {
+  visibility: hidden;
+}
 @media (prefers-reduced-motion: reduce) {
   .close {
     transition: none;

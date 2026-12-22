@@ -134,6 +134,7 @@ class Gemini {
       [this.preferences, this.persist && guide].filter(Boolean).join("\n"),
       this.speaker ? this.replyVoice : undefined,
       this.contextWindow,
+      this.pause,
     );
     this.rate = this.wire.rate;
     this.seen = new Set();
@@ -314,7 +315,7 @@ class Gemini {
       if (screen === this.screen) this.fail(e.message);
     });
   }
-  audio(bytes) {
+  audio(bytes, talking) {
     if (this.closed || !this.ready) return;
     const data = Buffer.from(bytes);
     if (data.length !== this.rate / 25) return;
@@ -329,7 +330,7 @@ class Gemini {
     // Detect onset even before a turn exists. A transcript fragment
     // starting a turn mid-sentence must not re-arm the same utterance.
     if (
-      this.onset.push(data, this.rate) &&
+      this.onset.push(data, this.rate, talking) &&
       this.turn &&
       (!this.direct || this.turn.pending || this.turn.rounds || this.turn.reply)
     )

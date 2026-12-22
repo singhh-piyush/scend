@@ -3,12 +3,16 @@ function barState({
   busy,
   progress,
   voice,
+  hearing,
   speaking,
   paused,
   outcome,
   notice,
 }) {
   if (paused && !busy) return "paused";
+  // Talking starts a turn at once. Show that Scend hears you, not that it
+  // thinks, until you stop.
+  if (voice && hearing) return "listening";
   if (busy && progress)
     return ["label", "line", "box", "numbers", "annotate"].includes(
       progress.action,
@@ -37,6 +41,19 @@ function outcomeLabel(outcome) {
   }
 }
 
+// What the model is writing, from the tool it calls: the state to show while
+// its words arrive. Its own plan is still thinking.
+function writingStep(tool) {
+  return typeof tool === "string" && tool && tool !== "plan"
+    ? { action: tool }
+    : null;
+}
+// Scend waits for the model or looks again, so the last step is over.
+const waits = ["Thinking…", "Thinking locally…", "Looking…", "Checking…"];
+function isWaiting(text, tr = (t) => t) {
+  return waits.some((m) => text === m || text === tr(m));
+}
+
 const progressMessages = [
   "Thinking…",
   "Thinking locally…",
@@ -54,4 +71,10 @@ function isProgress(text, tr = (t) => t) {
 }
 
 if (typeof module !== "undefined")
-  module.exports = { barState, outcomeLabel, isProgress };
+  module.exports = {
+    barState,
+    outcomeLabel,
+    isProgress,
+    isWaiting,
+    writingStep,
+  };

@@ -606,13 +606,14 @@ test("local onset adapts to a steady quiet floor and still reacts in four voice 
   }
 });
 
-test("model transport retries only pre-connection errors and respects cancellation", async () => {
+test("model transport repeats a request that got no answer, once, and respects cancellation", async () => {
   const { requestModel } = require("../app/live-recovery");
   for (const code of [
     "EAI_AGAIN",
     "ECONNREFUSED",
     "UND_ERR_CONNECT_TIMEOUT",
     "ECONNRESET",
+    "ERR_HTTP2_PROTOCOL_ERROR",
     "ETIMEDOUT",
     "CERT_HAS_EXPIRED",
   ]) {
@@ -626,9 +627,7 @@ test("model transport retries only pre-connection errors and respects cancellati
     const result = requestModel(request, "fixture", {
       signal: controller.signal,
     });
-    if (
-      ["EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"].includes(code)
-    ) {
+    if (!["ETIMEDOUT", "CERT_HAS_EXPIRED"].includes(code)) {
       assert.equal(await result, "ok");
       assert.equal(calls, 2);
     } else {
@@ -636,6 +635,22 @@ test("model transport retries only pre-connection errors and respects cancellati
       assert.equal(calls, 1);
     }
   }
+  // A drop after a while may have cut off a reply, so it isn't repeated.
+  let late = 0;
+  await assert.rejects(
+    requestModel(
+      async () => {
+        late++;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        throw Object.assign(Error("late"), { cause: { code: "ECONNRESET" } });
+      },
+      "fixture",
+      { signal: new AbortController().signal },
+      10,
+    ),
+    /late/,
+  );
+  assert.equal(late, 1);
   const controller = new AbortController();
   const result = requestModel(
     async () => {

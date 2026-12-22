@@ -213,8 +213,43 @@ test("the microphone reports real audio readiness and stops on an invalid frame"
   assert.equal(elements.get("state").textContent, "Starting mic…");
   processor().port.onmessage({ data: new ArrayBuffer(960) });
   assert.equal(elements.get("state").textContent, "Listening");
+  // Lines that move take the place of the word, which stays for readers.
+  assert.equal(elements.get("lines").hidden, false);
+  assert(elements.get("state").classList.contains("unseen"));
   processor().port.onmessage({ data: new ArrayBuffer(2) });
   assert.deepEqual(sent.at(-1), ["stop", "microphone"]);
+});
+test("the lines wait, follow a voice while a turn starts, and stop with it", async () => {
+  const { elements, submit, ui, processor } = loadBar();
+  await submit();
+  processor().port.onmessage({ data: new ArrayBuffer(960) });
+  const shown = elements.get("lines");
+  assert(shown.classList.contains("waiting"));
+  // Main starts the turn as soon as it hears you.
+  await ui("busy", true);
+  await ui("hearing", true);
+  assert.equal(elements.get("bar").dataset.state, "listening");
+  assert.equal(shown.hidden, false);
+  assert(!shown.classList.contains("waiting"));
+  await ui("hearing", false);
+  assert.equal(elements.get("bar").dataset.state, "thinking");
+  assert.equal(shown.hidden, true);
+});
+test("letting go of the key closes the mic, sends the sentence and keeps the task", async () => {
+  const timers = [];
+  const { elements, sent, ui, processor } = loadBar({
+    setTimeout: (run, ms) => timers.push({ run, ms }),
+  });
+  await ui("talk", true);
+  processor().port.onmessage({ data: new ArrayBuffer(960) });
+  assert.equal(elements.get("bar").dataset.state, "listening");
+  await ui("talk", false);
+  assert.equal(elements.get("bar").dataset.state, "thinking");
+  assert(!sent.some(([name]) => name === "talked"));
+  timers.findLast(({ ms }) => ms === 120).run();
+  assert.deepEqual(sent.at(-1), ["talked"]);
+  await ui("voiceEnd");
+  assert.equal(elements.get("bar").dataset.state, "input");
 });
 test("the microphone display follows speech frequencies and rests in silence", () => {
   const { micBands } = loadBar();
@@ -459,6 +494,20 @@ test("progress keeps the compact state and clears on the next turn", async () =>
   await ui("busy", false);
   await ui("busy", true);
   assert.equal(read("message"), "");
+});
+test("Drawing leaves the bar once Scend waits for the model again", async () => {
+  const { elements, ui } = loadBar();
+  const word = () => elements.get("state").textContent;
+  await ui("busy", true);
+  await ui("status", "Thinking…");
+  await ui("writing", "plan");
+  assert.equal(word(), "Thinking");
+  await ui("writing", "annotate");
+  assert.equal(word(), "Drawing");
+  await ui("progress", { action: "annotate", index: 1 });
+  assert.equal(word(), "Drawing");
+  await ui("status", "Looking…");
+  assert.equal(word(), "Thinking");
 });
 test("Auto mode shows nothing on the bar", async () => {
   const { elements, ui } = loadBar({ prefs: { reviewMode: "auto" } });
