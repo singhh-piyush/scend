@@ -398,6 +398,43 @@ test("a result Scend can check itself needs no reviewer request", async (t) => {
   assert.equal(f.done[0].message, "Saved your note.");
 });
 
+test("a finishing plan with no action left is the answer, not another request", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const act = together(
+    call("plan", { conditions: ["Box ticked"] }),
+    call("desktop", click),
+  );
+  const finish = (answer) =>
+    together(call("plan", { conditions: ["Box ticked"], finish: answer }));
+  const f = fixture(t, store, [act, finish("Ticked the box.")]);
+  f.judge.push({ met: true, evidence: "the box is ticked" });
+  await f.client.ask("Tick the box");
+  assert.deepEqual(f.errors, []);
+  assert.deepEqual(f.seen, { main: 2, judge: 1 });
+  assert.deepEqual(f.done, [
+    { message: "Ticked the box.", outcome: undefined },
+  ]);
+
+  // It is checked like any other answer.
+  const g = fixture(t, store, [act, finish("Done."), text("Ticked it now.")]);
+  g.judge.push(
+    { met: false, evidence: "still empty" },
+    { met: true, evidence: "ticked" },
+  );
+  await g.client.ask("Tick the box");
+  assert.deepEqual(g.errors, []);
+  assert.deepEqual(g.seen, { main: 3, judge: 2 });
+  assert.equal(g.done[0].message, "Ticked it now.");
+
+  // Before anything has run, it is only a plan.
+  const h = fixture(t, store, [finish("Done."), act, text("Ticked it.")]);
+  h.judge.push({ met: true, evidence: "ticked" });
+  await h.client.ask("Tick the box");
+  assert.deepEqual(h.errors, []);
+  assert.deepEqual(h.seen, { main: 3, judge: 1 });
+  assert.equal(h.done[0].message, "Ticked it.");
+});
+
 test("an early finish waits when part of the reply did not run", async (t) => {
   const f = fixture(t, new p.TaskStore(tmp(t)), [
     together(
