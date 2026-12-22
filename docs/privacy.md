@@ -16,6 +16,6 @@ To put a mark on the right button or word, Scend may take an extra screenshot an
 
 The state of the last 20 tasks is kept so "continue" works after a restart. It holds your request, the conditions for being done, the remaining steps and the names of the actions, including keys such as Escape or Delete that can undo work. It never holds typed text or screenshots.
 
-Settings, workflow templates, preference notes, and task summaries can be stored as plain text. Saved API keys use system encryption where available. Remove saved keys and clear history before sharing an app profile. A hosted service has its own retention policy for data Scend sends.
+Settings, workflow templates, preference notes, and task summaries can be stored as plain text. The local task log also keeps the reason a service gives for refusing a request, without your API key, pictures or anything it quotes. Saved API keys use system encryption where available. Remove saved keys and clear history before sharing an app profile. A hosted service has its own retention policy for data Scend sends.
 
 Report model output with a redacted example and the Scend version. See [Security](../SECURITY.md) for private vulnerability reporting at launch.
