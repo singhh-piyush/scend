@@ -99,7 +99,7 @@ app.whenReady().then(() => {
     return register((request, callback) => {
       if (!denyDisplay) return handler(request, callback);
       displayRequests++;
-      callback({});
+      callback(null);
     });
   };
 });

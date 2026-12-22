@@ -7,7 +7,12 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const { setTimeout: wait } = require("node:timers/promises");
-const { app, BrowserWindow, globalShortcut } = require("electron");
+const {
+  app,
+  BrowserWindow,
+  desktopCapturer,
+  globalShortcut,
+} = require("electron");
 const { wave } = require("../app/speech");
 
 setTimeout(() => {
@@ -46,7 +51,6 @@ fs.writeFileSync(
   ),
 );
 app.commandLine.appendSwitch("use-fake-device-for-media-stream");
-app.commandLine.appendSwitch("use-fake-ui-for-media-stream");
 app.commandLine.appendSwitch("use-file-for-fake-audio-capture", sound);
 
 const clips = [],
@@ -76,6 +80,16 @@ Cua.prototype.cursor = async () => {};
 Cua.prototype.call = async () => ({});
 // Nothing else can have focus here, and that would pause every task.
 require("../app/input-guard").pauseReason = () => null;
+// The first list of screens takes so long that the sentence starts before the
+// screen is shared. Speaking must not refuse the screen.
+const list = desktopCapturer.getSources.bind(desktopCapturer);
+let slow = 4500;
+desktopCapturer.getSources = async (options) => {
+  const late = slow;
+  slow = 0;
+  await wait(late);
+  return list(options);
+};
 let press;
 const register = globalShortcut.register.bind(globalShortcut);
 globalShortcut.register = (keys, fn) => {
@@ -172,6 +186,8 @@ globalShortcut.register = (keys, fn) => {
   );
   assert.equal(free.at(-1), "waits", "Then it must listen again");
   assert.equal(requests.length, 1, "One sentence is one request");
+  assert.equal(slow, 0);
+  assert(await run("!!display"), "Speaking must not refuse the screen");
   await run('scend.send("stop")');
   await wait(400);
   assert.equal(await run("!voice && !stream"), true);

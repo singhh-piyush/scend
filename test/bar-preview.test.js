@@ -413,6 +413,16 @@ test("a failed screen open is not reused by the next frame request", async () =>
   assert.equal(sent[1][3], undefined);
 });
 
+test("a refused screen says so in plain words", async () => {
+  const { sent, ui } = loadBar({
+    getDisplayMedia: async () => {
+      throw new DOMException("Invalid capture constraints", "AbortError");
+    },
+  });
+  await ui("media", { id: 1, kind: "frame" });
+  assert.equal(sent[0][3], "Scend couldn’t see your main screen. Try again.");
+});
+
 test("an open screen stream without an image cannot pass an access check", async () => {
   const { sent, ui } = loadBar({
     videoWidth: 0,
