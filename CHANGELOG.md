@@ -4,7 +4,7 @@
 
 - The model knows that Paint keeps a new shape selected, so drawing a door inside a house no longer moves the house.
 - ChatGPT models go past 30 actions by default, as hosted chat models already do. After every 30 actions a separate reviewer looks at a fresh screenshot, and Scend goes on only if the task got closer. It stops at 120 actions or 4 million tokens. Longer tasks use more of your ChatGPT plan. The caps and a fixed limit are in Settings > Model > More.
-- Scend notices thin lines it draws. On Windows, or with the agent cursor off, it now looks along the whole stroke, not only at its two ends, so a drawing no longer stops after each line to check. A stroke that draws nothing, or only a dot, is still caught.
+- Scend notices thin lines it draws. On Windows, or with the agent cursor off, it now looks along the whole stroke, not only at its two ends, so a drawing no longer stops after each line to check. A stroke that draws nothing, or only a dot, is caught, also when Scend's cursor arriving there looked like a change.
 - The first stroke after picking a tool or colour in Paint is drawn. Paint ignores it after a mouse click in its toolbar, so Scend first clicks once on the stroke's path. This happens only in Paint on Windows.
 - A step that breaks a rule, such as a click with a position off the screen, no longer ends the task with "Invalid position". Nothing runs, the model hears what was wrong, and it can correct itself twice in a row. This now works on every connection.
 - When the model says it is done too early, Scend sends it back to work. Two times was the limit for a whole task. Now the count starts again after work that changed the screen, up to six times in a task.

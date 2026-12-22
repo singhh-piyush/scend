@@ -48,19 +48,52 @@ const samePatch = (a, b) =>
   a.height === b.height &&
   !differs(a.data, b.data, noise(a.width * a.height));
 
+// The area around a whole stroke: what the screenshot check compares at its
+// two ends, and everything between them.
+const ends = ({ x, y, toX, toY }) => [
+  { x, y },
+  { x: toX, y: toY },
+];
+function strokeRect(step, display) {
+  const [a, b] = ends(step).map((at) => clickRect(at, display));
+  const x = Math.min(a.x, b.x),
+    y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x, b.x) + a.width - x,
+    height: Math.max(a.y, b.y) + a.height - y,
+  };
+}
+function cut({ width, data }, area) {
+  const rows = [];
+  for (let row = area.y; row < area.y + area.height; row++)
+    rows.push(
+      data.subarray(
+        (row * width + area.x) * 4,
+        (row * width + area.x + area.width) * 4,
+      ),
+    );
+  return { width: area.width, height: area.height, data: Buffer.concat(rows) };
+}
+// Whether both ends look the same in two pictures of that area.
+function sameEnds(a, b, step, display) {
+  const area = strokeRect(step, display);
+  return ends(step).every((at) => {
+    const rect = clickRect(at, display);
+    const end = { ...rect, x: rect.x - area.x, y: rect.y - area.y };
+    return samePatch(cut(a, end), cut(b, end));
+  });
+}
+
 // Did a stroke draw? A thin line changes too few pixels for the checks above,
-// so this follows the stroke's own path, in the area around its middle. Most
-// of the path has to look different: a dot where the stroke began is a stroke
+// so this follows the stroke's own path in two pictures of its area. Most of
+// the path has to look different: a dot where the stroke began is a stroke
 // that was lost. The arrow must be left out of both pictures.
-const middle = ({ x, y, toX, toY }) => ({
-  action: "drag",
-  x: (x + toX) / 2,
-  y: (y + toY) / 2,
-});
 const REACH = 3; // pixels beside the path, for rounding
 const DRAWN = 0.6; // share of the path
 function strokeShows(a, b, step, display) {
-  const area = clickRect(middle(step), display);
+  const area = strokeRect(step, display);
   for (const { width, height } of [a, b])
     if (width !== area.width || height !== area.height) return false;
   const at = (x, y) => [
@@ -110,7 +143,8 @@ module.exports = {
   differs,
   clickRect,
   samePatch,
-  middle,
+  strokeRect,
+  sameEnds,
   strokeShows,
   changedElsewhere,
   ARROW,

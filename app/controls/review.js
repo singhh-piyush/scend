@@ -17,8 +17,7 @@ const {
   noise,
   differs,
   changedElsewhere,
-  middle,
-  clickRect,
+  strokeRect,
   strokeShows,
 } = require("../click-patch");
 function region(frame, step, marker, compare = false) {
@@ -101,7 +100,7 @@ function strokeDrawn(old, current, step) {
   if (!size.width || !size.height) return false;
   if (size.width !== other.width || size.height !== other.height) return false;
   const display = { x: 0, y: 0, ...size };
-  const area = clickRect(middle(step), display);
+  const area = strokeRect(step, display);
   const cut = (image) => ({
     width: area.width,
     height: area.height,
