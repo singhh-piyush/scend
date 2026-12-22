@@ -16,6 +16,10 @@ function loadCommand(t, Client, driver = {}, cursor, fixture) {
       else delete require.cache[id];
     });
   }
+  const display = {
+    id: 1,
+    bounds: { x: 0, y: 0, width: 1280, height: 800 },
+  };
   stub("electron", {
     ipcMain,
     app: { requestSingleInstanceLock: () => false, quit() {}, on() {} },
@@ -23,9 +27,8 @@ function loadCommand(t, Client, driver = {}, cursor, fixture) {
     session: { fromPartition: () => ({ fetch }) },
     screen: {
       getCursorScreenPoint: cursor,
-      getPrimaryDisplay: () => ({
-        bounds: { x: 0, y: 0, width: 1280, height: 800 },
-      }),
+      getPrimaryDisplay: () => display,
+      getAllDisplays: () => [display],
     },
   });
   stub("../app/updates", { Updates: class {} });
