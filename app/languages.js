@@ -11,6 +11,12 @@ const whisperCodes = new Set(
   ),
 );
 
+// What Parakeet understands (parakeet.js).
+const parakeetCodes = new Set(
+  `bg cs da de el en es et fi fr hr hu it lt lv mt nl pl pt ro ru sk sl sv
+   uk`.split(/\s+/),
+);
+
 // These languages can be used with capable text and native audio models even
 // when the bundled Whisper vocabulary has no corresponding language token.
 const otherCodes = `ab ace ak ast awa az-Arab bal ban bem bho bm brx ckb co cv
@@ -43,6 +49,14 @@ function whisperLanguage(value) {
   const base = id.split("-")[0];
   const token = aliases[base] || base;
   return whisperCodes.has(token) ? token : null;
+}
+// The language to transcribe with the speech model in use on this computer,
+// or null if that model doesn't know it.
+function speechLanguage(value, model) {
+  const token = whisperLanguage(value);
+  return model !== "parakeet" || token === "auto" || parakeetCodes.has(token)
+    ? token
+    : null;
 }
 function languageInstructions(value) {
   const id = languageCode(value);
@@ -147,5 +161,6 @@ module.exports = {
   languageInstructions,
   languageCode,
   whisperLanguage,
+  speechLanguage,
   quickCommand,
 };

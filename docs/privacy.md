@@ -26,6 +26,8 @@ To put a mark on the right button or word, Scend may take extra screenshots. On 
 
 With the natural voice (Phonon), answers are turned into speech on your computer and sent nowhere. Its files are downloaded once from Hugging Face, when you press Download.
 
+Speech recognition on your computer (Whisper or Parakeet) sends your voice nowhere. Its files are downloaded when you press Download: Whisper from GitHub and Hugging Face, Parakeet from the npm registry and Hugging Face.
+
 ## Data stored on your computer
 
 The state of the last 20 tasks is kept so "continue" works after a restart. It holds your request, the conditions for being done, the remaining steps and the names of the actions, including keys such as Escape or Delete that can undo work. It never holds typed text or screenshots.

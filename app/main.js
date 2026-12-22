@@ -54,6 +54,7 @@ const {
   supported: whisperSupported,
   models: whisperModels,
 } = require("./whisper-install");
+const { Parakeet } = require("./parakeet");
 const {
   nativeStep,
   PaintStroke,
@@ -75,7 +76,7 @@ const {
   languageCatalog,
   languageCode,
   languageInstructions,
-  whisperLanguage,
+  speechLanguage,
 } = require("./languages");
 const { LocalCommands, folders, validate, spoken } = require("./commands");
 const { openWebsite, webCommand } = require("./websites");
@@ -1293,7 +1294,7 @@ const guard = new Guard({
         config.voiceApproval &&
         approvalReady.has(live) &&
         proposal.allowSpoken &&
-        whisperLanguage(config.language)
+        localLanguage()
           ? listenForApproval
           : undefined,
       display: shared(),
@@ -1405,7 +1406,7 @@ async function askPerson(step, signal) {
   };
   // Answers are transcribed on this computer only. Without local Whisper
   // there is no mic on the card, and typing still works.
-  if (whisperLanguage(config.language))
+  if (localLanguage())
     ready("whisper", fetch, AbortSignal.timeout(2000)).then(
       () => {
         if (question !== mine) return;
@@ -1675,7 +1676,7 @@ function settings() {
       theme: themeName(config.theme),
       locale,
       language: languageCode(config.language),
-      languages: languageCatalog(),
+      languages: spokenLanguages(),
     };
   // A broken autostart path must not stop the rest of Settings from loading.
   const loginStatus = login.status();
@@ -1694,7 +1695,7 @@ function settings() {
     credentials: credentials(config, providerEnv),
     customBaseUrl: config.customBaseUrl || "",
     language: languageCode(config.language),
-    languages: languageCatalog(),
+    languages: spokenLanguages(),
     preferences: config.preferences || "",
     memories: config.memories || {},
     slow: !!config.slow,
@@ -1747,6 +1748,7 @@ function settings() {
     setupSkipped: !!config.setupSkipped,
     setupListen: !!config.setupListen,
     whisperInstalled: !!config.whisperModel,
+    whisperModel: config.whisperModel || "",
     setupReview: config.setupReview,
     configured: configured(),
     whisperSupported: !!whisper,
@@ -4608,24 +4610,41 @@ function whisperMessage(error) {
   if (!(error instanceof WhisperUnavailable)) throw error;
   return tr(error.text, { url: endpoint("whisper") });
 }
-// Scend's own Whisper (whisper-install.js): Windows only, on request.
+// Scend's own speech recognition, on request and on Windows only: Whisper
+// (whisper-install.js) or Parakeet (parakeet.js). One of them runs at a time,
+// and both answer at the Whisper address.
 let whisper = null;
+let parakeet = null;
+const speechModel = (model) =>
+  model === "parakeet"
+    ? parakeet
+    : Object.hasOwn(whisperModels, model)
+      ? whisper
+      : null;
+const localLanguage = () =>
+  speechLanguage(config.language, config.whisperModel);
+const spokenLanguages = () =>
+  languageCatalog().map((entry) => ({
+    ...entry,
+    whisper: !!speechLanguage(entry.id, config.whisperModel),
+  }));
 async function startWhisper() {
   const model = config.whisperModel;
-  if (!whisper || !Object.hasOwn(whisperModels, model)) return;
+  const engine = speechModel(model);
+  if (!engine) return;
   // A server the person runs themselves on the same port wins.
   const running = await ready("whisper", fetch, AbortSignal.timeout(1500)).then(
     () => true,
     () => false,
   );
-  if (!running) await whisper.start(model);
+  if (!running) await engine.start(model);
 }
 setupHandler("whisperInstall", async (event, model) => {
-  if (!whisper || !Object.hasOwn(whisperModels, model))
-    throw Error("Invalid request");
+  const engine = speechModel(model);
+  if (!engine) throw Error("Invalid request");
   let shown = -1;
   try {
-    await whisper.install(model, {
+    await engine.install(model, {
       progress({ received, total }) {
         const percent = Math.floor((received / total) * 100);
         if (percent === shown) return;
@@ -4640,23 +4659,32 @@ setupHandler("whisperInstall", async (event, model) => {
         : "Download failed. Check your connection and try again.",
     );
   }
+  // The old one leaves the port first.
+  const run = async () => {
+    await Promise.all([whisper.stop(), parakeet.stop()]);
+    await engine.start(model);
+    // The server loads the model before it answers.
+    for (let i = 0; i < 40; i++) {
+      if (
+        await ready("whisper", fetch, AbortSignal.timeout(1000)).then(
+          () => true,
+          () => false,
+        )
+      )
+        return true;
+      await delay(500);
+    }
+  };
+  if (!(await run().catch((e) => console.warn("Speech:", e.message)))) {
+    // Go back to the one that worked.
+    await engine.stop();
+    startWhisper().catch((e) => console.warn("Speech:", e.message));
+    throw Error("Speech recognition didn’t start. Try again.");
+  }
   const next = { ...config, whisperModel: model };
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
   config = next;
-  whisper.stop();
-  await whisper.start(model);
-  // The server loads the model before it answers.
-  for (let i = 0; i < 40; i++) {
-    if (
-      await ready("whisper", fetch, AbortSignal.timeout(1000)).then(
-        () => true,
-        () => false,
-      )
-    )
-      return true;
-    await delay(500);
-  }
-  throw Error("Whisper didn’t start. Try again.");
+  return { whisperModel: model, languages: spokenLanguages() };
 });
 // Phonon, the natural English voice (phonon.js), on request. Once it is here
 // it reads replies on every connection, unless another voice was chosen.
@@ -4938,10 +4966,12 @@ ipcMain.handle("voice", async (event) => {
     ].includes(provider()) ||
       (provider() === "openrouter" && !config.routerAudio) ||
       (provider() === "chatgpt" && config.localVoice)) &&
-    !whisperLanguage(config.language)
+    !localLanguage()
   )
     throw Error(
-      "Whisper cannot transcribe this language. Use text or change your connection or language.",
+      config.whisperModel === "parakeet"
+        ? "Parakeet doesn’t know this language. Choose a Whisper model in Settings > Voice, or type instead."
+        : "Whisper cannot transcribe this language. Use text or change your connection or language.",
     );
   if (provider() === "api" && !apiKey())
     throw Error("Add an OpenAI API key in Settings first.");
@@ -4995,7 +5025,7 @@ ipcMain.handle("voice", async (event) => {
   hearing = new Hearing(pauses[pause]);
   if (client.speech) client.speech.held = !!talk?.held;
   voice = true;
-  if (config.voiceApproval && whisperLanguage(config.language))
+  if (config.voiceApproval && localLanguage())
     ready("whisper", fetch, AbortSignal.timeout(2000)).then(
       () => approvalReady.add(client),
       () => {},
@@ -5452,6 +5482,7 @@ function cleanup() {
   clickShot?.close();
   cua.close();
   whisper?.stop();
+  parakeet?.stop();
   phonon?.close();
   numbers.clear();
   guard.reset();
@@ -5536,6 +5567,13 @@ else
     }
     if (whisperSupported() && !waylandOnly) {
       whisper = new Whisper(path.join(app.getPath("userData"), "whisper"));
+      parakeet = new Parakeet(path.join(app.getPath("userData"), "parakeet"), {
+        fork: () =>
+          utilityProcess.fork(path.join(__dirname, "parakeet-host.js"), [], {
+            serviceName: "Scend speech",
+            stdio: "inherit",
+          }),
+      });
       startWhisper().catch((e) => console.warn("Whisper:", e.message));
     }
     session.defaultSession.setDisplayMediaRequestHandler(

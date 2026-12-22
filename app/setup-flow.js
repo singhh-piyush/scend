@@ -146,11 +146,9 @@ function setupMode() {
   $("setupModeNote").textContent = skipped
     ? tr("Connect a model in Settings to use voice.")
     : usesWhisper()
-      ? tr(
-          localSpeech
-            ? "Whisper ready"
-            : "Voice needs Whisper on this computer.",
-        )
+      ? localSpeech
+        ? speechReady()
+        : tr("Voice needs Whisper on this computer.")
       : $("notice").textContent;
   if (skipped) {
     $("whisperGet").hidden = !prefs.whisperSupported || prefs.whisperInstalled;

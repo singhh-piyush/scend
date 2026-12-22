@@ -59,13 +59,40 @@ async function hashFile(file) {
   return hash.digest("hex");
 }
 
+// files: [path, { sha256, size }]. Every one is there with the pinned size.
+async function present(files) {
+  for (const [file, { size }] of files) {
+    const stat = await fsp.stat(file).catch(() => null);
+    if (!stat?.isFile() || (size != null && stat.size !== size)) return false;
+  }
+  return true;
+}
+// Every one is there and unchanged.
+async function intact(files) {
+  if (!(await present(files))) return false;
+  for (const [file, { sha256 }] of files)
+    if ((await hashFile(file)) !== sha256) return false;
+  return true;
+}
+// Stops a server. Its port is free once this resolves, or after 3 seconds.
+function ended(child) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 3000);
+    child.once("exit", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    child.kill();
+  });
+}
+
 class Whisper {
   constructor(
     dir,
     {
       fetch = globalThis.fetch,
       run = spawn,
-      extract = tarExtract,
+      extract = unpack,
       port = 8178,
       pins = { server, models, modelUrl },
       threads = Math.max(
@@ -90,21 +117,19 @@ class Whisper {
   modelPath(name) {
     return path.join(this.dir, "models", this.pins.models[name].file);
   }
+  serverFiles() {
+    return Object.entries(this.pins.server.files).map(([name, sha256]) => [
+      path.join(this.bin, name),
+      { sha256 },
+    ]);
+  }
+  modelFile(name) {
+    return [this.modelPath(name), this.pins.models[name]];
+  }
   // Present and the right size. start() checks the hashes.
   async installed(name) {
     if (!this.pins.models[name]) return false;
-    const sizes = [
-      [this.modelPath(name), this.pins.models[name].size],
-      ...Object.keys(this.pins.server.files).map((f) => [
-        path.join(this.bin, f),
-        null,
-      ]),
-    ];
-    for (const [file, size] of sizes) {
-      const stat = await fsp.stat(file).catch(() => null);
-      if (!stat?.isFile() || (size != null && stat.size !== size)) return false;
-    }
-    return true;
+    return present([...this.serverFiles(), this.modelFile(name)]);
   }
   download(url, dest, pin, signal, progress) {
     return download(url, dest, pin, { fetch: this.fetch, signal, progress });
@@ -117,33 +142,37 @@ class Whisper {
       let done = 0;
       const step = (base) => (received) =>
         progress?.({ received: base + received, total });
-      const tmp = path.join(this.dir, "download");
-      await fsp.rm(tmp, { recursive: true, force: true });
-      const zip = path.join(tmp, "whisper-bin-x64.zip");
-      await this.download(
-        this.pins.server.url,
-        zip,
-        this.pins.server,
-        signal,
-        step(done),
-      );
+      // Changing the model keeps a good server, and it goes on answering
+      // while the new model downloads.
+      if (!(await intact(this.serverFiles()))) {
+        const tmp = path.join(this.dir, "download");
+        await fsp.rm(tmp, { recursive: true, force: true });
+        const zip = path.join(tmp, "whisper-bin-x64.zip");
+        await this.download(
+          this.pins.server.url,
+          zip,
+          this.pins.server,
+          signal,
+          step(done),
+        );
+        const unpacked = path.join(tmp, "unpacked");
+        await fsp.mkdir(unpacked, { recursive: true });
+        await this.extract(
+          zip,
+          unpacked,
+          Object.keys(this.pins.server.files).map((f) => "Release/" + f),
+        );
+        // Each kept file must match too, before it replaces the old one.
+        for (const [file, sha] of Object.entries(this.pins.server.files))
+          if ((await hashFile(path.join(unpacked, "Release", file))) !== sha)
+            throw new ChecksumError();
+        await this.stop();
+        await fsp.rm(this.bin, { recursive: true, force: true });
+        await fsp.rename(path.join(unpacked, "Release"), this.bin);
+        await fsp.rm(tmp, { recursive: true, force: true });
+      }
       done += this.pins.server.size;
-      const unpacked = path.join(tmp, "unpacked");
-      await fsp.mkdir(unpacked, { recursive: true });
-      await this.extract(
-        zip,
-        unpacked,
-        Object.keys(this.pins.server.files).map((f) => "Release/" + f),
-      );
-      // Each kept file must match too, before it replaces the old one.
-      for (const [file, sha] of Object.entries(this.pins.server.files))
-        if ((await hashFile(path.join(unpacked, "Release", file))) !== sha)
-          throw new ChecksumError();
-      this.stop();
-      await fsp.rm(this.bin, { recursive: true, force: true });
-      await fsp.rename(path.join(unpacked, "Release"), this.bin);
-      await fsp.rm(tmp, { recursive: true, force: true });
-      if (!(await this.installed(name)))
+      if (!(await intact([this.modelFile(name)])))
         await this.download(
           this.pins.modelUrl(name),
           this.modelPath(name),
@@ -162,14 +191,8 @@ class Whisper {
   async start(name) {
     if (this.child) return;
     if (!(await this.installed(name))) throw Error("Whisper isn’t installed.");
-    for (const [file, sha] of [
-      ...Object.entries(this.pins.server.files).map(([f, s]) => [
-        path.join(this.bin, f),
-        s,
-      ]),
-      [this.modelPath(name), this.pins.models[name].sha256],
-    ])
-      if ((await hashFile(file)) !== sha) throw new ChecksumError();
+    if (!(await intact([...this.serverFiles(), this.modelFile(name)])))
+      throw new ChecksumError();
     if (this.child) return;
     const child = this.run(
       path.join(this.bin, "whisper-server.exe"),
@@ -198,12 +221,12 @@ class Whisper {
   stop() {
     const child = this.child;
     this.child = null;
-    if (child && child.exitCode == null) child.kill();
+    return child && child.exitCode == null ? ended(child) : Promise.resolve();
   }
 }
 
-// Windows 10 and 11 ship bsdtar, which reads zip files.
-function tarExtract(zip, into, entries) {
+// Windows 10 and 11 ship bsdtar, which reads zip files too.
+function unpack(archive, into, entries) {
   const tar = path.join(
     process.env.SystemRoot || "C:\\Windows",
     "System32",
@@ -212,10 +235,10 @@ function tarExtract(zip, into, entries) {
   return new Promise((resolve, reject) =>
     execFile(
       tar,
-      ["-xf", zip, "-C", into, ...entries],
+      ["-xf", archive, "-C", into, ...entries],
       { windowsHide: true, timeout: 60000 },
       (error) =>
-        error ? reject(Error("Couldn’t unpack Whisper.")) : resolve(),
+        error ? reject(Error("Couldn’t unpack the download.")) : resolve(),
     ),
   );
 }
@@ -223,6 +246,10 @@ function tarExtract(zip, into, entries) {
 module.exports = {
   Whisper,
   ChecksumError,
+  present,
+  intact,
+  unpack,
+  ended,
   supported,
   server,
   models,

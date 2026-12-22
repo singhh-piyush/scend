@@ -84,10 +84,15 @@ function updateLanguage() {
     selected() === "minicpm"
       ? tr("MiniCPM detects speech itself. This sets built-in commands.")
       : speechBlocked()
-        ? tr("Text only. Whisper can’t transcribe {language}.", {
-            language: languageNames?.of(entry.id) || entry.label,
-          })
-        : usesWhisper()
+        ? tr(
+            prefs.whisperModel === "parakeet"
+              ? "Parakeet doesn’t know {language}. Choose a Whisper model under Voice."
+              : "Text only. Whisper can’t transcribe {language}.",
+            {
+              language: languageNames?.of(entry.id) || entry.label,
+            },
+          )
+        : usesWhisper() && !prefs.whisperModel
           ? tr(
               "Needs a multilingual Whisper model. base.en understands English only.",
             )
@@ -513,7 +518,7 @@ async function checkModelSpeech() {
   localSpeech = result.speech;
   $("localState").dataset.state = localSpeech ? "ready" : "";
   $("localState").textContent = localSpeech
-    ? tr("Whisper ready")
+    ? speechReady()
     : tr("Text only · Start Whisper to use voice");
   refreshVoice();
 }
@@ -782,7 +787,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     localSpeech = result.speech;
     $("localState").dataset.state = localSpeech ? "ready" : "";
     $("localState").textContent = localSpeech
-      ? tr("Whisper ready")
+      ? speechReady()
       : tr("Text only · Start Whisper to use voice");
     if (id === "custom") {
       refreshVoice();
@@ -833,7 +838,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
       (mini
         ? tr("Live server ready · On this computer")
         : result.speech
-          ? tr("Whisper ready")
+          ? speechReady()
           : tr("Text only · Start Whisper to use voice"));
     // Read the draft after discovery so edits made during Refresh survive.
     const picked = keepModel && modelId();
@@ -887,20 +892,39 @@ async function loadProvider(login = false, detect = false, refresh = false) {
   populate(list);
   if (id === "openrouter") await checkModelSpeech();
 }
-// One-click Whisper (Windows): shown while voice needs Whisper and none
-// answers on this computer.
+const speechReady = () =>
+  tr(prefs.whisperModel === "parakeet" ? "Parakeet ready" : "Whisper ready");
+// One-click speech recognition (Windows): shown while voice needs it and none
+// answers on this computer, and later to change the model. A Whisper server
+// the person runs themselves has no choice here.
+const speechNotes = {
+  base: "Smallest download. Misses the most words.",
+  small: "Hears more than Base, but is the slowest.",
+  parakeet:
+    "Hears best and is the fastest. 25 European languages. Uses 1 GB of memory.",
+};
+const inUse = () =>
+  localSpeech && $("whisperModel").value === prefs.whisperModel;
 function whisperNote() {
-  return tr(
-    "Downloads from GitHub and Hugging Face, then runs on this computer.",
-  );
+  return inUse()
+    ? tr("In use. Runs on this computer.")
+    : tr(speechNotes[$("whisperModel").value]);
 }
+let whisperPicked = false;
+$("whisperModel").onchange = () => {
+  whisperPicked = true;
+  refreshWhisperGet();
+};
 function refreshWhisperGet() {
+  const own = prefs?.whisperModel;
+  if (own && !whisperPicked) $("whisperModel").value = own;
   $("whisperGet").hidden = !(
     prefs?.whisperSupported &&
     usesWhisper() &&
-    !speechBlocked() &&
-    !localSpeech
+    (own === "parakeet" || !speechBlocked()) &&
+    (!localSpeech || (own && !setupActive()))
   );
+  $("whisperDownload").hidden = inUse();
   if (!whisperGetting) $("whisperGetState").textContent = whisperNote();
 }
 function whisperProgress(percent) {
@@ -915,8 +939,12 @@ $("whisperDownload").onclick = async () => {
   $("whisperDownload").disabled = $("whisperModel").disabled = true;
   whisperProgress(0);
   try {
-    await scend.invoke("whisperInstall", $("whisperModel").value);
-    whisperGetting = false;
+    Object.assign(
+      prefs,
+      await scend.invoke("whisperInstall", $("whisperModel").value),
+    );
+    whisperGetting = whisperPicked = false;
+    updateLanguage();
     prefs.whisperInstalled = true;
     if (!setupActive() || !skipped) await $("rescan").onclick();
   } catch (e) {
