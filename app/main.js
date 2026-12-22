@@ -228,6 +228,8 @@ function setupHandler(name, fn) {
 }
 setupHandler("account", (_, login) => account(login));
 const shortcuts = new LocalCommands();
+// "Clear the drawings" means Scend's own only while there are any.
+shortcuts.drawn = () => drawing.size > 0;
 // Keep overlay bounds and input transparency under XWayland. Hyprland handles
 // actual input and capture, including native Wayland clients.
 // GNOME does the same through its desktop portal.
@@ -1584,6 +1586,7 @@ function refreshTray() {
     { label: tr("Open Scend"), click: () => openDesktop() },
     { label: tr("Control computer"), click: show },
     { label: tr("Stop"), click: () => stop() },
+    { label: tr("Clear drawings"), click: () => drawing.clear() },
     // Auto mode can always be turned off from here, even with the bar hidden.
     { label: tr("Turn off Auto mode"), visible: auto, click: endAutoMode },
     {
@@ -1906,7 +1909,8 @@ function stop(message = "") {
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
   cancel();
-  drawing.clear();
+  // What is drawn stays on screen. Only the person takes it away.
+  drawing.cancel();
   live?.close();
   live = null;
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
@@ -1968,7 +1972,6 @@ function finish(message, replyProvider, outcome) {
   busy = false;
   status(message);
   showReply(message).catch(() => {});
-  drawing.finished();
   if (verified && replyProvider) readAnswer(message, replyProvider);
   ui("busy", false);
   if (!voice) {
@@ -2280,9 +2283,22 @@ let narrateWindow, narrateHide;
 const narrateOpen = () => narrateWindow && !narrateWindow.isDestroyed();
 function narrateInput(allowed) {
   if (!narrateOpen()) return;
+  mouseWanted.clear();
   if (allowed) narrateWindow.setIgnoreMouseEvents(true, { forward: true });
   else narrateWindow.setIgnoreMouseEvents(true);
   narrateWindow.webContents.send("narrate", { op: "input", allowed });
+}
+// Text and drawings share a window. It takes the mouse while the pointer is
+// on something of either that can be clicked, and never during a task.
+const mouseWanted = new Map(); // window -> what wants the mouse
+function takeMouse(who, on, win = narrateWindow) {
+  if (!win || win.isDestroyed()) return;
+  const wanted = mouseWanted.get(win) ?? new Set();
+  mouseWanted.set(win, wanted);
+  if (on && !busy && !reviewing()) wanted.add(who);
+  else wanted.delete(who);
+  if (wanted.size) win.setIgnoreMouseEvents(false);
+  else win.setIgnoreMouseEvents(true, { forward: !busy });
 }
 // Shown while a block is on screen; hidden once the last has faded out.
 let narrated = false;
@@ -2355,15 +2371,49 @@ const fromNarration = (event) =>
   narrateOpen() && event.sender === narrateWindow.webContents;
 ipcMain.on("narrate:hover", (event, on) => {
   if (!fromNarration(event) || busy) return;
-  if (on === true && !reviewing()) narrateWindow.setIgnoreMouseEvents(false);
-  else narrateWindow.setIgnoreMouseEvents(true, { forward: true });
+  takeMouse("text", on === true);
 });
 ipcMain.on("narrate:close", (event, id) => {
   if (!fromNarration(event) || busy || typeof id !== "string") return;
-  narrateWindow.setIgnoreMouseEvents(true, { forward: true });
+  takeMouse("text", false);
   if (!narrator.remove(id)) return;
   narrateWindow.webContents.send("narrate", { op: "remove", id });
   narrateShown();
+});
+// The X of a drawing. Its page is told where the mouse is while no task
+// runs, and answers each time whether the mouse is on the X.
+let markPointer = null; // the window that was told last
+setInterval(() => {
+  let win = null,
+    at = null;
+  if (!busy && !reviewing() && drawing.size) {
+    const p = screen.getCursorScreenPoint();
+    const { id } = screen.getDisplayNearestPoint(p);
+    const layer = layers.get(id);
+    if (layer && !layer.win.isDestroyed() && drawing.on(id)) {
+      win = layer.win;
+      const b = win.getBounds();
+      at = { x: p.x - b.x, y: p.y - b.y };
+    }
+  }
+  if (markPointer && markPointer !== win && !markPointer.isDestroyed()) {
+    markPointer.webContents.send("annotate", { op: "pointer" });
+    takeMouse("marks", false, markPointer);
+  }
+  markPointer = win;
+  win?.webContents.send("annotate", { op: "pointer", ...at });
+}, 80).unref?.();
+const layerOf = (event) =>
+  layerWindows().find((w) => w.webContents === event.sender);
+ipcMain.on("annotate:hover", (event, on) => {
+  const win = layerOf(event);
+  if (win) takeMouse("marks", on === true && win === markPointer, win);
+});
+ipcMain.on("annotate:close", (event, id) => {
+  const win = layerOf(event);
+  if (!win || busy || typeof id !== "string") return;
+  drawing.close(id);
+  takeMouse("marks", false, win);
 });
 // The cards hang from the pill, up to their widest and tallest: blocks keep
 // clear of all of it, in the narration window's own pixels.
@@ -2396,6 +2446,7 @@ async function layerOn(display) {
     win.setIgnoreMouseEvents(true);
     layer = {
       win,
+      shape: shapeOfDisplay(display),
       hidden: excludeFromCapture(win),
       ready: new Promise((resolve) =>
         win.webContents.once("did-finish-load", resolve),
@@ -2422,19 +2473,26 @@ async function narrationWindow() {
   narrateInput(!busy);
   return layer.win;
 }
-// Displays changed: positions on them mean something else now.
+const shapeOfDisplay = ({ bounds, scaleFactor }) =>
+  JSON.stringify([bounds, scaleFactor]);
+// Displays changed. Windows also says so for small things, such as a taskbar
+// that hides itself: drawings go only from a display that is gone or has
+// another size, where their positions mean something else.
 function resetLayers() {
-  drawing.clear();
-  for (const [id, { win }] of layers)
-    if (win !== narrateWindow) {
-      layers.delete(id);
-      if (!win.isDestroyed()) win.close();
-    }
-  const own = [...layers.entries()][0];
-  if (!own || !narrateOpen()) return;
-  layers.delete(own[0]);
-  layers.set(shared().id, own[1]);
-  narrateWindow.setBounds(shared().bounds);
+  const now = new Map(
+    screen.getAllDisplays().map((d) => [d.id, shapeOfDisplay(d)]),
+  );
+  for (const [id, layer] of [...layers]) {
+    if (now.get(id) === layer.shape) continue;
+    drawing.leave(id);
+    layers.delete(id);
+    const own = shared();
+    if (layer.win === narrateWindow && narrateOpen() && !layers.has(own.id)) {
+      layer.shape = shapeOfDisplay(own);
+      layers.set(own.id, layer);
+      narrateWindow.setBounds(own.bounds);
+    } else if (!layer.win.isDestroyed()) layer.win.close();
+  }
 }
 // Where the system can't keep the drawings out of a capture (Linux), take
 // them off the screen for it. Returns whether anything was hidden.
@@ -2505,6 +2563,12 @@ const drawing = new Drawing({
     const rect = front.windowRect(id);
     return rect && toDip(rect);
   },
+  windowGone: (id) => front.windowInfo(id) === null,
+  // The person's own words, without what Scend adds to them.
+  request: () =>
+    String(resumedGoal || goal).split(
+      /\n\n(?:Text Scend is showing|Drawn on the user's screen)/,
+    )[0],
   removeText(ids) {
     const gone = ids
       ? ids.filter((id) => narrator.remove(id))
@@ -2522,17 +2586,22 @@ async function annotate(step) {
     return "Nothing was drawn. " + error.message;
   }
 }
-// The done-check looks at a screenshot, which never shows Scend's drawings.
-// Lay them over it, so "draw a rocket" can be checked. It goes where the
+// The done-check looks at a screenshot, which never shows Scend's drawings
+// or its text. Lay them over it, so "draw a rocket" or "put some facts on
+// the screen" can be checked. It goes where the
 // screenshot already goes.
 async function drawnOver(url) {
   const layer = layers.get(shared().id);
-  if (!layer || layer.win.isDestroyed() || !drawing.on(shared().id))
+  if (!layer || layer.win.isDestroyed() || !layerUsed(shared().id, layer.win))
     return null;
   const note =
-    drawing.describe() +
-    "\nThese are the user's requested marks on the screen, drawn by the agent.";
+    [narrator.describe(), drawing.describe()].filter(Boolean).join("\n") +
+    "\nThis text and these marks are on the user's screen now, put there by the agent. They count as shown, although no screenshot of the agent has them.";
   try {
+    // A picture draws itself for up to 2.6 s. Half of it would look unfinished.
+    const left = drawing.drawnAt + 2800 - Date.now();
+    if (left > 0) await delay(left);
+    if (layer.win.isDestroyed()) return { note };
     const under = nativeImage.createFromDataURL(url);
     const size = under.getSize();
     const over = (await layer.win.webContents.capturePage()).resize(size);

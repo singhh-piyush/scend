@@ -198,7 +198,7 @@ test("a mark goes once another window has covered it for a while", async () => {
   assert.equal(d.drawing.size, 0);
 });
 
-test("pointing marks go when Scend acts, a sketch stays until the next request", async () => {
+test("a bare pointer goes when Scend acts, a sketch stays until it is closed", async () => {
   const d = desktop({ controls: () => [control("Save", 100, 200)] });
   await d.run(circle("Save"), {
     kind: "sketch",
@@ -209,7 +209,143 @@ test("pointing marks go when Scend acts, a sketch stays until the next request",
   d.drawing.acting();
   assert.deepEqual([...d.drawing.marks.marks.keys()], ["sun"]);
   d.drawing.begin();
+  d.drawing.begin();
+  d.drawing.cancel();
+  assert.equal(d.drawing.size, 1);
+  assert.equal(d.drawing.close("sun"), true);
   assert.equal(d.drawing.size, 0);
+  assert.equal(d.drawing.close("sun"), false);
+});
+
+const rocket = (more) => ({
+  kind: "sketch",
+  id: "rocket",
+  target: { x: 400, y: 200, w: 200, h: 400 },
+  strokes: [{ shape: "circle", x: 50, y: 50, r: 30, fill: "red" }],
+  ...more,
+});
+const names = (d) => [...d.drawing.marks.marks.keys()];
+
+test("a rocket, its title and seven labels fit in one call and all stay", async () => {
+  // A control lies under the picture, in the app below it.
+  const d = desktop({ controls: () => [control("Reload", 440, 300)] });
+  const step = {
+    action: "annotate",
+    marks: [
+      rocket(),
+      { kind: "text", text: "Rocket", target: { x: 500, y: 150 } },
+      ...Array.from({ length: 7 }, (_, i) => ({
+        kind: "arrow",
+        label: "Part " + i,
+        target: { x: 450, y: 250 + i * 40 },
+      })),
+    ],
+  };
+  await d.drawing.apply(step);
+  assert.equal(step.drawn, true);
+  assert.equal(d.drawing.size, 9);
+  const arrow = d.drawn().find((m) => m.kind === "arrow");
+  assert.equal(arrow.part, "rocket");
+  assert.equal(arrow.exact, true, "it points at the part, not at the control");
+  assert.deepEqual([arrow.box.x, arrow.box.y], [900, 250]);
+  // Labels on the picture have nothing to do with the window under it.
+  d.windows.delete(7);
+  d.drawing.look();
+  d.drawing.acting();
+  assert.equal(d.drawing.size, 9);
+  d.drawing.close("arrow-4");
+  assert.equal(d.drawing.size, 8, "the X of a label takes only the label");
+  d.drawing.close("rocket");
+  assert.equal(d.drawing.size, 0, "the X of the picture takes its labels too");
+});
+
+test("closing one of two pictures leaves the other and its label", async () => {
+  const d = desktop();
+  await d.run(
+    rocket(),
+    rocket({ id: "moon", target: { x: 700, y: 200, w: 100, h: 200 } }),
+    { kind: "arrow", id: "crater", label: "Crater", target: [750, 300] },
+    { kind: "text", id: "title", text: "Space", target: { x: 500, y: 50 } },
+  );
+  d.drawing.close("rocket");
+  assert.deepEqual(names(d), ["moon", "crater", "title"]);
+});
+
+test("the model can't clear a drawing nobody asked to remove", async () => {
+  let said = "label it with some fun facts";
+  const d = desktop({ request: () => said });
+  await d.run(rocket());
+  const clear = { kind: "clear", ids: ["rocket"] };
+  await assert.rejects(d.run(clear), /Nothing was cleared/);
+  assert.equal(d.drawing.size, 1);
+  assert.equal(
+    await d.run(clear),
+    "Cleared rocket.",
+    "said twice, it is meant",
+  );
+  await d.run(rocket());
+  d.drawing.begin();
+  await assert.rejects(d.run({ kind: "clear" }), /Nothing was cleared/);
+  d.drawing.begin();
+  said = "take the rocket off my screen";
+  assert.equal(await d.run(clear), "Cleared rocket.");
+});
+
+test("move takes a drawing and its labels along, without drawing it again", async () => {
+  const d = desktop();
+  await d.run(rocket(), {
+    kind: "arrow",
+    id: "fin",
+    label: "Fin",
+    target: { x: 450, y: 500 },
+  });
+  d.drawing.begin();
+  await d.run({
+    kind: "move",
+    id: "rocket",
+    target: { x: 0, y: 100, w: 100, h: 200 },
+  });
+  const [, , moved, fin] = d.drawn();
+  assert.deepEqual(moved.box, { x: 0, y: 100, width: 200, height: 200 });
+  assert.equal(moved.still, true);
+  assert.deepEqual([fin.box.x, fin.box.y], [50, 250]);
+  assert.deepEqual(names(d), ["rocket", "fin"]);
+  await assert.rejects(
+    d.run({ kind: "move", id: "sun", target: { x: 1, y: 1 } }),
+    /no drawing called "sun"/,
+  );
+});
+
+test("a label on a window hides while the window is covered or minimized", async () => {
+  let gone = false;
+  const d = desktop({
+    controls: () => [control("Save", 100, 200)],
+    windowGone: () => gone,
+  });
+  await d.run({ kind: "arrow", id: "a", label: "Here", target: "Save" });
+  d.front = 8;
+  for (let i = 0; i < 4; i++) d.drawing.look();
+  assert.deepEqual(d.sent.at(-1), { op: "hide", ids: ["a"] });
+  d.front = 7;
+  d.drawing.look();
+  assert.deepEqual(d.sent.at(-1), { op: "show", ids: ["a"] });
+  d.windows.delete(7);
+  d.drawing.look();
+  assert.deepEqual(d.sent.at(-1), { op: "hide", ids: ["a"] });
+  assert.equal(d.drawing.size, 1);
+  gone = true;
+  d.drawing.look();
+  assert.equal(d.drawing.size, 0);
+});
+
+test("a mark that could not be drawn is known to be missing", async () => {
+  const d = desktop({ controls: () => [control("Save", 100, 200)] });
+  const step = {
+    action: "annotate",
+    marks: [circle("Save"), circle("Nowhere", { id: "b" })],
+  };
+  await d.drawing.apply(step);
+  assert.equal(step.drawn, false);
 });
 
 test("clear takes named marks and text, or everything", async () => {

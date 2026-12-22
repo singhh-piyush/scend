@@ -451,3 +451,57 @@ test("the reviewer and the log learn about keys that can remove work", (t) => {
   });
   assert.deepEqual(store.unknown(state.id)[0].pressed, ["escape"]);
 });
+
+const rocket = {
+  kind: "sketch",
+  strokes: [{ shape: "circle", x: 50, y: 50, r: 9 }],
+};
+test("a drawing that finishes the request ends the task, with no second look", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(t, store, [
+    call("annotate", { marks: [rocket], done: true, say: "Here it is." }),
+    text("Never asked for."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = true;
+    return "drawn";
+  };
+  await f.client.ask("draw a rocket");
+  assert.deepEqual(f.errors, []);
+  assert.deepEqual(f.done, [{ message: "Here it is.", outcome: undefined }]);
+  assert.deepEqual(f.seen, { main: 1, judge: 0 });
+  assert.equal(store.resumable(), null);
+  assert.equal(f.client.history.at(-1).content, "Here it is.");
+});
+
+test("a mark that is missing goes back to the model, and to the reviewer", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["A rocket"] }),
+    call("annotate", { marks: [rocket], done: true }),
+    text("Drawn."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = false;
+    return "not drawn";
+  };
+  f.judge.push({ met: true, evidence: "rocket visible" });
+  await f.client.ask("draw a rocket");
+  assert.deepEqual(f.seen, { main: 3, judge: 1 });
+  assert.equal(f.done.length, 1);
+});
+
+test("a drawing after work in an app still gets the full check", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Paint is open and labelled"] }),
+    call("desktop", { steps: [{ action: "open", text: "notepad" }] }),
+    call("annotate", { marks: [rocket], done: true }),
+    text("Labelled."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = true;
+    return "ok";
+  };
+  f.judge.push({ met: true, evidence: "both visible" });
+  await f.client.ask("open notepad and draw on it");
+  assert.deepEqual(f.seen, { main: 4, judge: 1 });
+});

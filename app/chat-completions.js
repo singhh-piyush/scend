@@ -11,6 +11,7 @@ const persistence = require("./persistence");
 const {
   readOnly,
   pointing,
+  onlyShown,
   reviewView,
   stepName,
   asks,
@@ -165,7 +166,9 @@ class ChatCompletions {
       if (!dialogue) timing.newTask();
       let steps = 0,
         // Single inputs, not calls: one call can hold many.
-        inputs = 0;
+        inputs = 0,
+        // Whether the last drawing is on screen in full.
+        drawn = true;
       // The done-contract, todo list and resume snapshot of this task.
       const resume = dialogue ? null : this.persist?.takeResume?.(text);
       const state =
@@ -297,6 +300,7 @@ class ChatCompletions {
             if (
               state &&
               !asks(message.content) &&
+              !onlyShown(state, inputs, drawn) &&
               (state.contract.length || state.resumed
                 ? state.steps
                 : inputs > 1)
@@ -471,6 +475,29 @@ class ChatCompletions {
             this.persist?.store?.event(state?.id, "action_done", { key });
             if (state) this.persist?.store?.save(state);
             results.set(calls[n].id, result || "Executed");
+            const mark = batch[0]?.action === "annotate" ? batch[0] : null;
+            if (mark) drawn = mark.drawn !== false;
+            // The model said these marks finish the request, and they are all
+            // up. Asking it again would only have it draw them once more.
+            if (
+              state &&
+              mark?.done &&
+              mark.drawn &&
+              n === batches.length - 1 &&
+              onlyShown(state, inputs, true)
+            ) {
+              const answer = mark.say || (this.tr?.("Done") ?? "Done");
+              state.status = "done";
+              this.history = [
+                ...this.history,
+                { role: "user", content: text || "Previous spoken request" },
+                { role: "assistant", content: answer },
+              ].slice(-8);
+              timing.note({ tool: calls[n].function?.name, ran });
+              timing.end({ answer: true });
+              this.done(answer, true);
+              return;
+            }
             // A client that can't tell gets a new screen after every call.
             if (this.needsScreen?.() ?? true) break;
           }
