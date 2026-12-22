@@ -474,7 +474,7 @@ function barMotion(bar, send) {
         [
           { opacity: 1, strokeDasharray: "0 200", strokeDashoffset: 0 },
           { opacity: 1, strokeDasharray: "26 200", strokeDashoffset: -37 },
-          { opacity: 0, strokeDasharray: "0 200", strokeDashoffset: -100 },
+          { opacity: 1, strokeDasharray: "0 200", strokeDashoffset: -100 },
         ],
         { duration: 1000, delay: 120, easing: "ease-in-out" },
       );

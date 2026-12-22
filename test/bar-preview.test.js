@@ -213,6 +213,9 @@ test("the microphone reports real audio readiness and stops on an invalid frame"
   assert.equal(elements.get("state").textContent, "Starting mic…");
   processor().port.onmessage({ data: new ArrayBuffer(960) });
   assert.equal(elements.get("state").textContent, "Listening");
+  // Lines that move take the place of the word, which stays for readers.
+  assert.equal(elements.get("lines").hidden, false);
+  assert(elements.get("state").classList.contains("unseen"));
   processor().port.onmessage({ data: new ArrayBuffer(2) });
   assert.deepEqual(sent.at(-1), ["stop", "microphone"]);
 });

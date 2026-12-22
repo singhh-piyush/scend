@@ -4,7 +4,7 @@
 
 - The app window has a new look. A sidebar holds Home, a search for any setting, and six short sections: Model, Voice, Control, Look, Instructions and App. Rarely used settings wait behind More, and most hints open when you click a name.
 - Settings apply as you change them. Only a new connection waits for a button, **Use this connection**, because it decides who gets your screenshots.
-- Home has slow black and white water, and screens move smoothly into each other. On Windows, a task you send from the app glides up into the pill. All of it follows the system's reduced motion setting.
+- Home has slow black and white water, and screens move smoothly into each other. When you send a task from the app, its window closes and the pill pops up with a light that runs once round its edge. All of it follows the system's reduced motion setting.
 - Auto mode is marked in red in the sidebar, on Home and next to Approvals.
 - The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
 - Text on screen arrives as a small ball that stretches into its background while the words rise out of it, and leaves the same way. The background is only as wide as the longest line.
@@ -14,6 +14,8 @@
 - The X on a piece of text always closes it. The click could reach the app underneath instead.
 - Text Scend puts on screen stays until you close it or ask for it to go. Only its answer under the bar goes by itself.
 - The bar says "Drawing" or "Working" only while the model writes that step or Scend does it, and "Thinking" the rest of the time. Your own gateway now streams its replies where it can, so this works there too.
+- Each state in the bar has its own sign: a pen that writes while Scend draws, a row of lines that follows your voice while it listens, and a circle and tick when it is done. A clear wave of light runs through the word while a task runs.
+- An approval opens without squashing its words: they fade, the empty pill widens and unrolls, and the new words come line by line.
 - The bar no longer shows an "Auto" tag. Auto mode is marked in the app window instead.
 - The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
 - Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.

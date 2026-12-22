@@ -89,8 +89,8 @@ body.shown #card {
 /* The words come line by line as the card unrolls past them, and all go at
    once before it closes. */
 #row,
-main > *,
-footer {
+#content main > *,
+#content footer {
   opacity: 0;
   transition: opacity 100ms ease-out;
 }
@@ -116,6 +116,27 @@ body.words :is(#row, main > *, footer) {
 }
 footer {
   --line-no: 5;
+}
+/* A card that grows up shows its lower lines first. */
+.up {
+  & footer {
+    --line-no: 0;
+  }
+  & :is(#note, #more) {
+    --line-no: 1;
+  }
+  & :is(#reason, #preview) {
+    --line-no: 2;
+  }
+  & #action {
+    --line-no: 3;
+  }
+  & #title {
+    --line-no: 4;
+  }
+  & #row {
+    --line-no: 5;
+  }
 }
 @keyframes rise {
   from {

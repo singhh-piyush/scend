@@ -134,19 +134,22 @@ async function run() {
         return Number(s.opacity) > 0.9;
       };
       return JSON.stringify([bar.dataset.state, bar.classList.contains("visible"),
-        ["svg:first-child", ".voice", ".tick", ".dot"].filter(seen)]);
+        ["svg:first-child", ".pen", ".hears", ".voice", ".tick", ".dot"].filter(seen)]);
     })()`);
   const signs = {
     "svg:first-child": "the wave",
-    ".voice": "level bars",
+    ".pen": "the pen",
+    ".hears": "the microphone",
+    ".voice": "speaking bars",
     ".tick": "a tick",
     ".dot": "a dot",
   };
   const states = [
     ["done", 'finished({state:"Finished"});', ".tick"],
-    ["listening", 'outcome="";voice=audioReady=true;', ".voice"],
+    ["listening", 'outcome="";voice=audioReady=true;', ".hears"],
     ["paused", "voice=audioReady=false;paused=true;", ".dot"],
     ["thinking", "paused=false;busy=true;", "svg:first-child"],
+    ["drawing", 'progress={action:"annotate"};', ".pen"],
   ];
   for (const [state, set, want] of states) {
     // A task that ends in an answer skips the tick, so ask the bar for it.
@@ -162,7 +165,7 @@ async function run() {
     );
   }
   // With nothing running, the pill is a box to type in: no Stop.
-  await inBar('busy=false;outcome="";focusInput()');
+  await inBar('busy=false;progress=null;outcome="";focusInput()');
   await wait(900);
   const [resting] = JSON.parse(await sign());
   await picture("bar-input");
