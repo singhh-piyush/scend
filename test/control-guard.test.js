@@ -426,6 +426,10 @@ test("a terminal command asks in Auto mode, whatever the model calls it", async 
     ["notepad.exe", { action: "type", text: "cmd /c dir\n" }, false],
     ["notepad.exe", { action: "press", text: "enter" }, false],
     [null, { action: "press", text: "enter" }, false],
+    // It pastes there, and a pasted line break runs the line.
+    ["pwsh.exe", { action: "right_click", x: 500, y: 500 }, true],
+    ["Code.exe", { action: "right_click", x: 500, y: 500 }, false],
+    ["notepad.exe", { action: "right_click", x: 500, y: 500 }, false],
   ]) {
     const name = app + " " + JSON.stringify(step);
     let kind;
@@ -444,6 +448,40 @@ test("a terminal command asks in Auto mode, whatever the model calls it", async 
     assert.equal(events.includes("ask"), ask, name);
     if (ask) assert.ok(kind, name);
   }
+});
+test("a command typed after the screenshot is shown, and one yes runs it", async () => {
+  for (const after of ["typed", "other"]) {
+    let shown;
+    const screen = ["empty", "typed"];
+    const { guard, events } = setup({
+      reviewMode: () => "auto",
+      screen,
+      allow: ({ frame }) => {
+        shown = frame;
+        screen[0] = after;
+        screen.length = 1;
+        return true;
+      },
+    });
+    guard.front = () => ({ id: "WindowsTerminal.exe" });
+    await guard.observe("empty");
+    const sent = guard.before({ action: "press", text: "enter" }, noop);
+    if (after === "typed") await sent;
+    else await assert.rejects(sent, /target changed on screen/);
+    assert.equal(shown, "typed");
+    assert.equal(events.filter((e) => e === "ask").length, 1);
+  }
+});
+test("a right-click counts for the window it lands in", async () => {
+  const { guard, events } = setup({ reviewMode: () => "auto", allow: false });
+  guard.front = () => ({ id: "notepad.exe" });
+  guard.under = () => ({ id: "WindowsTerminal.exe" });
+  await guard.observe("before");
+  await assert.rejects(
+    guard.before({ action: "right_click", x: 500, y: 500 }, noop),
+    /cancelled/,
+  );
+  assert.ok(events.includes("ask"));
 });
 test("reducing model prompts never waives sensitive workflow approvals", async () => {
   for (const step of [

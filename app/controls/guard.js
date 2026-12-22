@@ -105,6 +105,8 @@ class Guard {
     // Whether a stroke shows in two screenshots, where those leave the agent
     // cursor out by themselves.
     strokeDrawn = () => false,
+    // The app at a step's place, when known.
+    under = () => undefined,
   }) {
     Object.assign(this, {
       windowArea,
@@ -123,6 +125,7 @@ class Guard {
       reviewMode,
       active,
       front,
+      under,
       diagnostic,
     });
     this.reset();
@@ -460,8 +463,11 @@ class Guard {
     }
     const level = this.level;
     const command =
-      ["press", "type"].includes(step.action) &&
-      runsCommand(step, this.front());
+      ["press", "type", "right_click"].includes(step.action) &&
+      runsCommand(
+        step,
+        (step.action === "right_click" && this.under(step)) || this.front(),
+      );
     const review =
       command ||
       needsReview(step) ||
@@ -516,6 +522,16 @@ class Guard {
         area = await this.keyboardArea(keyboard, check, signal);
         signal.throwIfAborted();
         frame = await this.read();
+        signal.throwIfAborted();
+        if (!frame) stale("Paused · No screen image. Check screen sharing.");
+        await check();
+      } else if (command && ["press", "type"].includes(step.action)) {
+        // A terminal names no field. The command was often typed after the
+        // model's screenshot, so show the line as it stands now. The check
+        // after the answer then compares with what the person saw.
+        frame =
+          (await this.steady(step, this.windowArea() || undefined)) ??
+          (await this.read());
         signal.throwIfAborted();
         if (!frame) stale("Paused · No screen image. Check screen sharing.");
         await check();

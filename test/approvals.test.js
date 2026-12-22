@@ -53,6 +53,8 @@ test("a native call that can run a terminal command is found in any app referenc
   assert.equal(runs("hotkey", { pid: 1, keys: ["ctrl", "v"] }), true);
   assert.equal(runs("type_text", { pid: 1, text: "dir\n" }), true);
   assert.equal(runs("type_text", { pid: 1, text: "dir" }), false);
+  assert.equal(runs("right_click", { pid: 1 }), true);
+  assert.equal(runs("right_click", { pid: 2 }), false);
   assert.equal(runs("press_key", { pid: 2, key: "enter" }), false);
   assert.equal(runs("press_key", { pid: 9, key: "enter" }), false);
   const steps = [

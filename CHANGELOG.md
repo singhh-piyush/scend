@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Scend asks before it runs a command in a terminal, in Auto mode too. The card opens before Enter, a paste or a typed line break in Command Prompt, PowerShell, Windows Terminal and similar apps. Code editors such as VS Code count too, because their built-in terminal can't be told apart from a file.
+- Scend asks before it runs a command in a terminal, in Auto mode too. The card opens before Enter, a paste or a typed line break in Command Prompt, PowerShell, Windows Terminal and similar apps. Code editors such as VS Code count too, because their built-in terminal can't be told apart from a file. A right-click in a terminal asks too, since it can paste.
+- Scend can run a terminal command you ask for. It types the command, and the card shows the terminal and asks before it runs. Its own instructions told it never to run one, so it left the typing to you.
+- Scend points at one thing with an arrow alone. A frame is for a paragraph, a row or an area, or when you ask for one.
 - Choose how much the model thinks before each step, in Settings > Model > More > **Reasoning**. It shows only the levels the model takes, and each model keeps its own. Automatic works as before: low on ChatGPT, the model's own default elsewhere. The final check of a result is not affected. Less thinking shortens each reply but can cause more mistakes, so a task may not end sooner.
 - Scend types a full path into an Open or Save window. The list of suggestions Windows opens there stopped it partway and ended the task. If typing does stop because another window came up, the model hears how much was typed and can go on.
 - An address typed in Chrome, Edge or another browser opens as it was typed. The browser could complete it with a page from its history, so www.youtube.com opened a video watched before. Scend now deletes what the browser added before it presses Enter. If the browser still ends up somewhere else, the model is told to check the page. Windows only.
