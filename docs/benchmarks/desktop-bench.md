@@ -17,6 +17,12 @@ Before a run, quit Scend and close Calculator, Notepad and Paint. Don't touch th
 - Closes the Notepad tabs a task left, with "Don't save", so they don't come back in later runs. It closes a tab only if its text is empty, matches a bench file, or holds only words from the request or that file. Your own notes stay.
 - Saves one JSONL file to `captures/bench/`: a row per task and a summary row.
 
+## Reasoning level
+
+`--reasoning none|low|medium|high|max` sets how much the model thinks before each step, on ChatGPT, OpenRouter and custom gateways that take `reasoning_effort`. Leave it out for today's default: low on ChatGPT, the model's own default elsewhere. The final review keeps its own level, so less thinking is still checked the same way. A model that refuses the level ends the task as a provider failure. Codex doesn't list `none`, but GPT-6.1 Terra accepted it on 22 December 2026.
+
+Each row has `requests`, `output` and `thinking` tokens. Compare levels on the same commit and at about the same hour, and run each task several times.
+
 ## Checks
 
 | Task                                                              | Passes when                                                                          |

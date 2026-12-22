@@ -272,6 +272,11 @@ class Subscription {
     // Recheck the live account catalog before requesting higher usage.
     this.tier = model.tiers.find((t) => t.id === this.speed)?.id;
     if (this.tier && !this.pause) this.speech.pauseBlocks = 13;
+    // A level the model no longer lists goes back to automatic. The bench may
+    // try one that Codex doesn't list.
+    this.effort =
+      this.benchEffort ||
+      (model.levels.includes(this.reasoning) ? this.reasoning : "low");
     this.selected?.(model.id);
     this.modelId = model.id;
     // Dynamic tools are fixed at thread creation.
@@ -400,7 +405,7 @@ class Subscription {
       ({ turn } = await this.server.request("turn/start", {
         threadId: this.threadId,
         input,
-        effort: "low",
+        effort: this.effort,
         ...(this.tier ? { serviceTierForTurn: this.tier } : {}),
       }));
     } finally {
@@ -475,6 +480,7 @@ class Subscription {
           { type: "image", url },
           { type: "text", text: prompt, text_elements: [] },
         ],
+        // Not the chosen level, so less thinking is checked the same way.
         effort: "low",
         outputSchema: strict(schema),
         ...(this.tier ? { serviceTierForTurn: this.tier } : {}),

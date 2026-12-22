@@ -377,6 +377,9 @@ class ChatCompletions {
                           function: fn,
                         })),
                     ...this.options?.(),
+                    // Not in the review, so less thinking is checked the
+                    // same way.
+                    ...this.effort?.(),
                   }),
                 }),
               )
@@ -424,7 +427,11 @@ class ChatCompletions {
                   label +
                     " returned " +
                     res.status +
-                    ". Check model availability.",
+                    (this.reasoning &&
+                    !this.replied &&
+                    noStream.includes(status)
+                      ? ". Set Reasoning to Automatic and try again."
+                      : ". Check model availability."),
               );
             }
             try {
@@ -443,6 +450,8 @@ class ChatCompletions {
                         in: usage?.prompt_tokens,
                         cached: usage?.prompt_tokens_details?.cached_tokens,
                         out: usage?.completion_tokens,
+                        thinking:
+                          usage?.completion_tokens_details?.reasoning_tokens,
                       },
                     });
                     if (state && usage) state.tokens += spend(usage) || sent;

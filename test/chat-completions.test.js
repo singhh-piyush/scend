@@ -872,3 +872,92 @@ test("a streamed Fireworks reply keeps every call, its token counts and its time
     }
   }
 });
+
+test("a chosen reasoning level goes with every step, but not with the review", async () => {
+  const { CustomGateway } = require("../app/vercel");
+  const { RouterText } = require("../app/openrouter");
+  for (const [Provider, reasoning, field] of [
+    [CustomGateway, undefined, {}],
+    [CustomGateway, "none", { reasoning_effort: "none" }],
+    [RouterText, "high", { reasoning: { effort: "high" } }],
+  ]) {
+    const sent = [];
+    const script = [
+      { name: "plan", arguments: '{"conditions":["Clicked"]}' },
+      {
+        name: "desktop",
+        arguments: '{"steps":[{"action":"click","x":500,"y":500}]}',
+      },
+    ];
+    const client = new Provider(
+      "k",
+      {
+        baseUrl: "http://127.0.0.1:8081/v1",
+        model: "m",
+        preferences: "",
+        reasoning,
+        persist: { store: null, takeResume: () => null },
+        arm() {},
+        cancel() {},
+        status() {},
+        frame: async () => "data:image/jpeg;base64,AA==",
+        act: async () => "Applied",
+        done() {},
+        error: assert.fail,
+      },
+      async (_, options) => {
+        const body = JSON.parse(options.body);
+        sent.push(body);
+        const next = body.tools && script.shift();
+        const message = next
+          ? {
+              role: "assistant",
+              tool_calls: [
+                { id: "c" + sent.length, type: "function", function: next },
+              ],
+            }
+          : {
+              role: "assistant",
+              content: body.tools
+                ? "Clicked."
+                : '{"verdicts":[{"met":true,"evidence":"seen"}]}',
+            };
+        return Response.json({ choices: [{ message }] });
+      },
+    );
+    await client.ask("Click the button");
+    client.close();
+    const level = ({ reasoning, reasoning_effort }) =>
+      JSON.parse(JSON.stringify({ reasoning, reasoning_effort }));
+    const steps = sent.filter((b) => b.tools),
+      reviews = sent.filter((b) => !b.tools);
+    assert.ok(steps.length >= 2);
+    assert.equal(reviews.length, 1);
+    for (const body of steps) assert.deepEqual(level(body), field);
+    assert.deepEqual(level(reviews[0]), {});
+  }
+});
+
+test("a gateway that refuses the reasoning level says which setting to change", async () => {
+  const { CustomGateway } = require("../app/vercel");
+  const errors = [];
+  const client = new CustomGateway(
+    "k",
+    {
+      baseUrl: "http://127.0.0.1:8081/v1",
+      model: "m",
+      preferences: "",
+      reasoning: "low",
+      arm() {},
+      cancel() {},
+      status() {},
+      frame: async () => "data:image/jpeg;base64,AA==",
+      act: assert.fail,
+      done: assert.fail,
+      error: (e) => errors.push(e),
+    },
+    async () => new Response("{}", { status: 400 }),
+  );
+  await client.ask("hello");
+  assert.match(errors[0], /Set Reasoning to Automatic/);
+});

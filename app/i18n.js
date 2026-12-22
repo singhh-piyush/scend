@@ -659,6 +659,11 @@ const korean = {
   "Context window": "컨텍스트 크기",
   "How much of a task the model rereads each step. More can cost more.":
     "모델이 단계마다 다시 읽는 작업 내용의 양입니다. 크면 비용이 늘 수 있습니다.",
+  Reasoning: "추론",
+  "How much the model thinks before each step. Less is faster.":
+    "단계마다 모델이 생각하는 정도입니다. 적을수록 빠릅니다.",
+  Medium: "중간",
+  Off: "끔",
   "Scend couldn’t check the result.": "Scend가 결과를 확인하지 못했습니다.",
   "Task logs": "작업 기록",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
@@ -842,8 +847,8 @@ const korean = {
   "Ask for risky actions": "위험한 작업만 확인",
   "Not available on Linux yet": "Linux에서는 아직 사용할 수 없습니다",
   "Don’t ask (Auto mode)": "묻지 않음 (자동 모드)",
-  "Auto mode: Scend clicks, types and sends without asking.":
-    "자동 모드: Scend가 묻지 않고 클릭, 입력, 전송합니다.",
+  "Auto mode: Scend clicks, types and sends without asking. Terminal commands still ask.":
+    "자동 모드: Scend가 묻지 않고 클릭, 입력, 전송합니다. 터미널 명령은 계속 묻습니다.",
   "Auto mode": "자동 모드",
   Auto: "자동",
   "Turn off Auto mode": "자동 모드 끄기",
@@ -1560,6 +1565,11 @@ const simplifiedChinese = {
   "Context window": "上下文大小",
   "How much of a task the model rereads each step. More can cost more.":
     "模型每一步重新读取的任务内容量。越大，费用可能越高。",
+  Reasoning: "推理",
+  "How much the model thinks before each step. Less is faster.":
+    "模型每一步之前思考的程度。越少越快。",
+  Medium: "中",
+  Off: "关闭",
   "Scend couldn’t check the result.": "Scend 未能检查结果。",
   "Task logs": "任务日志",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
@@ -1712,8 +1722,8 @@ const simplifiedChinese = {
   "Ask for risky actions": "仅询问有风险的操作",
   "Not available on Linux yet": "Linux 暂不可用",
   "Don’t ask (Auto mode)": "不询问（自动模式）",
-  "Auto mode: Scend clicks, types and sends without asking.":
-    "自动模式：Scend 会直接点击、输入和发送，不再询问。",
+  "Auto mode: Scend clicks, types and sends without asking. Terminal commands still ask.":
+    "自动模式：Scend 会直接点击、输入和发送，不再询问。终端命令仍会询问。",
   "Auto mode": "自动模式",
   Auto: "自动",
   "Turn off Auto mode": "关闭自动模式",
@@ -2432,6 +2442,11 @@ const traditionalChinese = {
   "Context window": "上下文大小",
   "How much of a task the model rereads each step. More can cost more.":
     "模型每一步重新讀取的任務內容量。越大，費用可能越高。",
+  Reasoning: "推理",
+  "How much the model thinks before each step. Less is faster.":
+    "模型每一步之前思考的程度。越少越快。",
+  Medium: "中",
+  Off: "關閉",
   "Scend couldn’t check the result.": "Scend 未能檢查結果。",
   "Task logs": "任務日誌",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
@@ -2585,8 +2600,8 @@ const traditionalChinese = {
   "Ask for risky actions": "僅詢問有風險的操作",
   "Not available on Linux yet": "Linux 暫不可用",
   "Don’t ask (Auto mode)": "不詢問（自動模式）",
-  "Auto mode: Scend clicks, types and sends without asking.":
-    "自動模式：Scend 會直接點擊、輸入和傳送，不再詢問。",
+  "Auto mode: Scend clicks, types and sends without asking. Terminal commands still ask.":
+    "自動模式：Scend 會直接點擊、輸入和傳送，不再詢問。終端機命令仍會詢問。",
   "Auto mode": "自動模式",
   Auto: "自動",
   "Turn off Auto mode": "關閉自動模式",

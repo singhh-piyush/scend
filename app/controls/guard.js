@@ -1,4 +1,4 @@
-const { cost } = require("./cost");
+const { cost, runsCommand } = require("./cost");
 const { asks, approvalLevel } = require("../approvals");
 const { frontApp } = require("./front");
 const { setTimeout: wait } = require("node:timers/promises");
@@ -89,6 +89,7 @@ class Guard {
     delay = wait,
     reviewMode = () => "everything",
     active = () => undefined,
+    front = frontApp,
     diagnostic = () => {},
     windowArea = () => null,
     // The area around a click without the agent cursor, or null where that
@@ -121,6 +122,7 @@ class Guard {
       delay,
       reviewMode,
       active,
+      front,
       diagnostic,
     });
     this.reset();
@@ -457,7 +459,11 @@ class Guard {
         throw Error("Paused · That action had no visible effect.");
     }
     const level = this.level;
+    const command =
+      ["press", "type"].includes(step.action) &&
+      runsCommand(step, this.front());
     const review =
+      command ||
       needsReview(step) ||
       (level === "risky" &&
         step.action === "press" &&
@@ -488,20 +494,21 @@ class Guard {
     let area,
       reviewed = false;
     const kind =
-      review && (requireReview || level !== "auto")
+      review && (command || requireReview || level !== "auto")
         ? cost(step, {
             item,
-            app: ["press", "type"].includes(step.action) ? frontApp() : null,
+            app: ["press", "type"].includes(step.action) ? this.front() : null,
             field: keyboard,
           }) ||
           ((click && (!item?.name || step.action === "right_click")) ||
           ["drag", "copy_region"].includes(step.action)
             ? "unknown"
-            : null)
+            : null) ||
+          (command ? "run" : null)
         : null;
     if (
       review &&
-      (requireReview || this.asks(step, item, kind, { recovery }))
+      (requireReview || this.asks(step, item, kind, { command, recovery }))
     ) {
       if (keyboard) {
         // A previous click or shortcut can leave an older screen in the

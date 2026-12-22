@@ -1,7 +1,7 @@
 const { languageCode } = require("./languages");
 const { localModel, studioId } = require("./local-services");
 const { normalizeBaseUrl } = require("./gateway-url");
-const { saveLimits } = require("./limits");
+const { saveLimits, saveReasoning, reasoningChoices } = require("./limits");
 const { questionLevel } = require("./question");
 const { levels: reviewModes, availableLevel } = require("./approvals");
 const names = {
@@ -175,7 +175,13 @@ function validModel(id, model) {
 }
 // Saving Access or Advanced from the overview never needs a provider
 // lookup, and must not replace the model, credentials or voice consent.
-function saveOptions(config, prefs, id, platform = process.platform) {
+function saveOptions(
+  config,
+  prefs,
+  id,
+  platform = process.platform,
+  env = process.env,
+) {
   const next = {
     ...config,
     slow: !!prefs.slow,
@@ -190,6 +196,12 @@ function saveOptions(config, prefs, id, platform = process.platform) {
     ),
   };
   saveLimits(next, prefs);
+  saveReasoning(
+    next,
+    prefs.reasoning,
+    id,
+    prefs.model ?? modelSettings(config, env)[id],
+  );
   if (!id) {
     if (next.reviewMode === "auto") next.reviewMode = "risky";
     return next;
@@ -225,7 +237,7 @@ function saveConfig(
     (id !== config.provider ||
       (id === "custom" && customRoot !== config.customBaseUrl));
   const next = {
-    ...saveOptions(config, prefs, id, platform),
+    ...saveOptions(config, prefs, id, platform, env),
     provider: id,
     models: { ...config.models, [id]: model },
     localVoice:
@@ -321,6 +333,12 @@ function usableModel(id) {
 function supports(values, kind) {
   return Array.isArray(values) && values.includes(kind);
 }
+// The reasoning levels a model lists, as Settings offers them. Fewer than two
+// is no choice.
+function levels(listed) {
+  const found = reasoningChoices.filter((level) => supports(listed, level));
+  return found.length > 1 ? found : [];
+}
 function codexModels(data) {
   return (Array.isArray(data) ? data : [])
     .filter(
@@ -336,6 +354,11 @@ function codexModels(data) {
       tiers: (Array.isArray(m.serviceTiers) ? m.serviceTiers : [])
         .filter((t) => ["priority", "ultrafast"].includes(t?.id))
         .map((t) => ({ id: t.id, name: t.name })),
+      levels: levels(
+        Array.isArray(m.supportedReasoningEfforts)
+          ? m.supportedReasoningEfforts.map((e) => e?.reasoningEffort)
+          : [],
+      ),
     }))
     .sort(
       (a, b) =>
@@ -356,6 +379,7 @@ function routerModels(data) {
     .map((m) => ({
       id: m.id,
       audio: m.architecture.input_modalities.includes("audio"),
+      levels: levels(m.reasoning?.supported_efforts),
     }))
     .sort(
       (a, b) => Number(b.audio) - Number(a.audio) || a.id.localeCompare(b.id),

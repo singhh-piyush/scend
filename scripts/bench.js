@@ -68,7 +68,7 @@ function install({ app, names, controls, code, stages, delayed }) {
   window.reorder = () => show(app, stages[0].slice(1).reverse());
   show(app, stages ? stages[0].slice(1) : names);
 }
-async function run(win, t, provider, model, key) {
+async function run(win, t, provider, model, key, reasoning) {
   const started = performance.now(),
     code = String(randomInt(10000, 100000)),
     web = win.webContents;
@@ -103,6 +103,7 @@ async function run(win, t, provider, model, key) {
       .filter(Boolean)
       .join("\n");
   };
+  const wrote = { requests: 0, output: 0, thinking: 0 };
   let count = 0,
     firstMs,
     client,
@@ -252,6 +253,15 @@ async function run(win, t, provider, model, key) {
         {
           provider,
           model,
+          ...(reasoning && { reasoning, benchEffort: reasoning }),
+          usage: (u) => {
+            wrote.requests++;
+            wrote.output += u?.outputTokens ?? u?.completion_tokens ?? 0;
+            wrote.thinking +=
+              u?.reasoningOutputTokens ??
+              u?.completion_tokens_details?.reasoning_tokens ??
+              0;
+          },
           preferences:
             "Use only screen coordinates. No external actions. Continue through the original request, checking each new screenshot before the next action. Do not stop after the first change. Use visible controls, and report a result only when verified.",
           frame,
@@ -282,6 +292,7 @@ async function run(win, t, provider, model, key) {
       id: t.id,
       outcome,
       frames,
+      ...wrote,
       firstMs,
       elapsedMs: elapsed(),
       missed,
@@ -305,6 +316,7 @@ async function benchmark(
   key = provider && readKey(provider, {}, null),
   limit = 50,
   stress = false,
+  reasoning,
 ) {
   if (
     provider &&
@@ -326,7 +338,7 @@ async function benchmark(
   try {
     await win.loadURL("data:text/html," + encodeURIComponent(page));
     for (const task of (stress ? challenges() : cases()).slice(0, limit)) {
-      const row = await run(win, task, provider, model, key);
+      const row = await run(win, task, provider, model, key, reasoning);
       console.log(JSON.stringify(row));
       rows.push(row);
     }
@@ -336,6 +348,7 @@ async function benchmark(
       arch: process.arch,
       provider: provider || "fixture-only",
       model,
+      reasoning,
       passed,
       total: rows.length,
     };
@@ -353,6 +366,10 @@ if (path.basename(process.argv[1]) === "bench.js")
       console.log("Starting isolated task fixtures");
       const args = process.argv.slice(2);
       const stress = args.includes("--stress");
+      // --reasoning=low: how much the model thinks before each step.
+      const reasoning = args
+        .find((arg) => arg.startsWith("--reasoning="))
+        ?.split("=")[1];
       const [provider, model, n] = args.filter((arg) => !arg.startsWith("--"));
       const result = await benchmark(
         provider,
@@ -360,6 +377,7 @@ if (path.basename(process.argv[1]) === "bench.js")
         undefined,
         Number(n || 50),
         stress,
+        reasoning,
       );
       app.exit(result.passed === result.total ? 0 : 1);
     })

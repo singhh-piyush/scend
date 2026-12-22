@@ -63,7 +63,7 @@ function summaries() {
   );
   $("homeReview").dataset.tip = tr(
     prefs.reviewMode === "auto"
-      ? "Auto mode: Scend clicks, types and sends without asking."
+      ? "Auto mode: Scend clicks, types and sends without asking. Terminal commands still ask."
       : "Change when Scend asks.",
   );
   $("shell").classList.toggle("auto", prefs.reviewMode === "auto");

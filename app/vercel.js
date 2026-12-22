@@ -59,6 +59,10 @@ class CustomGateway extends WhisperGateway {
     const root = normalizeBaseUrl(options.baseUrl);
     this.endpoint = root + chatCompletionsPath(root);
   }
+  // Sent only when chosen: a gateway that doesn't know it can refuse.
+  effort() {
+    return this.reasoning ? { reasoning_effort: this.reasoning } : {};
+  }
 }
 
 module.exports = { Vercel, CustomGateway, WhisperGateway, gatewayModels };

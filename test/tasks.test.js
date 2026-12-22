@@ -446,7 +446,7 @@ test("catalogs exclude malformed, batch, text-only and tool-less entries", () =>
       },
       { ...data, architecture: { input_modalities: ["text"] } },
     ]),
-    [{ id: "live-one", audio: true }],
+    [{ id: "live-one", audio: true, levels: [] }],
   );
   assert.deepEqual(
     codexModels([

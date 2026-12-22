@@ -41,7 +41,7 @@ Try `show numbers`, then `click 2`. Check the name and preview on the approval c
 
 Windows uses UI Automation. Linux uses AT-SPI on supported X11 sessions at normal scaling. Read [Linux status](linux.md) before testing. A window switch or a change near the intended target can pause the task. When Scend cannot confirm that input succeeded, check in the target app before repeating it.
 
-**Settings → Control → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, and **Don't ask (Auto mode)**. Some actions, including numbered clicks and sensitive workflow steps, still require approval in Auto. See [Security](../SECURITY.md).
+**Settings → Control → Approvals** controls when the review card opens. It shows the proposed action, any available preview, and **Details**. Agent input stays blocked while the card is active. Windows offers **Ask for everything**, **Ask for risky actions**, and **Don't ask (Auto mode)**. Some actions, including terminal commands, numbered clicks and sensitive workflow steps, still require approval in Auto. See [Security](../SECURITY.md).
 
 ## When Scend asks what you mean
 

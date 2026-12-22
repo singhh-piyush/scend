@@ -5,6 +5,21 @@ const stepChoices = [15, 30, 60, 100];
 const autoStepChoices = [60, 120, 240, 480];
 const autoTokenChoices = [1000000, 2000000, 4000000, 8000000, 16000000];
 const contextChoices = [32000, 64000, 128000, 256000];
+// How much the model thinks before each step. Nothing saved is automatic:
+// low on ChatGPT, the model's own default elsewhere. Models differ in what
+// they take, so a level is kept for the model it was chosen for.
+const reasoningChoices = ["none", "low", "medium", "high"];
+const reasoningKey = (provider, model) => provider + ":" + model;
+function saveReasoning(next, level, provider, model) {
+  if (level === undefined || !provider) return next;
+  const saved = { ...next.reasoning };
+  const key = reasoningKey(provider, model);
+  if (reasoningChoices.includes(level)) saved[key] = level;
+  else delete saved[key];
+  if (Object.keys(saved).length) next.reasoning = saved;
+  else delete next.reasoning;
+  return next;
+}
 // One round. Live connections stop after it.
 const DEFAULT_STEPS = 30;
 // Automatic on hosted chat models and ChatGPT: another round while a reviewer sees real
@@ -28,6 +43,7 @@ function defaultContext(provider, model) {
 }
 function limits(config, provider, model) {
   const chosen = pick(stepChoices, config.stepLimit);
+  const level = config.reasoning?.[reasoningKey(provider, model)];
   return {
     stepLimit: chosen || DEFAULT_STEPS,
     ...(chosen
@@ -39,6 +55,7 @@ function limits(config, provider, model) {
     contextWindow:
       pick(contextChoices, config.contextWindow) ||
       defaultContext(provider, model),
+    ...(reasoningChoices.includes(level) ? { reasoning: level } : {}),
   };
 }
 // Settings leave out a field they did not show.
@@ -98,6 +115,8 @@ function trim(messages, start, window, overhead = 0) {
 module.exports = {
   stepChoices,
   contextChoices,
+  reasoningChoices,
+  saveReasoning,
   DEFAULT_STEPS,
   AUTO_STEPS,
   AUTO_TOKENS,
