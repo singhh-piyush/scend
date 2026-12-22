@@ -89,16 +89,21 @@ footer span + button {
   translate: 0 -50%;
   width: 168px;
   aspect-ratio: 80.8 / 36.8;
-  border: 7px solid var(--ink);
   border-radius: 999px;
   overflow: hidden;
 }
-.tide svg {
-  /* Past the edge, so no line shows between the water and the ring. */
+/* The ring covers the water's edge, so no line shows between them. */
+.tide::after {
+  content: "";
   position: absolute;
-  inset: -2px;
-  width: calc(100% + 4px);
-  height: calc(100% + 4px);
+  inset: 0;
+  border: 7px solid var(--ink);
+  border-radius: inherit;
+}
+.tide svg {
+  display: block;
+  width: 100%;
+  height: 100%;
   fill: var(--ink);
 }
 .tide .back {
