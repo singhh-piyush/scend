@@ -183,6 +183,12 @@ function refresh() {
     result: outcome && tr(outcomeLabel(outcome)),
     notice,
   }[state];
+  // Hearing you is shown by the lines. Everything else is said in words.
+  const hears =
+    state === "listening" && !playback.active && audioReady && !muted;
+  bar.dataset.sign = playback.active ? "speaks" : "hears";
+  $("lines").hidden = !hears;
+  $("state").classList.toggle("unseen", hears);
   const ended = state === "done" || state === "result";
   $("stop").hidden = ended || state === "notice" || state === "input";
   $("result").hidden = !ended;
@@ -386,7 +392,7 @@ async function startVoice(automatic) {
     if (!paint || !meter || document.hidden) return;
     meter.getByteFrequencyData(bins);
     const levels = micBands(bins, meter.fftSize, meter.context.sampleRate);
-    motion.volume(muted ? 0 : Math.max(...levels) - 0.14);
+    motion.volume(muted ? 0 : Math.max(...levels) - 0.14, levels);
   };
   await context.resume();
   if (v === version && session.capture) await capture();
@@ -605,8 +611,8 @@ scend.on("ui", async (name, data, token) => {
     case "anchor":
       motion.anchor(data);
       break;
-    case "glide":
-      bar.classList.toggle("gliding", data);
+    case "arrive":
+      motion.arrive(data);
       break;
     case "setup":
       input.value = data;

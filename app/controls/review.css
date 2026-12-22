@@ -3,10 +3,7 @@
    the pill when the question ends (app/controls/review.js). */
 :root {
   color-scheme: light dark;
-  /* Closing is shorter than opening and eases in as well as out: a shrink
-     that starts at full speed reads as a jump. It ends just as the bar
-     takes the pill back (timing.close in review.js, after a 70 ms start). */
-  --morph-close: 0.42s;
+  /* A shrink that starts at full speed reads as a jump. */
   --ease-close: cubic-bezier(0.32, 0.08, 0.24, 1);
 }
 * {
@@ -41,14 +38,37 @@ body {
 body.shown #card {
   visibility: visible;
 }
+/* Details grows and shrinks a settled card. */
 #card.anim {
   transition:
-    left var(--morph) var(--ease-out-expo),
     top var(--morph) var(--ease-out-expo),
-    bottom var(--morph) var(--ease-out-expo),
-    width var(--morph) var(--ease-out-expo),
-    height var(--morph) var(--ease-out-expo),
-    border-radius var(--morph) var(--ease-out-expo);
+    height var(--morph) var(--ease-out-expo);
+}
+/* Opening: the empty pill widens, then unrolls. Closing is the reverse. The
+   sideways and the up-and-down part each have their own time. Both end
+   within timing.open and timing.close in review.js. */
+#card.opening,
+#card.opening #content {
+  --wide: 240ms cubic-bezier(0.3, 0, 0.2, 1);
+  --tall: 460ms var(--ease-out-expo) 220ms;
+}
+#card.closing,
+#card.closing #content {
+  --wide: 230ms var(--ease-out-expo) 300ms;
+  --tall: 220ms var(--ease-close) 100ms;
+}
+#card:is(.opening, .closing) {
+  transition:
+    left var(--wide),
+    width var(--wide),
+    top var(--tall),
+    height var(--tall),
+    border-radius var(--tall);
+}
+#card:is(.opening, .closing) #content {
+  transition:
+    left var(--wide),
+    top var(--tall);
 }
 /* The content keeps the window's size and place while the shape grows
    around it, so nothing reflows during the morph. */
@@ -64,44 +84,43 @@ body.shown #card {
   /* The native exposure check samples near 88 % of the height, over Allow
      (app/native.js), so the card stays between 170 and 480 tall. */
   padding: 38px 16px 14px;
-  opacity: 0;
   pointer-events: none;
 }
-#card.anim #content {
-  transition:
-    left var(--morph) var(--ease-out-expo),
-    top var(--morph) var(--ease-out-expo),
-    opacity 0.45s ease;
-}
-/* Under #card.anim, or that rule's transition would win and the buttons
-   would linger inside the shrinking pill. */
-#content.in {
-  opacity: 1;
-}
-#card.anim #content.in {
-  transition-delay: 0s, 0s, 0.12s;
-}
-#content.out {
+/* The words come line by line as the card unrolls past them, and all go at
+   once before it closes. */
+#row,
+main > *,
+footer {
   opacity: 0;
+  transition: opacity 100ms ease-out;
 }
-#card.anim #content.out {
-  transition-duration: var(--morph), var(--morph), 0.16s;
+body.words :is(#row, main > *, footer) {
+  --at: calc(220ms + var(--line-no, 0) * 45ms);
+  opacity: 1;
+  transition: opacity 220ms ease var(--at);
+  animation: rise 260ms var(--ease-out-expo) var(--at) backwards;
 }
-/* Closing: the words fade and settle first, then the shape folds back
-   into the pill, so the text is never seen cut off by the shrinking edge. */
-#card.anim.closing {
-  transition-duration: var(--morph-close);
-  transition-timing-function: var(--ease-close);
-  transition-delay: 70ms;
+#title {
+  --line-no: 1;
 }
-#card.anim.closing #content.out {
-  transform: scale(0.97);
-  transform-origin: 50% 0;
-  transition:
-    left var(--morph-close) var(--ease-close) 70ms,
-    top var(--morph-close) var(--ease-close) 70ms,
-    opacity 110ms ease-out,
-    transform 110ms ease-out;
+#action {
+  --line-no: 2;
+}
+#reason,
+#preview {
+  --line-no: 3;
+}
+#note,
+#more {
+  --line-no: 4;
+}
+footer {
+  --line-no: 5;
+}
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+  }
 }
 /* At rest the content follows the card's height (Details grows it). */
 body.settled #content {
@@ -114,7 +133,7 @@ body.settled.up #content {
   top: auto;
   bottom: 0;
 }
-body.settled #content.in {
+body.settled.words #content {
   pointer-events: auto;
 }
 /* Measuring wins over the settled height, or Details could never grow. */
@@ -123,8 +142,8 @@ body.settled #content.measure,
   min-height: 0;
   height: auto;
 }
-/* The bar's row, drawn as the bar draws it (bar.css), on the card's top
-   edge: dot, state word, Stop. */
+/* A row like the bar's (bar.css), on the card's top edge: dot, state word,
+   Stop. */
 #row {
   position: absolute;
   z-index: 1;
@@ -225,7 +244,10 @@ kbd:empty {
   max-height: 120px;
   overflow: auto;
   scrollbar-width: none;
-  animation: reveal 0.5s var(--ease-out-expo) both;
+  body.words & {
+    transition: none;
+    animation: reveal 0.5s var(--ease-out-expo) both;
+  }
 }
 #details::-webkit-scrollbar {
   display: none;
@@ -300,14 +322,16 @@ button:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
+body.instant,
+body.instant * {
+  transition: none !important;
+  animation: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  #card.anim,
-  #card.anim #content,
-  #card.anim #content.in,
-  #card.anim #content.out,
-  #details,
-  button {
-    transition: none;
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

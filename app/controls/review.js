@@ -112,7 +112,7 @@ const timing = {
   prepare: 140,
   present: process.platform === "win32" ? 150 : 34,
   open: 720,
-  close: 500,
+  close: 540,
   handover: 50,
 };
 function reducedMotion() {
