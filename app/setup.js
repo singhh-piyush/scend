@@ -597,7 +597,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
       (id !== "chatgpt" || chatWhisper() === !!prefs.localVoice);
   $("controlOptions").hidden = id === "minicpm" || prefs.hypr || prefs.gnome;
   // Local models keep their own short loop.
-  $("agentLimits").hidden = localProviders.includes(id);
+  showLimits(id);
   if (!refresh)
     $("shareControls").checked = prefs.provider === id && !!prefs.shareControls;
   $("getKey").hidden = !cred || !!cred.env || id === "custom";
@@ -1085,7 +1085,7 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   $("autoListen").checked = prefs.autoListen;
   pendingProviderLoad = !["Model", "Voice", "Find"].includes(initialPage);
   if (pendingProviderLoad) {
-    $("agentLimits").hidden = localProviders.includes(selected());
+    showLimits(selected());
     $("controlOptions").hidden =
       !prefs.configured ||
       selected() === "minicpm" ||
@@ -1105,16 +1105,27 @@ $("quit").onclick = () => scend.send("quit");
 const optionControls = {
   slow: "checked",
   stepLimit: "value",
+  autoSteps: "value",
+  autoTokens: "value",
   contextWindow: "value",
   voiceApproval: "checked",
   reviewMode: "value",
   shareControls: "checked",
 };
+// Live connections and ChatGPT work in one round, so the caps don't apply.
+const oneRound = ["api", "gemini", "routerlive", "chatgpt"];
+function showLimits(id) {
+  $("agentLimits").hidden = localProviders.includes(id);
+  $("autoLimits").hidden =
+    $("stepLimit").value !== "0" || oneRound.includes(id);
+}
+const numbers = ["stepLimit", "autoSteps", "autoTokens", "contextWindow"];
 function showOptions() {
   for (const [key, field] of Object.entries(optionControls))
     $(key)[field] =
       field === "checked" ? !!prefs[key] : String(prefs[key] || 0);
   $("autoHint").hidden = prefs.reviewMode !== "auto";
+  showLimits(selected());
 }
 let saving = Promise.resolve();
 function queueSave(name, values) {
@@ -1138,6 +1149,8 @@ function saveOption(changes) {
   return queueSave("saveOptions", () => ({
     slow: prefs.slow,
     stepLimit: prefs.stepLimit,
+    autoSteps: prefs.autoSteps,
+    autoTokens: prefs.autoTokens,
     contextWindow: prefs.contextWindow,
     preferences: prefs.preferences,
     voiceApproval: prefs.voiceApproval,
@@ -1152,8 +1165,9 @@ for (const [key, field] of Object.entries(optionControls))
     if (setupActive()) return;
     const value = $(key)[field];
     if (key === "reviewMode") $("autoHint").hidden = value !== "auto";
+    if (key === "stepLimit") showLimits(selected());
     return saveOption({
-      [key]: key === "stepLimit" || key === "contextWindow" ? +value : value,
+      [key]: numbers.includes(key) ? +value : value,
     });
   };
 // Text saves when the person leaves the field, the section or the window.
@@ -1273,6 +1287,8 @@ function formPrefs(autoListen) {
       memoryProvider === id && $("remember").checked ? $("memory").value : "",
     slow: $("slow").checked,
     stepLimit: Number($("stepLimit").value),
+    autoSteps: Number($("autoSteps").value),
+    autoTokens: Number($("autoTokens").value),
     contextWindow: Number($("contextWindow").value),
     reviewMode: $("reviewMode").value,
     voiceApproval: $("voiceApproval").checked,

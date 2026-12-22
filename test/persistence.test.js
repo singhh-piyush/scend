@@ -140,7 +140,7 @@ function call(name, args) {
   };
 }
 const text = (content) => ({ role: "assistant", content });
-function fixture(t, store, script) {
+function fixture(t, store, script, options = {}) {
   const judge = [],
     seen = { main: 0, judge: 0 },
     done = [],
@@ -160,16 +160,17 @@ function fixture(t, store, script) {
       done: (message, answer, outcome) => done.push({ message, outcome }),
       error: (m) => errors.push(m),
       persist: { store, takeResume: () => null },
+      ...options,
     },
     async (url, options) => {
       const body = JSON.parse(options.body);
       if (!body.tools) {
         seen.judge++;
-        const v = judge.shift() ?? { met: false, evidence: "nothing" };
+        const next = judge.shift() ?? { met: false, evidence: "nothing" };
+        const { progress, changed, ...v } = next;
+        const reply = { verdicts: [v], progress, changed };
         return Response.json({
-          choices: [
-            { message: { content: JSON.stringify({ verdicts: [v] }) } },
-          ],
+          choices: [{ message: { content: JSON.stringify(reply) } }],
         });
       }
       seen.main++;
@@ -450,4 +451,105 @@ test("the reviewer and the log learn about keys that can remove work", (t) => {
     read: false,
   });
   assert.deepEqual(store.unknown(state.id)[0].pressed, ["escape"]);
+});
+
+// A long task: the plan, then one different click per step.
+const steps = (n, from = 0) =>
+  Array.from({ length: n }, (_, i) =>
+    call("desktop", {
+      steps: [{ action: "click", x: 10 * (from + i + 1), y: 500 }],
+    }),
+  );
+const long = { stepLimit: 3, maxSteps: 9, maxTokens: 4000000 };
+const closer = (changed) => ({
+  met: false,
+  evidence: "partly there",
+  progress: true,
+  changed,
+});
+
+test("automatic goes on in rounds while there is progress, then finishes", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const sizes = [];
+  const f = fixture(
+    t,
+    store,
+    [call("plan", { conditions: ["A house"] }), ...steps(7), text("Done.")],
+    long,
+  );
+  const send = f.client.request;
+  f.client.request = (url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.tools) sizes.push(body.messages.length);
+    return send(url, options);
+  };
+  f.judge.push(closer("walls"), closer("a roof"), {
+    met: true,
+    evidence: "a house",
+  });
+  await f.client.ask("Draw a house");
+  assert.deepEqual(f.errors, []);
+  assert.equal(f.acts.length, 7);
+  assert.equal(f.done[0].message, "Done.");
+  assert.equal(f.seen.judge, 3, "two round checks and the final review");
+  // Each round starts again from the request, not from the whole history.
+  assert.ok(sizes[4] < sizes[3], sizes.join());
+});
+
+test("automatic stops when a round brings nothing, and can be continued", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(
+    t,
+    store,
+    [call("plan", { conditions: ["A house"] }), ...steps(9)],
+    long,
+  );
+  f.judge.push(closer("walls"), {
+    met: false,
+    evidence: "still only walls",
+    progress: false,
+    changed: "",
+  });
+  await f.client.ask("Draw a house");
+  assert.equal(f.acts.length, 6);
+  assert.match(f.errors[0], /^Stopped · No progress\. The last 3 steps/);
+  assert.match(f.errors[0], /unmet: A house/);
+  assert.equal(store.resumable().goal, "Draw a house");
+});
+
+test("automatic stops at its total steps, its tokens, or without a clear check", async (t) => {
+  const go = async (judge, options, reply) => {
+    const f = fixture(
+      t,
+      new p.TaskStore(tmp(t)),
+      [call("plan", { conditions: ["A house"] }), ...steps(20)],
+      { ...long, ...options },
+    );
+    f.judge.push(...judge);
+    if (reply) {
+      const send = f.client.request;
+      f.client.request = async (...args) => {
+        const body = await (await send(...args)).json();
+        return Response.json({ ...body, usage: reply });
+      };
+    }
+    await f.client.ask("Draw a house");
+    assert.match(f.errors[0], /^Stopped · Step limit/);
+    return f;
+  };
+  const all = await go([closer("a"), closer("b"), closer("c")]);
+  assert.equal(all.acts.length, 9, "never past the total");
+  assert.equal(all.seen.judge, 2);
+  // An unreadable check is tried twice, then nothing more is spent.
+  const blind = await go([{ met: false, evidence: "x" }]);
+  assert.equal(blind.acts.length, 3);
+  assert.equal(blind.seen.judge, 2);
+  // 1,000 tokens a reply: the plan and two clicks reach the cap.
+  const costly = await go([], { maxTokens: 3000 }, { total_tokens: 1000 });
+  assert.equal(costly.acts.length, 2);
+  assert.equal(costly.seen.judge, 0);
+  // A number chosen in Settings is a hard stop.
+  const chosen = await go([], { maxSteps: undefined, maxTokens: undefined });
+  assert.equal(chosen.acts.length, 3);
+  assert.equal(chosen.seen.judge, 0);
 });

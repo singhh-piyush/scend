@@ -32,6 +32,9 @@
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.
 - A task no longer stops with "Unsupported tool request" when DeepSeek, OpenRouter or Vercel AI Gateway sends several tool calls in one reply. Scend runs them in order, checks each one, and looks again as soon as a window opens or a result is unclear.
 - Settings > Model > More has a step limit and a context window size.
+- The automatic step limit now lets hosted chat models work in rounds of 30 actions. After each round a separate reviewer looks at a fresh screenshot. Scend goes on if the task got closer and stops if it didn't, at 120 actions or 4 million tokens. You can change both caps in Settings > Model > More, or choose a fixed limit instead. Live models and ChatGPT still stop at 30 by default.
+- The local task log says which rule refused an action as a repeat.
+- After an interruption, a new drag is refused only if both its start and its end match an earlier one. A click or key press can be sent again once there is a new screenshot and a later click, drag or checked step has worked. Typing, opening apps and sites, and recordings are still never repeated.
 - Scend now recognizes buttons such as "Unsubscribe", "Cancel subscription", "Cancel booking" and "Close my account" as risky and asks before clicking them, depending on your approval level. A plain "Cancel" still doesn't ask.
 
 ## 0.1.0
