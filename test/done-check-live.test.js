@@ -330,6 +330,55 @@ for (const [name, connect] of Object.entries({ gemini, realtime, chatgpt })) {
     assert.equal(c.log.done[0].outcome, "Not done");
     assert.equal(c.log.store.resumable().goal, "Draw a sun in Paint");
   });
+  test(name + ": work in between earns another try, up to a cap", async (t) => {
+    let result = "The screen changed.";
+    const c = await run(t, {
+      stepLimit: 60,
+      act: async () => result,
+    });
+    await c.call("plan", plan);
+    let x = 0;
+    for (let i = 0; i < 6; i++) {
+      await c.call("desktop", steps(++x));
+      await c.say("Done.");
+      await c.verdict(unmet);
+      assert.deepEqual(c.log.done, [], "sent back " + (i + 1));
+    }
+    await c.call("desktop", steps(++x));
+    await c.say("Done.");
+    await c.verdict(unmet);
+    assert.equal(c.log.done[0].outcome, "Not done");
+    // Input that changed nothing earns nothing.
+    result = "No visible change. Inspect the next image.";
+    await c.ask("Draw a sun in Paint");
+    await settle();
+    await c.call("plan", plan);
+    for (let i = 0; i < 3; i++) {
+      await c.call("desktop", steps(++x));
+      await c.say("Done.");
+      await c.verdict(unmet);
+    }
+    assert.equal(c.log.done.length, 2);
+    assert.equal(c.log.done[1].outcome, "Not done");
+  });
+  test(name + ": a position off the screen can be corrected", async (t) => {
+    const c = await run(t);
+    await c.call("plan", plan);
+    const text = await c.call("desktop", steps(1450));
+    assert.match(text, /nothing ran: Invalid position/);
+    assert.match(text, /step 1, click, x 1450, y 500/);
+    await c.call("desktop", steps(null));
+    assert.equal(c.log.acts.length, 0);
+    await c.call("desktop", steps(300));
+    assert.equal(c.log.acts.length, 1);
+    // Only failures in a row count.
+    await c.call("desktop", steps(1450));
+    await c.call("desktop", steps(1450));
+    assert.deepEqual(c.log.errors, []);
+    await c.call("desktop", steps(1450));
+    assert.match(c.log.errors[0], /Invalid position/);
+    assert.equal(c.log.acts.length, 1);
+  });
   test(
     name + ": an unreachable reviewer never sends the model back",
     async (t) => {

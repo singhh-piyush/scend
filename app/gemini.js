@@ -7,6 +7,8 @@ const {
   localTools,
   validate,
   modelSteps,
+  rejection,
+  REJECTIONS,
   local,
   trimSentence,
 } = require("./commands");
@@ -613,7 +615,7 @@ class Gemini {
     if (turn.deferred) results.push(...turn.deferred);
     turn.deferred = null;
     turn.pending = null;
-    results.at(-1).response.output += "\n" + turn.run.note();
+    if (turn.run) results.at(-1).response.output += "\n" + turn.run.note();
     this.deadline(turn);
     for (const message of this.wire.results(results, data)) this.send(message);
   }
@@ -672,6 +674,7 @@ class Gemini {
     if (turn.rounds + calls.length > limit)
       throw Error(run ? budget(run.ensure()) : "Paused. Ask to continue.");
     const ids = new Set();
+    let broken;
     const batches = calls.map((c) => {
       if (
         !native.supports(this.tools, c.name) ||
@@ -682,19 +685,40 @@ class Gemini {
       )
         throw Error("Invalid Gemini Live tool call.");
       ids.add(c.id);
-      return native.requested(this.tools, c.name, c.args);
+      try {
+        return native.requested(this.tools, c.name, c.args);
+      } catch (e) {
+        broken ??= e;
+      }
     });
     if (!this.screen.previous)
       throw Error("Waiting for a screen image. Retry your request.");
     let invalid = false;
     for (const [i, steps] of batches.entries()) {
+      if (broken) break;
       try {
         batches[i] = modelSteps(steps);
       } catch (e) {
-        if (e.code !== "INVALID_DESTINATION") throw e;
-        invalid = true;
+        if (e.code === "INVALID_DESTINATION") invalid = true;
+        else broken = e;
       }
     }
+    // Nothing in the group ran, so the model may correct it.
+    if (broken) {
+      turn.rejected = (turn.rejected || 0) + 1;
+      if (turn.rejected > REJECTIONS) throw broken;
+      for (const id of ids) this.seen.add(id);
+      turn.rounds += calls.length;
+      return this.answerCalls(turn, [
+        ...plans,
+        ...calls.map(({ id, name }) => ({
+          id,
+          name,
+          response: { output: rejection(broken) },
+        })),
+      ]);
+    }
+    turn.rejected = 0;
     if (invalid) {
       for (const id of ids) this.seen.add(id);
       const stop = !!turn.rejectedLocation;

@@ -448,7 +448,7 @@ test("an unavailable local server cannot switch ChatGPT back to uploading microp
   await bot.ask("What is on my screen?");
   assert.deepEqual(events, ["frame"]);
 });
-test("ChatGPT can correct an oversized batch once before any actions run", async () => {
+test("ChatGPT can correct an oversized batch before any actions run", async () => {
   const { bot, events } = client();
   await bot.ask("play");
   const moves = Array.from({ length: 8 }, () => ({
@@ -477,7 +477,10 @@ test("ChatGPT can correct an oversized batch once before any actions run", async
     params: { ...tool.params, arguments: { steps: moves } },
   });
   assert.deepEqual(events, ["frame", moves, "frame"]);
-  await assert.rejects(bot.receive({ ...oversized, id: 3 }), /Expected 1–8/);
+  // Twice in a row, then the task ends.
+  await bot.receive({ ...oversized, id: 3 });
+  await bot.receive({ ...oversized, id: 4 });
+  await assert.rejects(bot.receive({ ...oversized, id: 5 }), /Expected 1–8/);
   assert.deepEqual(events, ["frame", moves, "frame"]);
 });
 test("local speech segmentation rejects short noises and sends a WAV after pause", () => {

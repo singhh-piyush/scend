@@ -10,6 +10,8 @@ const {
   tool,
   validate,
   modelSteps,
+  rejection,
+  REJECTIONS,
   maxSteps,
   instant,
   LocalCommands,
@@ -606,37 +608,27 @@ class Subscription {
       }
       active.said = active.reply;
       active.reply = "";
-      const steps = native.requested(this.tools, p.tool, p.arguments);
-      // Codex can exceed the schema limit by appending a wait. Let it
-      // replan once, before any input is sent. Never replay a partial batch.
-      if (
-        Array.isArray(steps) &&
-        steps.length > maxSteps &&
-        !active.replanned
-      ) {
-        active.replanned = true;
-        this.server.send({
-          id,
-          result: {
-            success: false,
-            contentItems: [
-              {
-                type: "inputText",
-                text: `No actions ran. Send at most ${maxSteps} actions including waits, then inspect the screen before continuing.`,
-              },
-            ],
-          },
-        });
-        return;
-      }
-      let planned;
+      let steps, planned;
       try {
+        steps = native.requested(this.tools, p.tool, p.arguments);
         planned = modelSteps(steps);
       } catch (e) {
         // A question that can't be shown is no reason to end the task.
-        if (p.tool !== "ask") throw e;
-        return reply("Nobody was asked: " + e.message + ".", false);
+        if (p.tool === "ask")
+          return reply("Nobody was asked: " + e.message + ".", false);
+        // Nothing ran, so the model may correct the whole call. Never replay
+        // part of a batch.
+        active.rejected = (active.rejected || 0) + 1;
+        if (active.rejected > REJECTIONS) throw e;
+        return reply(
+          // Codex can exceed the schema limit by appending a wait.
+          Array.isArray(steps) && steps.length > maxSteps
+            ? `No actions ran. Send at most ${maxSteps} actions including waits, then inspect the screen before continuing.`
+            : rejection(e),
+          false,
+        );
       }
+      active.rejected = 0;
       const held = run?.hold(planned);
       if (held) return reply(held, false);
       const key = run?.intent(planned, active.said);

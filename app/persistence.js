@@ -16,6 +16,9 @@ const MAX_CONDITIONS = 6,
   // A failed done-check goes back to the model this many times, then the task
   // ends as "Not done".
   RETRIES = 2,
+  // Work that changed the screen in between starts that count again, but a task
+  // is never sent back more often than this.
+  MAX_RETRIES = 6,
   // The same action this many times in a row forces a replan.
   REPEATS = 3,
   // Two forced replans that did not help end the task.
@@ -60,7 +63,7 @@ const planTool = {
   },
 };
 
-const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. Drawing or writing on the screen with annotate or narrate needs no plan. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
+const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. Drawing or writing on the screen with annotate or narrate needs no plan. After each batch, say in one short line what changed. A plain-text reply without a tool call ends your work, so do not send one while a condition is unmet. When every condition is met, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
 
 const clip = (value, n) =>
   typeof value === "string"
@@ -128,7 +131,7 @@ const noProgress =
 const sendBack = (verdict) =>
   "Not finished. A reviewer checked the screen and these are unmet:\n" +
   verdict.critique +
-  "\nFix only these. Leave everything that is already right as it is: do not undo, delete or redo it. Do not claim success until you can see it.";
+  "\nFix only these. Leave everything that is already right as it is: do not undo, delete or redo it. Continue with tool calls now. Do not reply in plain text until every condition is visibly met.";
 const notDone = (state) =>
   "Not done: " + state.unmet().join("; ") + ". Say continue to keep going.";
 function budget(state) {
@@ -165,6 +168,12 @@ const passive = (step) =>
   (step?.action === "cua" &&
     /"tool"\s*:\s*"(?:get_|list_|verify_)/.test(String(step.text)));
 
+// The result of input that did nothing Scend could see. A batch that changed
+// the screen before its last step still counts as progress.
+const ineffective = (result) =>
+  /No visible change|^Skipped|Nothing (?:else )?ran/.test(result) &&
+  !/The screen changed/.test(result);
+
 // One line for the reviewer, such as "drag x6, press escape".
 function describe(steps, name = (step) => step?.action || "") {
   const parts = [];
@@ -190,6 +199,8 @@ class TaskState {
   tokens = 0;
   changed = "";
   retries = 0;
+  sentBack = 0;
+  progress = false;
   replans = 0;
   resumed = false;
   nudged = false;
@@ -244,6 +255,8 @@ class TaskState {
   // The answer to a follow-up question belongs to the request, for the
   // reviewer and for a later "continue".
   hear(steps, result) {
+    if (steps?.some((step) => !passive(step)) && !ineffective(result))
+      this.progress = true;
     if (steps?.[0]?.action !== "ask") return;
     const said = answerIn(result);
     if (!said) return;
@@ -256,6 +269,12 @@ class TaskState {
         "”.)",
       2600,
     );
+  }
+  // After a failed done-check: whether the model may keep working.
+  mayRetry() {
+    if (this.progress) this.retries = 0;
+    this.progress = false;
+    return this.retries++ < RETRIES && this.sentBack++ < MAX_RETRIES;
   }
   note(tool, text) {
     this.ledger.push({ tool, note: clip(text, 160) });
@@ -609,6 +628,7 @@ module.exports = {
   roundNote,
   stuck,
   RETRIES,
+  MAX_RETRIES,
   REPEATS,
   REPLANS,
   planTool,

@@ -9,7 +9,13 @@ const {
   CutOffError,
 } = require("./chat-stream");
 const { instructions } = require("./realtime");
-const { localTools, validate, LocalCommands } = require("./commands");
+const {
+  localTools,
+  validate,
+  rejection,
+  REJECTIONS,
+  LocalCommands,
+} = require("./commands");
 const timing = require("./step-timing");
 const { setTimeout: delay } = require("node:timers/promises");
 const persistence = require("./persistence");
@@ -514,7 +520,7 @@ class ChatCompletions {
               }
               if (!verdict.ok) {
                 messages.at(-1).content.splice(1);
-                if (state.retries++ >= persistence.RETRIES) {
+                if (!state.mayRetry()) {
                   state.status = "failed";
                   timing.end({ answer: true, gate: "not done" });
                   this.done(persistence.notDone(state), true, "Not done");
@@ -600,29 +606,22 @@ class ChatCompletions {
               throw Error("Invalid tool arguments from " + label + ".");
             }
             // A plan that breaks a rule (say a native tool mixed with other
-            // steps) ran nothing, so the model may fix it, twice per request.
+            // steps) ran nothing, so the model may fix it, twice in a row.
             try {
               return native.actions(driverTools, call.function.name, parsed);
             } catch (e) {
-              if (rejected >= 2) throw e;
-              return { rejected: e.message };
+              if (rejected >= REJECTIONS) throw e;
+              return { rejected: rejection(e) };
             }
           });
           const invalid = batches.find((b) => b.rejected);
           if (invalid) {
             rejected++;
             messages.at(-1).content.splice(1);
-            messages.push(
-              message,
-              ...replies(
-                () =>
-                  "Rejected, nothing ran: " +
-                  invalid.rejected +
-                  ". Send one valid tool call.",
-              ),
-            );
+            messages.push(message, ...replies(() => invalid.rejected));
             continue;
           }
+          rejected = 0;
           // Calls run in order, each against the checks of a single call. The
           // first one that is held, fails to run or leaves a result to look at
           // ends the message: the later calls assumed it had worked.
