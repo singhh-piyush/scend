@@ -74,6 +74,8 @@ const { Cua } = require("../app/cua");
 Cua.prototype.connect = async () => new Map();
 Cua.prototype.cursor = async () => {};
 Cua.prototype.call = async () => ({});
+// Nothing else can have focus here, and that would pause every task.
+require("../app/input-guard").pauseReason = () => null;
 let press;
 const register = globalShortcut.register.bind(globalShortcut);
 globalShortcut.register = (keys, fn) => {
@@ -146,6 +148,10 @@ globalShortcut.register = (keys, fn) => {
     return seen.map(({ now }) => now);
   }
 
+  // A short press opens the bar and puts the app window away.
+  press();
+  for (let i = 0; i < 60 && !(await run("invoked")); i++) await wait(50);
+  assert.equal(await run("invoked && !voice"), true);
   await run("beginVoice(); 0");
   const free = await watch(
     15000,
