@@ -190,6 +190,9 @@ const tr = (text, values) => translate(locale, text, values);
 let visibility;
 const provider = () =>
   config.provider || availableKey(config, providerEnv) || "chatgpt";
+// A custom connection is another service when its address changes.
+const serviceOf = (name) =>
+  name === "custom" ? "custom " + config.customBaseUrl : name;
 let auth;
 async function account(login) {
   auth?.close("Sign-in cancelled.");
@@ -433,6 +436,7 @@ journal.onEnd = (task) => {
       status: task.status,
       steps: task.steps,
       answer: lastAnswer,
+      provider: serviceOf(task.provider),
     });
   lastAnswer = "";
   benchRun?.emit("task", task);
@@ -2087,6 +2091,7 @@ function stop(message = "") {
           .join(" ") || "unknown");
   clearPaused();
   if (journal.active?.provider === "mcp") mcpStopped?.();
+  const working = !!journal.active;
   if (journal.active) homeResult = String(message || "");
   endTask(stopReason(message));
   studio.cancel();
@@ -2110,6 +2115,9 @@ function stop(message = "") {
   globalShortcut.unregister("Escape");
   ui("reset");
   status(message);
+  // A task that ends by itself says why. The bar only has room for "Stopped".
+  if (working && message && message !== tr("Stopped"))
+    showReply(message, true).catch(() => {});
 }
 function listeningTip() {
   if (targetWindow) return "Scend · Microphone and reviewed window controls";
@@ -2199,6 +2207,8 @@ function yieldTask(reason) {
   if (paused) return;
   const steps = journal.active?.steps || [];
   const previous = { goal: resumedGoal || goal, steps };
+  if (journal.active)
+    journal.active.reason = String(reason || "Paused · Esc").slice(0, 160);
   endTask("Paused");
   if (live) live.interrupt();
   else cancel();
@@ -2828,11 +2838,12 @@ const drawing = new Drawing({
     const rect = front.windowRect(id);
     return rect && toDip(rect);
   },
+  windowTitle: (id) => front.windowInfo(id)?.title,
   windowGone: (id) => front.windowInfo(id) === null,
   // The person's own words, without what Scend adds to them.
   request: () =>
     String(resumedGoal || goal).split(
-      /\n\n(?:Text Scend is showing|Drawn on the user's screen)/,
+      /\n\n(?:Text Scend is showing|Drawn on the user's screen|The previous task in this session)/,
     )[0],
   removeText(ids) {
     const gone = ids
@@ -2914,9 +2925,15 @@ async function narrate(step) {
 // answers still shows something. It stays, so a later request can change
 // it ("make it bigger"), until the model removes it or the person closes it.
 // A task that narrated already said what it had to.
-async function showReply(message) {
+async function showReply(message, always = false) {
   const text = clean(message, 360);
-  if (!text || narrated || pillAnchor.isDestroyed() || !bar.isVisible()) return;
+  if (
+    !text ||
+    (narrated && !always) ||
+    pillAnchor.isDestroyed() ||
+    !bar.isVisible()
+  )
+    return;
   const win = await narrationWindow();
   if (!win || busy) return;
   const { at, probe } = replySpot();
@@ -2961,9 +2978,14 @@ function textFollows() {
 }
 pillAnchor.on("resize", textFollows);
 // The model can't see narration in its screenshots, so each request says
-// what is showing.
-function withScreenText(input) {
-  return [input, narrator.describe(), drawing.describe()]
+// what is showing. It also hears of a last task it has no record of.
+function withScreenText(input, fresh = false, resumed = false) {
+  return [
+    input,
+    narrator.describe(),
+    drawing.describe(),
+    !resumed && memory.background(serviceOf(provider()), fresh),
+  ]
     .filter(Boolean)
     .join("\n\n");
 }
@@ -3207,7 +3229,7 @@ async function executeBound(steps, batch, signal, target) {
       signal.throwIfAborted();
       await workspace.confirmTarget(cua, target, signal);
       signal.throwIfAborted();
-      if (!readTool(toolName(step))) drawing.acting();
+      if (!readTool(toolName(step))) drawing.acting(scrolls(step));
       batch.inputs.push(step);
       journal.dispatch(entry);
       showStep(entry);
@@ -3230,6 +3252,10 @@ async function executeBound(steps, batch, signal, target) {
   showStep(entry);
   return result;
 }
+// Whether a step scrolls, by itself or in a series of the driver.
+const scrolls = (s) =>
+  s.action === "scroll" ||
+  (s.action === "cua" && /"scroll"/.test(String(s.text)));
 // Steps that change nothing on screen, so marks stay.
 const QUIET = new Set([
   "annotate",
@@ -3335,7 +3361,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
     const dispatch = () => {
       signal.throwIfAborted();
       if (!QUIET.has(s.action) && !nativeRead) {
-        drawing.acting();
+        drawing.acting(scrolls(s));
         typedLine = null;
       }
       batch.inputs.push(s);
@@ -4735,9 +4761,12 @@ async function submit(event, input) {
         ui("setup", input);
         return;
       }
+      // A connection closes on Stop and after a while, and its conversation
+      // with it.
+      const fresh = !live;
       const client = connect();
       allowRevision(input);
-      const request = client.ask(withScreenText(input));
+      const request = client.ask(withScreenText(input, fresh, !!resumed));
       // Realtime starts its own epoch synchronously inside ask().
       const requestEpoch = epoch;
       await request.catch((e) => {

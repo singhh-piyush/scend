@@ -206,7 +206,7 @@ function showing(marks) {
   return a;
 }
 
-test("only bare pointers go when Scend acts, and nothing goes with a new request", () => {
+test("labels on an app go when Scend acts on a later request, or scrolls", () => {
   const a = showing([
     ...["point", "circle", "arrow", "highlight"].map((kind) => ({
       kind,
@@ -224,8 +224,7 @@ test("only bare pointers go when Scend acts, and nothing goes with a new request
     { kind: "text", id: "note", target: area, text: "Here" },
     { kind: "path", id: "drawing", points: [0, 0, 50, 50] },
   ]);
-  for (let i = 0; i < 5; i++) a.begin();
-  assert.equal(a.size, 8);
+  const again = [...a.marks.values()];
   assert.deepEqual(a.acting().sort(), [
     "arrow",
     "circle",
@@ -234,6 +233,15 @@ test("only bare pointers go when Scend acts, and nothing goes with a new request
     "press",
   ]);
   assert.deepEqual([...a.marks.keys()], ["label", "note", "drawing"]);
+  // A question about the labels leaves them. Work on something else doesn't.
+  a.begin();
+  assert.equal(a.size, 3);
+  assert.deepEqual(a.acting(), ["label"]);
+  for (const m of again) a.add({ ...m, request: undefined });
+  a.acting();
+  assert.ok(a.marks.has("label"));
+  assert.deepEqual(a.acting(true), ["label"], "scrolled away");
+  assert.deepEqual([...a.marks.keys()].sort(), ["drawing", "note"]);
 });
 
 test("generated names avoid collisions and explicit names replace marks", () => {

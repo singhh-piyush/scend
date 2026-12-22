@@ -8,6 +8,8 @@ Scend finds speech in the microphone's sound with a small model on your computer
 
 A model request can contain what you typed or said, screenshots, earlier messages, and desktop tool results. A live model can receive audio and screen updates between requests. With local Whisper, speech recognition happens on your computer. Requests that need a hosted model can still send the transcript and a screenshot. Optional cloud speech can receive up to 3,000 characters of each reply. See [Security](../SECURITY.md#what-is-sent) for the connection details.
 
+When the last task was stopped or paused, or the conversation started over, your next request also carries that task: what you asked, how it ended, the kinds of its last actions and its answer. It goes only to the connection that had the task, and is forgotten when Scend quits.
+
 Your answer to a follow-up question goes to the same connection as the request. A spoken answer is turned into text on your computer by local Whisper. The question and answer are also kept with the unfinished task on your computer, so that "continue" remembers them.
 
 On Windows, Scend looks at the field it just typed in to see whether the app completed the text, and after Enter in a browser it compares the address bar with the address it typed. This happens on your computer. What it reads there is not stored or sent; the model only hears that the address is different.

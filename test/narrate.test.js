@@ -204,17 +204,15 @@ test("the reply is a block the model can change, outside the limit", () => {
   assert.equal(clean("a".repeat(500), 360).length, 360);
 });
 
-test("only the answer ages by requests, and new text clears an old answer", () => {
+test("the answer goes with the next request, other text stays", () => {
   const n = new Narration();
   n.begin();
   n.reply("Hey!", { x: 1, y: 1 }, { x: 0, y: 0, w: 100, h: 50 });
-  assert.deepEqual(n.begin(), []);
-  const shown = n.apply({ action: "narrate", id: "a", text: "x", x: 1, y: 1 });
-  assert.deepEqual(shown.drop, ["reply"]);
+  assert.deepEqual(n.begin(), ["reply"]);
+  n.apply({ action: "narrate", id: "a", text: "x", x: 1, y: 1 });
   for (let i = 0; i < 5; i++) assert.deepEqual(n.begin(), []);
   assert.equal(n.size, 1);
   n.reply("Done", { x: 1, y: 1 }, { x: 0, y: 0, w: 100, h: 50 });
-  assert.deepEqual(n.begin(), []);
   assert.deepEqual(n.begin(), ["reply"]);
   assert.equal(n.size, 1);
 });
