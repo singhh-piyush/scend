@@ -705,14 +705,16 @@ class Annotations {
   }
   // For the model's next request, quoted as data. Its screenshots never
   // include the marks.
-  describe() {
+  // where: the words for a display that isn't in the model's picture.
+  describe(where = () => "") {
     return [...this.marks]
       .map(([id, m]) => {
         const p = m.landed;
         return (
           `"${id}": ${m.kind}` +
           (m.text || m.label ? " " + JSON.stringify(m.text || m.label) : "") +
-          (p ? ` at ${p.x},${p.y},${p.w},${p.h}` : "")
+          (p ? ` at ${p.x},${p.y},${p.w},${p.h}` : "") +
+          where(m.display)
         );
       })
       .join("; ");

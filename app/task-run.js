@@ -24,6 +24,7 @@ const shows = new Set([
   "box",
   "line",
   "wait",
+  "screen",
   "ask",
 ]);
 const pointing = (batch) =>
@@ -38,6 +39,8 @@ const onlyShown = (state, acted, drawn) =>
 // What the reviewer sees. Scend's own drawings are never in a screenshot, so
 // persist.onScreen lays them over it and says what they are.
 async function reviewView(persist, request, frame) {
+  const where = frame && persist?.where?.();
+  if (where) request = { ...request, prompt: request.prompt + "\n" + where };
   const drawn = frame && (await persist?.onScreen?.(frame));
   if (!drawn) return { ...request, frame };
   return {

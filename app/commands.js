@@ -265,6 +265,7 @@ const actions = [
   "copy_region",
   "record",
   "wait",
+  "screen",
   ...require("./narrate").ACTIONS,
 ];
 // Drawing has a tool of its own (app/annotate.js) and is not offered here.
@@ -318,6 +319,12 @@ const tool = {
             seconds: {
               type: "number",
               description: "Recording length, 1–15 seconds",
+            },
+            screen: {
+              type: "integer",
+              minimum: 1,
+              description:
+                "For screen: the number of the screen to look at and use next. Only when the user has more than one.",
             },
           },
         },
@@ -466,6 +473,12 @@ function validateStep(s, steps) {
   }
   if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
     throw Error("Invalid scroll amount");
+  if (a === "screen") {
+    if (!Number.isInteger(s.screen) || s.screen < 1)
+      throw Error("Give the number of a screen");
+    if (steps.at(-1) !== s)
+      throw Error("A change of screen must be the last step");
+  }
   if (
     a === "record" &&
     (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)

@@ -420,7 +420,7 @@ test("a refused screen says so in plain words", async () => {
     },
   });
   await ui("media", { id: 1, kind: "frame" });
-  assert.equal(sent[0][3], "Scend couldn’t see your main screen. Try again.");
+  assert.equal(sent[0][3], "Scend couldn’t see your screen. Try again.");
 });
 
 test("an open screen stream without an image cannot pass an access check", async () => {

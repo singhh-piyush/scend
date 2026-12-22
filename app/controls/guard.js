@@ -373,7 +373,7 @@ class Guard {
         proposal.area &&
         Object.keys(area).some((k) => area[k] !== proposal.area[k])
       )
-        stale("Paused · The display changed. Check the primary screen.");
+        stale("Paused · The display changed. Check the screen.");
       return area;
     };
     // Let a closing review panel, caret blink or focus animation settle.

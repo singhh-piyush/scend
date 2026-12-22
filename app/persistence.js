@@ -164,7 +164,7 @@ const drags = (step) =>
   (step?.action === "cua" && /"tool"\s*:\s*"drag"/.test(String(step.text)));
 // Steps that send no input leave the last shape as it was.
 const passive = (step) =>
-  /^(?:wait|label|box|line|move|ask|narrate\w*)$/.test(step?.action) ||
+  /^(?:wait|screen|label|box|line|move|ask|narrate\w*)$/.test(step?.action) ||
   (step?.action === "cua" &&
     /"tool"\s*:\s*"(?:get_|list_|verify_)/.test(String(step.text)));
 
