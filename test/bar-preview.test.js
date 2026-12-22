@@ -92,7 +92,9 @@ function loadBar(options = {}) {
   const sandbox = {
     performance,
     barMotion: (bar) => ({
-      update(state, visible, covered) {
+      hover() {},
+      update(state, visible, covered, closable) {
+        bar.closable = closable;
         bar.dataset.state = state;
         bar.classList.toggle("visible", visible);
         bar.covered = covered;
@@ -211,8 +213,43 @@ test("the microphone reports real audio readiness and stops on an invalid frame"
   assert.equal(elements.get("state").textContent, "Starting mic…");
   processor().port.onmessage({ data: new ArrayBuffer(960) });
   assert.equal(elements.get("state").textContent, "Listening");
+  // Lines that move take the place of the word, which stays for readers.
+  assert.equal(elements.get("lines").hidden, false);
+  assert(elements.get("state").classList.contains("unseen"));
   processor().port.onmessage({ data: new ArrayBuffer(2) });
   assert.deepEqual(sent.at(-1), ["stop", "microphone"]);
+});
+test("the lines wait, follow a voice while a turn starts, and stop with it", async () => {
+  const { elements, submit, ui, processor } = loadBar();
+  await submit();
+  processor().port.onmessage({ data: new ArrayBuffer(960) });
+  const shown = elements.get("lines");
+  assert(shown.classList.contains("waiting"));
+  // Main starts the turn as soon as it hears you.
+  await ui("busy", true);
+  await ui("hearing", true);
+  assert.equal(elements.get("bar").dataset.state, "listening");
+  assert.equal(shown.hidden, false);
+  assert(!shown.classList.contains("waiting"));
+  await ui("hearing", false);
+  assert.equal(elements.get("bar").dataset.state, "thinking");
+  assert.equal(shown.hidden, true);
+});
+test("letting go of the key closes the mic, sends the sentence and keeps the task", async () => {
+  const timers = [];
+  const { elements, sent, ui, processor } = loadBar({
+    setTimeout: (run, ms) => timers.push({ run, ms }),
+  });
+  await ui("talk", true);
+  processor().port.onmessage({ data: new ArrayBuffer(960) });
+  assert.equal(elements.get("bar").dataset.state, "listening");
+  await ui("talk", false);
+  assert.equal(elements.get("bar").dataset.state, "thinking");
+  assert(!sent.some(([name]) => name === "talked"));
+  timers.findLast(({ ms }) => ms === 120).run();
+  assert.deepEqual(sent.at(-1), ["talked"]);
+  await ui("voiceEnd");
+  assert.equal(elements.get("bar").dataset.state, "input");
 });
 test("the microphone display follows speech frequencies and rests in silence", () => {
   const { micBands } = loadBar();
@@ -458,61 +495,51 @@ test("progress keeps the compact state and clears on the next turn", async () =>
   await ui("busy", true);
   assert.equal(read("message"), "");
 });
-test("Auto mode reminds on the bar when a task starts and every 30 s", async () => {
-  const timers = [];
-  const { elements, ui, read } = loadBar({
-    prefs: { reviewMode: "auto" },
-    setTimeout: (fn, ms) => timers.push([fn, ms]),
-  });
+test("Drawing leaves the bar once Scend waits for the model again", async () => {
+  const { elements, ui } = loadBar();
+  const word = () => elements.get("state").textContent;
+  await ui("busy", true);
+  await ui("status", "Thinking…");
+  await ui("writing", "plan");
+  assert.equal(word(), "Thinking");
+  await ui("writing", "annotate");
+  assert.equal(word(), "Drawing");
+  await ui("progress", { action: "annotate", index: 1 });
+  assert.equal(word(), "Drawing");
+  await ui("status", "Looking…");
+  assert.equal(word(), "Thinking");
+});
+test("Auto mode shows nothing on the bar", async () => {
+  const { elements, ui } = loadBar({ prefs: { reviewMode: "auto" } });
+  await ui("busy", true);
+  assert.equal(elements.get("state").textContent, "Thinking");
+  assert.equal(elements.get("state").title, "");
+  const html = fs.readFileSync(path.join(__dirname, "../app/bar.html"), "utf8");
+  assert.doesNotMatch(html, /\bAuto\b/);
+});
+test("the bar's close button puts it away, never during a task", async () => {
+  const { elements, ui, sent } = loadBar();
   const bar = elements.get("bar");
+  const close = elements.get("close");
+  const hides = () => sent.filter(([name]) => name === "hide").length;
+  await ui("focus");
+  assert(bar.closable);
   await ui("busy", true);
-  const state = elements.get("state");
-  assert.equal(bar.dataset.state, "thinking");
-  // The state word stays; a small Auto tag comes and goes beside it.
-  assert.equal(state.textContent, "Thinking");
-  assert.equal(elements.get("autoTag").hidden, false);
-  assert(bar.classList.contains("autoWord"));
-  const [word] = timers.filter(([, ms]) => ms === 2500);
-  const [again] = timers.filter(([, ms]) => ms === 30000);
-  assert(word && again);
-  // A second busy signal inside the same task does not restart the word.
-  read("autoUntil = 0");
-  await ui("busy", true);
-  assert.equal(state.textContent, "Thinking");
-  word[0]();
-  await ui("progress", { action: "click" });
-  assert.equal(state.textContent, "Working");
-  assert(!bar.classList.contains("autoWord"));
-  assert.equal(elements.get("autoTag").hidden, true);
-  assert.match(state.title, /Auto mode/);
-  // 30 s later it says so again, then goes back to the state word.
-  timers.length = 0;
-  again[0]();
-  assert.equal(state.textContent, "Working");
-  assert.equal(elements.get("autoTag").hidden, false);
-  read("autoUntil = 0");
-  await ui("progress", { action: "type" });
-  assert.equal(state.textContent, "Working");
-  // Paused keeps its own word; a paused task gets no reminder.
-  await ui("paused", true);
-  assert.equal(state.textContent, "Paused");
-  const [later] = timers.filter(([, ms]) => ms === 30000);
-  later[0]();
-  assert.equal(state.textContent, "Paused");
-  // Once the task ends, no reminder comes back.
-  await ui("paused", false);
-  await ui("busy", true);
-  await ui("finished", { state: "Finished" });
+  assert(!bar.closable);
+  close.onclick();
+  assert.equal(hides(), 0);
   await ui("busy", false);
-  assert.equal(bar.dataset.state, "done");
-  timers
-    .filter(([, ms]) => ms === 30000)
-    .at(-1)[0]();
-  assert.equal(bar.dataset.state, "done");
-  assert(!bar.classList.contains("autoWord"));
-  // Without Auto mode there is no word and no sign.
-  const plain = loadBar({ prefs: { reviewMode: "risky" } });
-  await plain.ui("busy", true);
-  assert.equal(plain.elements.get("state").textContent, "Thinking");
-  assert(!plain.elements.get("bar").classList.contains("autoWord"));
+  await ui("paused", true);
+  assert(!bar.closable);
+  close.onclick();
+  assert.equal(hides(), 0);
+  await ui("paused", false);
+  await ui("finished", { state: "Finished" });
+  assert(bar.closable);
+  close.onclick();
+  assert.equal(hides(), 1);
+  assert(!bar.classList.contains("visible"));
+  // The reset that follows must not bring it back.
+  await ui("reset");
+  assert(!bar.classList.contains("visible"));
 });

@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld("scend", {
         "quit",
         "result",
         "audio",
+        "talked",
         "silenceReader",
         "command",
         "rest",
@@ -22,6 +23,8 @@ contextBridge.exposeInMainWorld("scend", {
         "openDesktop",
         "narrate:hover",
         "narrate:close",
+        "annotate:hover",
+        "annotate:close",
         "layer:placed",
       ].includes(name)
     )

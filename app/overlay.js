@@ -1,7 +1,9 @@
-scend.on("clear", () => document.body.replaceChildren());
+const clearMarks = () => document.body.replaceChildren();
+scend.on("clear", clearMarks);
 scend.on("mark", (s) => {
   if (s.action === "numbers") {
-    document.body.replaceChildren(
+    clearMarks();
+    document.body.append(
       ...s.points.map(({ x, y }, i) => {
         const badge = document.createElement("div");
         badge.className = "number";
@@ -13,7 +15,6 @@ scend.on("mark", (s) => {
     );
     return;
   }
-  if (s.action === "cursor") return cursorLabel(s);
   const el = document.createElement("div");
   el.className = s.action;
   Object.assign(el.style, {
@@ -42,25 +43,3 @@ scend.on("mark", (s) => {
       (b.top < 0 ? 8 - b.top : Math.min(0, innerHeight - b.bottom - 8)) + "px";
   }
 });
-
-// The agent cursor's label: a small pill beside the arrow that fades in
-// after the move, then leaves on its own. Typing shows a blinking caret.
-let cursorTimer;
-function cursorLabel(s) {
-  document.querySelector(".cursor-label")?.remove();
-  clearTimeout(cursorTimer);
-  const label = document.createElement("div");
-  label.className = "cursor-label";
-  label.dir = "auto";
-  label.style.left = s.x / 10 + "vw";
-  label.style.top = s.y / 10 + "vh";
-  const dot = document.createElement("i");
-  label.append(dot, String(s.text || ""));
-  if (s.typing) label.append(document.createElement("b"));
-  document.body.append(label);
-  // Keep the pill on screen near the right and bottom edges.
-  const b = label.getBoundingClientRect();
-  if (b.right > innerWidth - 8) label.classList.add("left");
-  if (b.bottom > innerHeight - 8) label.classList.add("above");
-  cursorTimer = setTimeout(() => label.remove(), 1800);
-}

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { readMessage } = require("../app/chat-stream");
+const { readMessage, CutOffError } = require("../app/chat-stream");
 const { OpenRouter } = require("../app/openrouter");
 const { Vercel } = require("../app/vercel");
 
@@ -58,9 +58,9 @@ test("JSON answers require a successful finish when the gateway reports one", as
     { choices: [{ ...choice, error: "private" }] },
     { choices: [{ ...choice, message: { ...message, error: "private" } }] },
     { choices: [{ ...choice, message: { ...message, tool_calls: {} } }] },
-    ...["length", "content_filter", "tool_calls", "error", null].map(
-      (finish_reason) => ({ choices: [{ ...choice, finish_reason }] }),
-    ),
+    ...["content_filter", "tool_calls", "error", null].map((finish_reason) => ({
+      choices: [{ ...choice, finish_reason }],
+    })),
   ])
     await assert.rejects(readMessage(Response.json(result)), {
       message: "The model sent an invalid response.",
@@ -88,9 +88,9 @@ test("JSON tool replies respect the finish reason and preserve gateway metadata"
     { choices: [{ ...choice, message: { ...message, function_call: {} } }] },
     { choices: [{ ...choice, message: { ...message, refusal: "private" } }] },
     { choices: [{ ...choice, message: { ...message, role: "user" } }] },
-    ...["length", "content_filter", "stop", "error", null].map(
-      (finish_reason) => ({ choices: [{ ...choice, finish_reason }] }),
-    ),
+    ...["content_filter", "stop", "error", null].map((finish_reason) => ({
+      choices: [{ ...choice, finish_reason }],
+    })),
   ])
     await assert.rejects(readMessage(Response.json(result)), {
       message: "The model sent an invalid response.",
@@ -167,6 +167,67 @@ test("a tool may finish with its final fragment in the same event", async () => 
     "data: [DONE]\n\n";
   const message = await readMessage(response(data));
   assert.equal(message.tool_calls[0].function.arguments, args);
+});
+
+const second = (args, name = "desktop") => ({
+  ...tool(args, name),
+  index: 1,
+  id: "call-2",
+});
+test("a reply can hold several calls, in one event or in mixed fragments", async () => {
+  const other = JSON.stringify({ steps: [{ action: "wait" }] });
+  const expected = [tool(args), second(other)].map(
+    ({ index, ...call }) => call,
+  );
+  const rest = (index, text) => ({ index, function: { arguments: text } });
+  for (const data of [
+    delta(calls(tool(args), second(other)), "tool_calls"),
+    delta(calls(tool(args))) + delta(calls(second(other))) + finish,
+    delta(calls(tool(args.slice(0, 9)), second(other.slice(0, 5)))) +
+      delta(calls(rest(1, other.slice(5)))) +
+      delta(calls(rest(0, args.slice(9)))) +
+      finish,
+  ])
+    assert.deepEqual(await readMessage(response(data)), {
+      role: "assistant",
+      content: null,
+      tool_calls: expected,
+    });
+});
+
+test("one bad call refuses the whole reply", async () => {
+  const first = delta(calls(tool(args)));
+  const many = (n) =>
+    delta(
+      calls(
+        ...Array.from({ length: n }, (_, index) => ({
+          ...tool(args),
+          index,
+          id: "call-" + index,
+        })),
+      ),
+      "tool_calls",
+    );
+  for (const data of [
+    first + delta(calls(second('{"private":'))) + finish,
+    first + delta(calls(second("[]"))) + finish,
+    first + delta(calls({ ...second(args), id: "" })) + finish,
+    first + delta(calls({ ...second(args), id: "call-1" })) + finish,
+    first + delta(calls(second(args, ""))) + finish,
+    first + delta(calls(second(args))),
+    first + delta(calls(second(args))) + delta({}, "stop"),
+    ...[2, -1, 0.5, "1", null].map(
+      (index) => first + delta(calls({ ...second(args), index })) + finish,
+    ),
+    delta(calls(second(args))) + finish,
+    many(21),
+  ])
+    await assert.rejects(readMessage(response(data)), (error) => {
+      assert.doesNotMatch(error.message, /private/);
+      return true;
+    });
+  const message = await readMessage(response(many(20)));
+  assert.equal(message.tool_calls.length, 20);
 });
 
 test("refuses partial, conflicting and failed tool streams", async () => {
@@ -247,6 +308,47 @@ test("an aborted stream read preserves the request deadline", async () => {
   assert.equal(response.body.locked, false);
 });
 
+test("a reply cut off at the length limit is never used, streamed or whole", async () => {
+  for (const message of [
+    { role: "assistant", content: "Half" },
+    { role: "assistant", ...calls(tool(args)) },
+  ])
+    await assert.rejects(
+      readMessage(
+        Response.json({ choices: [{ message, finish_reason: "length" }] }),
+      ),
+      CutOffError,
+    );
+  const stream = streaming();
+  const read = readMessage(stream.response);
+  stream.send(delta({ content: "Half" }, "length"));
+  await assert.rejects(read, CutOffError);
+});
+
+test("a long reply passes, however much its events are wrapped", async () => {
+  const wrap = "x".repeat(300);
+  const line = (delta, finish_reason = null) =>
+    "data: " +
+    JSON.stringify({ id: "1", wrap, choices: [{ delta, finish_reason }] }) +
+    "\n\n";
+  const body =
+    line({ content: "a" }).repeat(9000) + line({ content: "b" }, "stop");
+  assert(body.length > 3 * 1024 * 1024);
+  let pieces = 0;
+  const message = await readMessage(
+    new Response(body, { headers }),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    0,
+    () => pieces++,
+  );
+  assert.equal(message.content, "a".repeat(9000) + "b");
+  assert(pieces > 0);
+});
+
 test("oversized streams stop before buffering an unterminated event", async () => {
   const stream = streaming();
   const read = readMessage(stream.response);
@@ -317,3 +419,80 @@ for (const Provider of [OpenRouter, Vercel]) {
     },
   );
 }
+
+test("a streamed plan runs with its first action, and a second action waits for a new screen", async () => {
+  const requests = [],
+    acted = [],
+    answers = [];
+  const plan = JSON.stringify({ conditions: ["The article moved"] });
+  const verdict = JSON.stringify({
+    verdicts: [{ met: true, evidence: "The article moved." }],
+  });
+  const client = new OpenRouter(
+    "test",
+    {
+      model: "example",
+      preferences: "",
+      persist: { store: null, takeResume: () => null },
+      arm() {},
+      status() {},
+      frame: async () => "screen-" + requests.length,
+      act: async (steps) => {
+        acted.push(steps);
+        return "Applied";
+      },
+      done: (text) => answers.push(text),
+      error: assert.fail,
+    },
+    async (_, { body }) => {
+      const sent = JSON.parse(body);
+      requests.push(sent);
+      // The reviewer's request has no tools.
+      if (!sent.tools)
+        return Response.json({ choices: [{ message: { content: verdict } }] });
+      if (requests.length > 1)
+        return response(delta({ content: "Scrolled." }, "stop"));
+      return response(
+        delta(
+          calls(tool(plan, "plan"), second(args), {
+            ...tool(args),
+            index: 2,
+            id: "call-3",
+          }),
+          "tool_calls",
+        ),
+      );
+    },
+  );
+  await client.ask("Show more of this article");
+  assert.deepEqual(acted, [JSON.parse(args).steps]);
+  const replies = requests[1].messages.filter((m) => m.role === "tool");
+  assert.deepEqual(
+    replies.map((m) => m.tool_call_id),
+    ["call-1", "call-2", "call-3"],
+  );
+  assert.match(replies[0].content, /Contract saved/);
+  assert.equal(replies[1].content, "Applied");
+  assert.match(replies[2].content, /Not executed/);
+  assert.deepEqual(answers, ["Scrolled."]);
+  assert.equal(requests.length, 3);
+});
+
+test("the tool is named as soon as the model starts to write its call", async () => {
+  const named = [];
+  await readMessage(
+    new Response(
+      delta({ reasoning_content: "Hmm" }) +
+        delta(calls({ ...tool('{"a":'), index: 0 })) +
+        delta(calls({ index: 0, function: { arguments: "1}" } })) +
+        finish,
+      { headers: { "content-type": "text/event-stream" } },
+    ),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    (name) => named.push(name),
+  );
+  assert.deepEqual(named, ["desktop"]);
+});

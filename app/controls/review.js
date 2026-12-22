@@ -12,6 +12,7 @@ const {
 
 // Compare the same patch of the proposed and current view. This catches a
 // moving target even when the app offers no usable accessibility metadata.
+const { noise, differs, changedElsewhere } = require("../click-patch");
 function region(frame, step, marker, compare = false) {
   const image =
     typeof frame === "string" ? nativeImage.createFromDataURL(frame) : frame;
@@ -80,21 +81,14 @@ function patchMatches(old, current, step, field) {
     b = sample(next);
   const first = a.toBitmap(),
     second = b.toBitmap();
-  if (!first.length || first.length !== second.length) return false;
-  // Ignore small JPEG fluctuations and a blinking caret, not a new button.
-  let different = 0;
-  const limit = Math.min(320, Math.ceil((first.length / 4) * 0.003));
-  for (let i = 0; i < first.length; i += 4) {
-    if (
-      Math.abs(first[i] - second[i]) +
-        Math.abs(first[i + 1] - second[i + 1]) +
-        Math.abs(first[i + 2] - second[i + 2]) >
-        84 &&
-      ++different > limit
-    )
-      return false;
-  }
-  return true;
+  return !differs(first, second, noise(first.length / 4));
+}
+// Whether more of the screen changed than the agent cursor can cover.
+function screenChanged(old, current) {
+  const [first, second] = [old, current].map((url) =>
+    nativeImage.createFromDataURL(url).toBitmap(),
+  );
+  return changedElsewhere(first, second);
 }
 
 // One approval at a time. `closing` is the previous card while it morphs
@@ -112,7 +106,7 @@ const timing = {
   prepare: 140,
   present: process.platform === "win32" ? 150 : 34,
   open: 720,
-  close: 500,
+  close: 540,
   handover: 50,
 };
 function reducedMotion() {
@@ -577,6 +571,7 @@ function approve(
 module.exports = {
   approve,
   patchMatches,
+  screenChanged,
   settled,
   reviewing: () => !!pending,
   reviewCount: () => counter,

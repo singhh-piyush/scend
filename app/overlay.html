@@ -5,7 +5,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self';style-src 'self' 'unsafe-inline'"
+      content="default-src 'self';img-src 'self' data:;style-src 'self' 'unsafe-inline'"
     />
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="label.css" />
@@ -31,61 +31,6 @@
       .line line {
         stroke: var(--pointer);
         stroke-width: 5;
-      }
-      /* The agent cursor's label (docs/design Cursor.dc.html). */
-      .cursor-label {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        height: 28px;
-        padding: 0 12px;
-        border-radius: 14px;
-        background: var(--on-pointer);
-        color: var(--pointer);
-        font: 600 12px var(--font-sans);
-        white-space: nowrap;
-        box-shadow: 0 8px 20px var(--shade);
-        transform: translate(18px, 28px);
-        animation: cursor-label 0.5s var(--ease-out-expo) 0.18s both;
-      }
-      .cursor-label.left {
-        transform: translate(calc(-100% - 8px), 28px);
-      }
-      .cursor-label.above {
-        transform: translate(18px, -40px);
-      }
-      .cursor-label.left.above {
-        transform: translate(calc(-100% - 8px), -40px);
-      }
-      .cursor-label i {
-        width: 6px;
-        height: 6px;
-        border-radius: 3px;
-        background: var(--pointer);
-      }
-      .cursor-label b {
-        width: 2px;
-        height: 14px;
-        border-radius: 1px;
-        background: var(--pointer);
-        animation: caret 1s steps(2, start) infinite;
-      }
-      @keyframes cursor-label {
-        from {
-          opacity: 0;
-          scale: 0.9;
-        }
-      }
-      @keyframes caret {
-        to {
-          visibility: hidden;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .cursor-label,
-        .cursor-label b {
-          animation: none;
-        }
       }
     </style>
   </head>

@@ -33,7 +33,11 @@ let voice = false,
   display,
   opening,
   displayVersion = 0,
-  version = 0;
+  version = 0,
+  // Main heard speech (speech.js), and the key to talk was just let go.
+  hearing = false,
+  released = false,
+  micRate = 24000;
 const video = document.createElement("video");
 video.muted = true;
 
@@ -143,37 +147,14 @@ function muteMic(value) {
   refresh();
 }
 
-// Auto mode acts without asking. An "Auto" tag shows beside the state word
-// for 2.5 s when a task starts and again every 30 s while it runs: a
-// reminder that comes and goes, not a permanent tag.
-const AUTO_WORD_MS = 2500,
-  AUTO_EVERY_MS = 30000;
-let autoUntil = 0,
-  autoTimer,
-  autoAgain;
-function autoWord() {
-  clearTimeout(autoTimer);
-  clearTimeout(autoAgain);
-  autoUntil = Date.now() + AUTO_WORD_MS;
-  autoTimer = setTimeout(refresh, AUTO_WORD_MS);
-  autoAgain = setTimeout(() => {
-    if (!busy || prefs?.reviewMode !== "auto") return;
-    autoWord();
-    refresh();
-  }, AUTO_EVERY_MS);
-}
-function autoQuiet() {
-  clearTimeout(autoTimer);
-  clearTimeout(autoAgain);
-  autoUntil = 0;
-}
 function refresh() {
   const text = !!input.value.trim();
   if (text || !invoked || voice) $("command").classList.remove("submitted");
   const state = barState({
-    busy,
+    busy: busy || released,
     progress,
     voice,
+    hearing: hearing && !released,
     speaking: playback.active,
     paused,
     outcome,
@@ -207,34 +188,27 @@ function refresh() {
     result: outcome && tr(outcomeLabel(outcome)),
     notice,
   }[state];
+  // Hearing you is shown by the lines. Everything else is said in words.
+  const hears =
+    state === "listening" && !playback.active && audioReady && !muted;
+  bar.dataset.sign = playback.active ? "speaks" : "hears";
+  $("lines").hidden = !hears;
+  $("lines").classList.toggle("waiting", !hearing);
+  $("state").classList.toggle("unseen", hears);
   const ended = state === "done" || state === "result";
   $("stop").hidden = ended || state === "notice" || state === "input";
   $("result").hidden = !ended;
   $("dismiss").hidden = state !== "notice";
   $("state").title =
     spoken || progressText || progress?.label || (ended ? message : "");
-  const auto =
-    prefs?.reviewMode === "auto" &&
-    ["listening", "thinking", "working", "drawing", "paused"].includes(state);
-  // Paused and Listening keep their own word; the reminder waits.
-  const word =
-    auto &&
-    Date.now() < autoUntil &&
-    ["thinking", "working", "drawing"].includes(state);
-  bar.classList.toggle("autoWord", word);
-  $("autoTag").hidden = !word;
-  if (auto)
-    $("state").title = [
-      $("state").title,
-      tr("Auto mode · Scend acts without asking"),
-    ]
-      .filter(Boolean)
-      .join(" · ");
   motion.label($("state"), label);
   motion.update(
     state,
     invoked || busy || voice || paused || playback.active,
     reviewing,
+    // Never while a task runs or waits: Stop is the only way out then, so
+    // Scend can't be put away while it still uses the computer.
+    !busy && !paused && state !== "notice",
   );
 }
 function showApprovalReset(requested, saved) {
@@ -294,6 +268,15 @@ input.onkeydown = (event) => {
 };
 
 $("dismiss").onclick = focusInput;
+// Puts the bar away, and ends listening or a spoken reply with it.
+function close() {
+  if (busy || paused) return;
+  cancelResult();
+  dismissed = true;
+  scend.send("hide");
+  leave();
+}
+$("close").onclick = close;
 $("result").onclick = () => {
   leave();
   scend.send("openDesktop", "home");
@@ -332,18 +315,23 @@ function releaseDisplay() {
   frameCanvas.width = 0;
   opening = null;
 }
-function reset() {
+let micVersion = 0;
+function closeMic() {
+  micVersion++;
   clearTimeout(audioTimer);
   audioReady = false;
-  playback.stop();
-  release();
   context?.close();
   context = null;
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
-  voice = busy = false;
-  muted = false;
   motion.volume(0);
+}
+function reset() {
+  playback.stop();
+  release();
+  closeMic();
+  voice = busy = hearing = released = false;
+  muted = false;
   clearPreview();
   refresh();
 }
@@ -354,18 +342,24 @@ async function startVoice(automatic) {
   clearTimeout(restTimer);
   invoked = true;
   voice = true;
+  micRate = session.rate || 24000;
   refresh();
+  await openMic();
+  if (v === version && session.capture) await capture();
+}
+async function openMic() {
+  const v = ++micVersion;
   const mic = await navigator.mediaDevices.getUserMedia({
     audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
   });
-  if (v !== version) {
+  if (v !== micVersion) {
     mic.getTracks().forEach((t) => t.stop());
     return;
   }
   stream = mic;
   for (const track of mic.getAudioTracks()) track.enabled = !muted;
   function audioFailed() {
-    if (v !== version) return;
+    if (v !== micVersion) return;
     scend.send("stop", "microphone");
     reset();
   }
@@ -376,16 +370,16 @@ async function startVoice(automatic) {
   // detects device stalls without starting a timer for every audio block.
   let lastBlock = performance.now();
   function checkAudio() {
-    if (v !== version) return;
+    if (v !== micVersion) return;
     const remaining = 5000 - (performance.now() - lastBlock);
     if (remaining <= 0) return audioFailed();
     audioTimer = setTimeout(checkAudio, remaining);
   }
   checkAudio();
-  const rate = session.rate || 24000;
+  const rate = micRate;
   context = new AudioContext({ sampleRate: rate });
   await context.audioWorklet.addModule("audio.js");
-  if (v !== version) return;
+  if (v !== micVersion) return;
   const processor = new AudioWorkletNode(context, "pcm");
   processor.onprocessorerror = audioFailed;
   const source = context.createMediaStreamSource(stream);
@@ -402,7 +396,7 @@ async function startVoice(automatic) {
   const bins = meter && new Uint8Array(meter.frequencyBinCount);
   let paint = false;
   processor.port.onmessage = (e) => {
-    if (!voice || v !== version) return;
+    if (!voice || v !== micVersion) return;
     if (e.data?.byteLength !== rate / 25) return audioFailed();
     lastBlock = performance.now();
     if (!audioReady) {
@@ -415,10 +409,39 @@ async function startVoice(automatic) {
     if (!paint || !meter || document.hidden) return;
     meter.getByteFrequencyData(bins);
     const levels = micBands(bins, meter.fftSize, meter.context.sampleRate);
-    motion.volume(muted ? 0 : Math.max(...levels) - 0.14);
+    // Lines that jump at every sound would say that Scend hears you when it
+    // doesn't. Other sounds only stir them.
+    const heard = hearing ? levels : levels.map((v) => 0.14 + (v - 0.14) / 5);
+    motion.volume(muted ? 0 : Math.max(...heard) - 0.14, heard);
   };
   await context.resume();
-  if (v === version && session.capture) await capture();
+}
+// The shortcut is held to talk, or was let go. Letting go closes the mic a
+// moment later, so the last sound isn't cut off, and main takes the sentence.
+let talking = false;
+async function talk(on) {
+  if (on === talking) return;
+  talking = on;
+  if (on) {
+    released = false;
+    if (!voice) return beginVoice();
+    try {
+      await openMic();
+    } catch (e) {
+      scend.send("stop");
+      fail(e);
+    }
+    return;
+  }
+  // Let go before the mic was on.
+  if (!voice) return scend.send("stop");
+  released = true;
+  refresh();
+  setTimeout(() => {
+    if (talking || !voice) return;
+    closeMic();
+    scend.send("talked");
+  }, 120);
 }
 function micBands(bins, size, rate) {
   let start = Math.max(1, Math.round((75 * size) / rate));
@@ -521,12 +544,7 @@ document.onkeydown = (e) => {
   if (e.key === "Escape") {
     if (voice || busy || changing || paused || playback.active)
       scend.send("stop");
-    else {
-      cancelResult();
-      dismissed = true;
-      scend.send("hide");
-      leave();
-    }
+    else close();
   }
 };
 function capture() {
@@ -639,6 +657,9 @@ scend.on("ui", async (name, data, token) => {
     case "anchor":
       motion.anchor(data);
       break;
+    case "arrive":
+      motion.arrive(data);
+      break;
     case "setup":
       input.value = data;
       leave();
@@ -659,6 +680,20 @@ scend.on("ui", async (name, data, token) => {
     case "preferences":
       applyPreferences(data);
       break;
+    case "hearing":
+      hearing = data;
+      refresh();
+      break;
+    case "talk":
+      await talk(data);
+      break;
+    // The sentence said with the key held is over. Its answer stays.
+    case "voiceEnd":
+      closeMic();
+      voice = hearing = released = talking = false;
+      if (!busy) stay();
+      else refresh();
+      break;
     case "startMic":
       await beginVoice();
       break;
@@ -676,6 +711,9 @@ scend.on("ui", async (name, data, token) => {
 
     case "focus":
       focusInput();
+      break;
+    case "pointerLeft":
+      motion.hover(false);
       break;
     case "dismiss":
       cancelResult();
@@ -718,7 +756,13 @@ scend.on("ui", async (name, data, token) => {
       if (data === true) playback.stop();
       refresh();
       break;
+    case "writing":
+      if (!busy) break;
+      progress = writingStep(data);
+      refresh();
+      break;
     case "status":
+      if (busy && isWaiting(data, tr)) progress = null;
       status(data);
       break;
     case "whisperUnavailable":
@@ -731,7 +775,6 @@ scend.on("ui", async (name, data, token) => {
 
     case "busy":
       if (data) {
-        if (!busy && prefs?.reviewMode === "auto") autoWord();
         if (playback.reading) silenceReply();
         cancelResult();
         invoked = true;
@@ -750,7 +793,6 @@ scend.on("ui", async (name, data, token) => {
       refresh();
       break;
     case "reset":
-      autoQuiet();
       progressText = notice = "";
       progress = null;
       reset();

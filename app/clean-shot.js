@@ -4,14 +4,17 @@
 // instead, so other recorders never notice. The picture stays on this
 // computer's memory like any other screenshot. When it isn't available,
 // grab() returns null and the caller protects the windows as before.
+const { windowId } = require("./window-free-capture");
 const TIMEOUT = 2500;
 // The helper leaks about 9 MB for each new list of windows. Start over.
 const CHANGES = 10;
 const CRASHES = 3;
 
 class CleanShot {
-  constructor(start) {
+  // changes: how many lists or areas one helper serves before a new one.
+  constructor(start, changes = CHANGES) {
     this.start = start;
+    this.limit = changes;
     this.waiting = new Map();
     this.id = 0;
     this.failures = 0;
@@ -32,6 +35,16 @@ class CleanShot {
     });
     return child;
   }
+  // Starts the helper ahead of the first picture. Never throws: without it
+  // the caller only loses the picture, not the task.
+  ready() {
+    if (!this.available) return;
+    try {
+      this.helper();
+    } catch {
+      this.failures++;
+    }
+  }
   settle(id, image) {
     const done = this.waiting.get(id);
     if (!done) return;
@@ -49,14 +62,15 @@ class CleanShot {
     this.forget();
     child?.kill();
   }
-  // rect: physical pixels inside one display. windows: native handles.
+  // rect: physical pixels inside one display. windows: native handles, as
+  // Electron gives them or as numbers.
   // Resolves { width, height, data } (BGRA) or null.
   async grab(rect, windows) {
     if (!this.available) return null;
-    const list = windows.map((h) => h.readBigUInt64LE().toString()).sort();
+    const list = windows.map((h) => windowId(h).toString()).sort();
     const key = JSON.stringify([rect, list]);
     if (key !== this.key) {
-      if (this.changes >= CHANGES && !this.waiting.size) this.close();
+      if (this.changes >= this.limit && !this.waiting.size) this.close();
       this.key = key;
       this.changes++;
     }

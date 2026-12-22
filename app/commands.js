@@ -225,6 +225,8 @@ class LocalCommands {
   match(input, language = "auto") {
     const previous = this.previous;
     this.reset();
+    if (this.drawn?.() && clearsScreen(withoutCommandPrefix(input)))
+      return { action: "annotate", marks: [{ kind: "clear" }], asked: true };
     if (
       previous &&
       this.now() - previous.at < 15000 &&
@@ -266,7 +268,7 @@ const actions = [
   ...require("./narrate").ACTIONS,
 ];
 // Drawing has a tool of its own (app/annotate.js) and is not offered here.
-const { annotateTool } = require("./annotate");
+const { annotateTool, clearsScreen } = require("./annotate");
 const known = [...actions, "annotate"];
 const number = { type: "number", minimum: 0, maximum: 1000 };
 const maxSteps = 8;
@@ -353,7 +355,11 @@ const narrateTool = {
       text: { type: "string", description: "The words, up to 240 characters." },
       x: { ...number, description: "Left edge of the block." },
       y: { ...number, description: "Top edge of the block." },
-      w: { ...number, description: "Optional block width." },
+      w: {
+        ...number,
+        description:
+          "Optional: the widest the block may be. It is never wider than its words.",
+      },
       size: {
         type: "number",
         minimum: 12,
@@ -473,7 +479,13 @@ function modelSteps(steps) {
     }),
   );
 }
+// A spoken text that is a whole command by itself, so Scend needn't wait to
+// hear whether more follows. "Open Chrome" often goes on, so it isn't one.
+function instant(text, language) {
+  return ["scroll", "press"].includes(local(text, language)?.action);
+}
 module.exports = {
+  instant,
   modelSteps,
   chineseCommands,
   spoken,

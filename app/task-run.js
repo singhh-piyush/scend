@@ -14,10 +14,25 @@ const readOnly = (batch) =>
   batch.length === 1 &&
   batch[0]?.action === "cua" &&
   readTools.has(toolName(batch[0]));
-// Drawing on the screen changes nothing in any app, and the user sees it at
-// once. It needs no plan and no done-check, so it stays quick.
+// Drawing or writing on the screen changes nothing in any app, and the user
+// sees it at once. It needs no plan and no done-check, so it stays quick.
+const shows = new Set([
+  "annotate",
+  ...require("./narrate").ACTIONS,
+  "label",
+  "box",
+  "line",
+  "wait",
+]);
 const pointing = (batch) =>
-  Array.isArray(batch) && batch.length === 1 && batch[0]?.action === "annotate";
+  Array.isArray(batch) &&
+  batch.length > 0 &&
+  batch.every((step) => shows.has(step?.action));
+// Scend places every mark itself and knows whether it is up, so work that
+// was only drawing needs no reviewer. `drawn` is false after a mark that
+// could not be drawn. A file to make is never just a drawing.
+const onlyShown = (state, acted, drawn) =>
+  !acted && drawn && !state.resumed && !state.contract.some((c) => c.file);
 // What the reviewer sees. Scend's own drawings are never in a screenshot, so
 // persist.onScreen lays them over it and says what they are.
 async function reviewView(persist, request, frame) {
@@ -34,7 +49,7 @@ const stepName = (step) =>
 const asks = (text) => /[?？]\s*$/.test(String(text).trim());
 const SPOKEN = "the spoken request";
 
-const guide = `Finish what you start. For anything longer than one action, call plan first with 1-6 checkable done-conditions and a short todo list. For a spoken request, also give goal: the request in the person's words. When you believe the task is complete, answer briefly: a separate reviewer checks the conditions against a fresh screenshot, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer. Never claim success you have not seen.`;
+const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, together with your first action. Drawing or writing on the screen needs no plan. For a spoken request, also give goal: the request in the person's words. When you believe the task is complete, answer briefly: a separate reviewer checks the conditions against a fresh screenshot, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer. Never claim success you have not seen.`;
 
 class TaskRun {
   static start(client, goal) {
@@ -117,6 +132,7 @@ class TaskRun {
     if (!read) {
       this.steps++;
       if (pointing(steps)) this.pointed++;
+      this.last = steps;
       state.steps++;
     }
     state.note(persistence.describe(steps, stepName), note);
@@ -142,8 +158,10 @@ class TaskRun {
       state.status = "awaiting_user";
       return false;
     }
+    const acted = this.steps - this.pointed;
     if (
       (this.steps || state.resumed) &&
+      !onlyShown(state, acted, this.last?.at(-1)?.drawn !== false) &&
       (state.contract.length || this.steps - this.pointed > 1)
     )
       return true;
@@ -204,6 +222,7 @@ module.exports = {
   guide,
   readOnly,
   pointing,
+  onlyShown,
   reviewView,
   stepName,
   asks,

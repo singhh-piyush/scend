@@ -25,6 +25,13 @@ function windows() {
   const held = lib.func("int16_t GetAsyncKeyState(int)");
   const exists = lib.func("int IsWindow(void *)");
   const shown = lib.func("int IsWindowVisible(void *)");
+  // The same calls with plain numbers, to list another program's windows.
+  const top = lib.func("intptr_t GetTopWindow(intptr_t)");
+  const below = lib.func("intptr_t GetWindow(intptr_t, unsigned int)");
+  const ownerOf = lib.func(
+    "unsigned int GetWindowThreadProcessId(intptr_t, _Out_ unsigned int *)",
+  );
+  const visible = lib.func("int IsWindowVisible(intptr_t)");
   let dwm;
   return {
     active,
@@ -47,6 +54,20 @@ function windows() {
         if (pid[0] === process.pid || pid[0] === cursorPid) return false;
       }
       return false;
+    },
+    // The visible windows of one process, front to back. The walk is bounded
+    // for the same reason as above.
+    windowsOf(wanted) {
+      const found = [],
+        pid = [0];
+      if (!wanted) return found;
+      let handle = top(0);
+      for (let i = 0; handle && i < 2048; i++) {
+        if (ownerOf(handle, pid) && pid[0] === wanted && visible(handle))
+          found.push(BigInt(handle));
+        handle = below(handle, 2); // GW_HWNDNEXT
+      }
+      return [...new Set(found)];
     },
     reviewExposed(handle) {
       // Sample the action, preview and both buttons in native screen pixels.
@@ -88,6 +109,8 @@ function windows() {
     typing: (waiting) => windowsTyping(held, waiting),
     settleModifiers: (options) => settleModifiers(held, options),
     mouseDown: () => [1, 2, 4, 5, 6].some((vk) => held(vk) < 0),
+    // The key both of Scend's own shortcuts end in.
+    spaceHeld: () => held(32) < 0,
     enterHeld: () => held(13) < 0,
     waitForApprovalRelease: (options) => waitForApprovalRelease(held, options),
     waitForEnterRelease: (options) => waitForEnterRelease(held, options),

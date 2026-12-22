@@ -54,6 +54,21 @@ jobs:
       - name: Exercise Electron on the native desktop
         if: runner.os != 'Linux'
         run: npm run smoke
+      - name: Look at the app window on hosted Windows at 100, 125 and 150 %
+        if: runner.os == 'Windows'
+        run: |
+          $failed = 0
+          foreach ($scale in 1, 1.25, 1.5) {
+            node scripts/start.js scripts/check-app-window.js --scale=$scale
+            if ($LASTEXITCODE) { $failed = 1 }
+          }
+          exit $failed
+      - name: Play recorded speech into the microphone on X11
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:voice
+      - name: Play recorded speech into the microphone on the native desktop
+        if: runner.os != 'Linux'
+        run: npm run test:voice
       - name: Check optional Apps and tools on X11
         if: runner.os == 'Linux'
         run: xvfb-run -a node scripts/start.js scripts/check-studio.js
@@ -86,13 +101,44 @@ jobs:
       - name: Verify native sequences and partial failure on hosted Windows
         if: runner.os == 'Windows'
         run: node scripts/start.js scripts/check-native-batch.js --force-renderer-accessibility --disable-gpu
+      - name: Verify the look of on-screen text and the bar on hosted Windows
+        if: "!cancelled() && runner.os == 'Windows'"
+        run: node scripts/start.js scripts/check-look-desktop.js look-check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && runner.os == 'Windows'
+        with:
+          name: look-check
+          path: look-check
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Verify drawing, dragging and recordings on hosted Windows
         if: runner.os == 'Windows'
         run: node scripts/start.js scripts/check-drawing-desktop.js drawing-check
+      - name: Verify clicks that do nothing are noticed on hosted Windows
+        if: runner.os == 'Windows'
+        run: node scripts/start.js scripts/check-capture.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && runner.os == 'Windows'
         with:
           name: drawing-check
           path: drawing-check
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Press the X of text and drawings on hosted Windows at 100 and 125 %
+        if: "!cancelled() && runner.os == 'Windows'"
+        run: |
+          $failed = 0
+          foreach ($scale in 100, 125) {
+            node scripts/set-display-scale.js $scale
+            Start-Sleep 3
+            node scripts/start.js scripts/check-close-desktop.js close-check/$scale
+            if ($LASTEXITCODE) { $failed = 1 }
+          }
+          exit $failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && runner.os == 'Windows'
+        with:
+          name: close-check
+          path: close-check
           if-no-files-found: ignore
           retention-days: 7

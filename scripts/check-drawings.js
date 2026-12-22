@@ -8,6 +8,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { check, paint } = require("../app/annotate");
+const { Drawing } = require("../app/drawing");
 const { Narration } = require("../app/narrate");
 
 const scales = [1, 1.25, 1.5, 2];
@@ -614,7 +615,160 @@ async function run() {
     path.join(output, "layouts-" + scale + "x.png"),
     picture.toPNG({ scaleFactor: scale }),
   );
+  wc.send("annotate", { op: "remove", ids: step.marks.map((m) => m.id) });
+  await page(settle);
+  const kept = await page(
+    () => document.querySelectorAll("#marks > *, .mark-text, .mock").length,
+  );
+  report("layouts remove after fade", kept === 0, kept + " elements remain");
+  await labelled(wc, page, send);
   win.destroy();
+}
+
+// "Draw a rocket and label its parts", as main does it: seven labels in one
+// call, one X that takes it all away, and a move that keeps it together.
+async function labelled(wc, page, send) {
+  const display = { id: 1, bounds: { x: 0, y: 0, width, height } };
+  const drawing = new Drawing({
+    shared: () => display,
+    displays: () => [display],
+    displayFor: () => display,
+    layer: async () => ({ send: (channel, m) => wc.send(channel, m) }),
+    broadcast: (m) => wc.send("annotate", m),
+    changed() {},
+    zone: () => null,
+    grid: () => grid,
+    controls: () => [],
+    windowAt: () => null,
+    windowRect: () => null,
+    removeText: () => [],
+  });
+  const placed = (_, seq, list) => drawing.placed(seq, list);
+  wc.ipc.on("layer:placed", placed);
+  const step = {
+    action: "annotate",
+    marks: [
+      {
+        kind: "sketch",
+        id: "rocket",
+        target: { x: 390, y: 220, w: 220, h: 560 },
+        strokes: rocket,
+      },
+      { kind: "text", text: "Parts of a rocket", target: { x: 500, y: 140 } },
+      ...[
+        ["Nose cone", 50, 12],
+        ["Body", 57, 30],
+        ["Porthole", 50, 42],
+        ["Left fin", 27, 70],
+        ["Right fin", 73, 70],
+        ["Engine", 50, 70],
+        ["Exhaust flame", 50, 85],
+      ].map(([label, x, y]) => ({
+        kind: "arrow",
+        label,
+        target: { in: "rocket", x, y },
+        color: "blue",
+      })),
+    ],
+  };
+  await drawing.apply(step);
+  await page(settle);
+  const look = async () =>
+    page(() => {
+      const texts = [...document.querySelectorAll(".mark-text")].map((el) => {
+        const { left, top, right, bottom } = el.getBoundingClientRect();
+        return { text: el.textContent, left, top, right, bottom };
+      });
+      const over = (a, b) =>
+        a.left < b.right &&
+        b.left < a.right &&
+        a.top < b.bottom &&
+        b.top < a.bottom;
+      const { left, top, right, bottom } = document
+        .querySelector("#marks > g")
+        .getBoundingClientRect();
+      const picture = { left, top, right, bottom };
+      const bad = texts.flatMap((a, i) => [
+        ...texts
+          .slice(i + 1)
+          .filter((b) => over(a, b))
+          .map((b) => a.text + " / " + b.text),
+        ...(over(a, picture) ? [a.text + " over the picture"] : []),
+        ...(a.left < 0 ||
+        a.top < 0 ||
+        a.right > innerWidth ||
+        a.bottom > innerHeight
+          ? [a.text + " outside"]
+          : []),
+      ]);
+      return { count: texts.length, bad, picture };
+    });
+  const shoot = async (name) =>
+    fs.writeFileSync(
+      path.join(output, name + "-" + scale + "x.png"),
+      (await wc.capturePage(undefined, { stayHidden: true })).toPNG({
+        scaleFactor: scale,
+      }),
+    );
+  const first = await look();
+  report("labels all drawn", step.drawn && first.count === 8, first.count + "");
+  report("labels keep clear", !first.bad.length, first.bad.join(", "));
+
+  // The X: main sends the mouse, the page says when it is on the X.
+  const hover = [];
+  const heard = (_, on) => hover.push(on);
+  wc.ipc.on("annotate:hover", heard);
+  const point = async (x, y) => {
+    wc.send("annotate", { op: "pointer", x, y });
+    await send("annotate", { op: "veil", on: false });
+  };
+  const p = first.picture;
+  const box = drawing.marks.marks.get("rocket").landed;
+  const right = ((box.x + box.w) * width) / 1000,
+    top = (box.y * height) / 1000;
+  await point((p.left + p.right) / 2, (p.top + p.bottom) / 2);
+  await shoot("labels");
+  await point(right, top);
+  await point(5, 5);
+  report(
+    "only the X takes the mouse",
+    JSON.stringify(hover) === "[false,true,false]",
+    JSON.stringify(hover),
+  );
+  await point(right, top);
+  const closed = new Promise((resolve) =>
+    wc.ipc.once("annotate:close", (_, id) => resolve(id)),
+  );
+  const mouse = { x: Math.round(right), y: Math.round(top), button: "left" };
+  for (const type of ["mouseDown", "mouseUp"])
+    wc.sendInputEvent({ type, clickCount: 1, ...mouse });
+  const id = await Promise.race([
+    closed,
+    new Promise((resolve) => setTimeout(resolve, 2000)),
+  ]);
+  report("the X names its drawing", id === "rocket", String(id));
+  await point();
+
+  drawing.begin();
+  await drawing.apply({
+    action: "annotate",
+    marks: [
+      { kind: "move", id: "rocket", target: { x: 60, y: 300, w: 120, h: 300 } },
+    ],
+  });
+  await page(settle);
+  const second = await look();
+  report("a moved drawing keeps its labels", second.count === 8);
+  report("moved labels keep clear", !second.bad.length, second.bad.join(", "));
+  await shoot("moved");
+  drawing.close("rocket");
+  await page(settle);
+  const rest = await page(
+    () => document.querySelectorAll("#marks > *, .mark-text").length,
+  );
+  report("the X takes the labels too", rest === 0, rest + " elements remain");
+  wc.ipc.off("layer:placed", placed);
+  wc.ipc.off("annotate:hover", heard);
 }
 
 async function main() {

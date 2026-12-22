@@ -1,13 +1,25 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { barState, outcomeLabel, isProgress } = require("../app/bar-state");
-const { ease, TideMotion } = require("../app/bar-motion");
+const {
+  barState,
+  outcomeLabel,
+  isProgress,
+  isWaiting,
+  writingStep,
+} = require("../app/bar-state");
+const { Spring, TideMotion, voiceLines, penAt } = require("../app/bar-motion");
 const { translate } = require("../app/i18n");
 const { wave, smallTide, smoothWave, barTide } = require("../app/tide");
 test("active work wins over stale voice, pause and completion events", () => {
   assert.equal(barState({}), "input");
   assert.equal(barState({ voice: true }), "listening");
   assert.equal(barState({ speaking: true }), "listening");
+  // Talking starts a turn at once. The bar still says that it hears you.
+  assert.equal(
+    barState({ busy: true, voice: true, hearing: true }),
+    "listening",
+  );
+  assert.equal(barState({ busy: true, voice: true }), "thinking");
   assert.equal(barState({ paused: true, voice: true }), "paused");
   assert.equal(
     barState({ busy: true, paused: true, outcome: "Finished" }),
@@ -63,10 +75,34 @@ test("Tide keeps phase through interruptions, freezes and resumes smoothly", () 
   assert(t.y < -20);
   assert.equal(t.tide.layers.length, 3);
 });
-test("motion eases monotonically to the exact target", () => {
-  assert.equal(ease(0), 0);
-  assert.equal(ease(1), 1);
-  for (let i = 1; i <= 60; i++) assert(ease(i / 60) >= ease((i - 1) / 60));
+test("the bar springs to its exact size and keeps its speed when that changes", () => {
+  const spring = new Spring();
+  const size = { width: 190, height: 34 };
+  const target = { width: 300, height: 34 };
+  const widths = [];
+  for (let i = 0; i < 6; i++) {
+    spring.step(size, target, 1000 / 60);
+    widths.push(size.width);
+  }
+  const speed = widths[5] - widths[4];
+  assert(speed > 3);
+  // A wider target halfway: the next frame carries on, without a stop or jolt.
+  target.width = 320;
+  spring.step(size, target, 1000 / 60);
+  const next = size.width - widths[5];
+  assert(next > speed * 0.8 && next < speed * 1.5, speed + " then " + next);
+  let frames = 0,
+    widest = 0;
+  while (!spring.step(size, target, 1000 / 60)) {
+    widest = Math.max(widest, size.width);
+    assert(++frames < 60);
+  }
+  assert.deepEqual(size, target);
+  assert(widest < 323);
+  // A long pause between frames can't throw it off.
+  target.width = 190;
+  spring.step(size, target, 5000);
+  assert(size.width > 180 && size.width < 320);
 });
 test("bar controls and states have all three translations", () => {
   for (const locale of ["ko", "zh-Hans", "zh-Hant"])
@@ -139,4 +175,35 @@ test("the bar's Tide waves are smooth, wide and loop without a seam", () => {
   // It reaches one repeat past the right edge (224 + 160).
   const end = d.match(/ ([\d.]+) [\d.]+ V200 H-64 Z$/);
   assert(Number(end[1]) >= 384);
+});
+
+test("Drawing shows while the drawing is written or drawn, not while it thinks", () => {
+  const during = (tool) =>
+    barState({ busy: true, progress: writingStep(tool) });
+  assert.equal(during("annotate"), "drawing");
+  assert.equal(during("desktop"), "working");
+  for (const tool of ["plan", "", undefined])
+    assert.equal(during(tool), "thinking");
+  assert(isWaiting("Thinking…"));
+  assert(isWaiting("Looking…"));
+  assert(!isWaiting("Waiting for Cua Driver…"));
+});
+
+test("the lines follow the voice, and ripple a little in silence", () => {
+  const quiet = voiceLines(Array(5).fill(0.14), 500);
+  assert.equal(quiet.length, 18);
+  assert(quiet.every((h) => h > 0.05 && h < 0.25));
+  assert.notDeepEqual(quiet, voiceLines(Array(5).fill(0.14), 900));
+  // A low voice moves the middle, not the ends.
+  const low = voiceLines([1, 0.8, 0.14, 0.14, 0.14], 500);
+  assert(low[8] > 0.5 && low[0] < 0.25 && low[17] < 0.25);
+  assert(voiceLines(Array(5).fill(9), 0).every((h) => h <= 1));
+});
+
+test("the pen writes its line, then goes back as the line fades", () => {
+  assert.deepEqual(penAt(0), { drawn: 0, back: 0, ink: 1 });
+  assert.deepEqual(penAt(1400), { drawn: 1, back: 0, ink: 1 });
+  const { drawn, back, ink } = penAt(2099);
+  assert(drawn === 1 && back > 0.99 && ink === 0);
+  assert.equal(penAt(2100).drawn, 0);
 });

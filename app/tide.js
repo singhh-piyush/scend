@@ -22,7 +22,7 @@ const smallTide = {
 // repeats every `period` units, drawn as cubic Béziers from the exact
 // slope, so no joint has a corner. Uneven harmonics make crests differ.
 const VIEW = { left: 96, right: 224, bottom: 200 };
-function smoothWave({ base, period, harmonics }, steps = 16) {
+function smoothWave({ base, period, harmonics }, steps = 16, view = VIEW) {
   const turn = (2 * Math.PI) / period;
   const y = (x) =>
     base -
@@ -35,8 +35,8 @@ function smoothWave({ base, period, harmonics }, steps = 16) {
   const r = (v) => Math.round(v * 100) / 100;
   const h = period / steps;
   // One repeat beyond each side, so a scroll either way never shows an end.
-  const from = VIEW.left - period,
-    to = VIEW.right + period;
+  const from = view.left - period,
+    to = view.right + period;
   let d = "M" + r(from) + " " + r(y(from));
   for (let i = 0; from + i * h < to - 1e-6; i++) {
     const x = from + i * h,
@@ -54,7 +54,7 @@ function smoothWave({ base, period, harmonics }, steps = 16) {
         .map(r)
         .join(" ");
   }
-  return d + " V" + VIEW.bottom + " H" + r(from) + " Z";
+  return d + " V" + view.bottom + " H" + r(from) + " Z";
 }
 
 // The bar mark: wide uneven crests, layers crossing in opposite directions.
@@ -111,5 +111,45 @@ function barTide() {
   };
 }
 
+// Home's water, back to front: long swells that drift a few pixels a second.
+// Drawn wide enough for the display, plus the period it slides by.
+function homeSwells(room = Math.max(1000, screen.width)) {
+  return [
+    {
+      base: 70,
+      period: 760,
+      ms: 95000,
+      harmonics: [
+        [1, 26, 0.4],
+        [2, 9, 0],
+      ],
+    },
+    {
+      base: 100,
+      period: 620,
+      ms: 70000,
+      back: true,
+      harmonics: [
+        [1, 22, 1.9],
+        [2, 8, 0.7],
+      ],
+    },
+    {
+      base: 132,
+      period: 540,
+      ms: 52000,
+      harmonics: [
+        [1, 20, 3.4],
+        [2, 7, 0.2],
+      ],
+    },
+  ].map((swell) => ({
+    ...swell,
+    d: smoothWave(swell, 16, { left: 0, right: room, bottom: 300 }),
+    width: room + swell.period,
+    height: 300,
+  }));
+}
+
 if (typeof module !== "undefined")
-  module.exports = { wave, smallTide, smoothWave, barTide };
+  module.exports = { wave, smallTide, smoothWave, barTide, homeSwells };

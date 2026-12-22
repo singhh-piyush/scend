@@ -25,7 +25,7 @@ const planTool = {
   type: "function",
   name: "plan",
   description:
-    "Write the done-contract before you act, then keep your todo list current. conditions: 1-6 short, checkable facts that must be true when the task is done (for a drawing, name its parts, such as a yellow circle with rays for a sun). Give file (an absolute path) when a file must exist. They are fixed after the first call. todo: the remaining steps, newest plan; call again to rewrite it.",
+    "Write the done-contract in the same reply as your first action, then keep your todo list current. conditions: 1-6 short, checkable facts that must be true when the task is done (for a drawing, name its parts, such as a yellow circle with rays for a sun). Give file (an absolute path) when a file must exist. They are fixed after the first call. todo: the remaining steps, newest plan; call again to rewrite it.",
   parameters: {
     type: "object",
     required: ["conditions"],
@@ -59,7 +59,7 @@ const planTool = {
   },
 };
 
-const guide = `Finish what you start. Before your first action, call plan with 1-6 checkable done-conditions and a short todo list. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
+const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, in the same reply as your first action. Drawing or writing on the screen with annotate or narrate needs no plan. After each batch, say in one short line what changed. When you believe the task is complete, reply in plain text: your answer is checked against the conditions and a fresh screenshot by a separate reviewer, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer: no tidying up, no deselecting, no extra keys. Never give up early and never claim success you have not seen. If the same action does not work three times, replan with a different approach.`;
 
 const clip = (value, n) =>
   typeof value === "string"
@@ -115,7 +115,7 @@ function riskOf(name, isRead) {
 
 // What the model is told when its steps did not run, or did not finish.
 const planFirst =
-  "Nothing ran. Call plan first with 1-6 checkable done-conditions and a short todo, then act.";
+  "Nothing ran. This takes more than one action, so call plan with 1-6 checkable done-conditions and a short todo, in the same reply as the action.";
 const replan =
   "Nothing ran. That exact action was tried " +
   REPEATS +
@@ -140,6 +140,13 @@ function budget(state) {
     ". Say continue to resume."
   );
 }
+
+const stuck = (state, steps) =>
+  "Stopped · No progress. The last " +
+  steps +
+  " steps did not bring the task closer" +
+  (state.unmet().length ? "; unmet: " + state.unmet().join("; ") : "") +
+  ". Say continue to try again.";
 
 // Keys that can remove finished work. Only these are ever named in the log.
 const undoing = /^(?:esc|escape|delete|backspace|(?:primary|ctrl)\+[zx])$/i;
@@ -179,6 +186,8 @@ class TaskState {
   todo = [];
   ledger = [];
   steps = 0;
+  tokens = 0;
+  changed = "";
   retries = 0;
   replans = 0;
   resumed = false;
@@ -267,7 +276,10 @@ class TaskState {
       this.contract.forEach((c, i) =>
         lines.push(" " + (i + 1) + ". [" + (c.met ? "x" : " ") + "] " + c.text),
       );
-    } else lines.push("No contract yet: call plan before acting.");
+    } else
+      lines.push(
+        "No contract yet: call plan with your next action if the task takes more than one.",
+      );
     if (this.todo.length) {
       lines.push("Todo:");
       this.todo.forEach((t) => lines.push(" - " + t));
@@ -380,6 +392,56 @@ function review(state, claim, ask, signal) {
     },
   });
 }
+
+const roundSystem = `You check on a desktop task that is still running. Be sceptical: the agent's own words are not evidence. Compare the screenshot with what was seen at the last check. progress is true only when something the request needs is now visibly there, or visibly closer to done, that was not there before. Opening menus, choosing tools, undoing, or redoing the same part is not progress. Mark a condition met only when the screenshot shows direct evidence for it. Reply with JSON only: {"verdicts":[{"met":true|false,"evidence":"what you see, or what is missing"}],"progress":true|false,"changed":"what is new since the last check"} with one verdict per condition, in order.`;
+
+// Between rounds of a long task. Another round needs a condition that is newly
+// met, or progress the reviewer can name. No clear review means no more
+// spending: the task stops and "continue" resumes it.
+async function checkpoint(state, ask, signal) {
+  state.ensureContract();
+  const before = state.contract.filter((c) => c.met).length;
+  const prompt = [
+    "Request: " + JSON.stringify(state.goal),
+    "Conditions, with what was seen at the last check:",
+    ...state.contract.map(
+      (c, i) => i + 1 + ". " + c.text + " | " + (c.evidence || "not checked"),
+    ),
+    "New at the last check: " + (state.changed || "this is the first check"),
+    "What the agent did lately, one line per step:",
+    state.ledger.map((l) => l.tool).join("; ") || "(nothing recorded)",
+    "The attached image is the screen now.",
+  ].join("\n");
+  for (let i = 0; i < 2 && !signal?.aborted; i++) {
+    try {
+      const text = String(await ask({ system: roundSystem, prompt }));
+      const verdicts = readVerdicts(text, state.contract.length);
+      const data =
+        verdicts &&
+        JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+      if (typeof data?.progress !== "boolean") continue;
+      state.contract.forEach((c, k) => {
+        c.met = c.file ? fileExists(c.file) : verdicts[k].met;
+        c.evidence = verdicts[k].evidence;
+      });
+      state.changed = clip(data.changed, 200);
+      const met = state.contract.filter((c) => c.met).length;
+      return { progress: met > before || (data.progress && !!state.changed) };
+    } catch {
+      // Tried once more, then reported as unavailable.
+    }
+  }
+  return { progress: false, unavailable: true };
+}
+// Replaces the steps of the finished round, so each round starts small.
+const roundNote = (state) =>
+  "Checkpoint after " +
+  state.steps +
+  " steps. A reviewer looked at the screen:\n" +
+  state.contract
+    .map((c) => "- [" + (c.met ? "x" : " ") + "] " + c.text + ": " + c.evidence)
+    .join("\n") +
+  "\nKeep what is already right. Continue with what is missing.";
 
 // Written before the steps run. Returns the key that confirms them.
 function logIntent(store, state, steps, { tool, read }) {
@@ -526,6 +588,9 @@ function resumeRequest(snapshot, unknown = []) {
 }
 
 module.exports = {
+  checkpoint,
+  roundNote,
+  stuck,
   RETRIES,
   REPEATS,
   REPLANS,

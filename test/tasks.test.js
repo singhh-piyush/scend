@@ -606,13 +606,14 @@ test("local onset adapts to a steady quiet floor and still reacts in four voice 
   }
 });
 
-test("model transport retries only pre-connection errors and respects cancellation", async () => {
+test("model transport repeats a request that got no answer, once, and respects cancellation", async () => {
   const { requestModel } = require("../app/live-recovery");
   for (const code of [
     "EAI_AGAIN",
     "ECONNREFUSED",
     "UND_ERR_CONNECT_TIMEOUT",
     "ECONNRESET",
+    "ERR_HTTP2_PROTOCOL_ERROR",
     "ETIMEDOUT",
     "CERT_HAS_EXPIRED",
   ]) {
@@ -626,9 +627,7 @@ test("model transport retries only pre-connection errors and respects cancellati
     const result = requestModel(request, "fixture", {
       signal: controller.signal,
     });
-    if (
-      ["EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"].includes(code)
-    ) {
+    if (!["ETIMEDOUT", "CERT_HAS_EXPIRED"].includes(code)) {
       assert.equal(await result, "ok");
       assert.equal(calls, 2);
     } else {
@@ -636,6 +635,22 @@ test("model transport retries only pre-connection errors and respects cancellati
       assert.equal(calls, 1);
     }
   }
+  // A drop after a while may have cut off a reply, so it isn't repeated.
+  let late = 0;
+  await assert.rejects(
+    requestModel(
+      async () => {
+        late++;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        throw Object.assign(Error("late"), { cause: { code: "ECONNRESET" } });
+      },
+      "fixture",
+      { signal: new AbortController().signal },
+      10,
+    ),
+    /late/,
+  );
+  assert.equal(late, 1);
   const controller = new AbortController();
   const result = requestModel(
     async () => {
@@ -685,4 +700,91 @@ test("each failure kind has a budget, then stops with its kind", () => {
     stopReason("Stopped · No answer. Nothing was sent."),
     "Stopped · No answer",
   );
+});
+
+test("clicks and keys may repeat only after a new screenshot and an action that worked", () => {
+  const cua = (tool, args) => ({
+    action: "cua",
+    text: JSON.stringify({ tool, arguments: args }),
+  });
+  const click = { action: "click", x: 100, y: 200 };
+  const undo = { action: "press", text: "primary+z" };
+  const line = cua("run_steps", {
+    window_id: 1,
+    steps: [{ tool: "click", args: { name: "Line" } }],
+  });
+  const drag = { action: "drag", x: 10, y: 10, toX: 50, toY: 50 };
+  const typed = { action: "type", text: "hello" };
+  const site = { action: "open", text: "https://example.com" };
+  const mixed = cua("run_steps", {
+    window_id: 1,
+    steps: [
+      { tool: "click", args: { name: "To" } },
+      { tool: "type_text", args: { text: "Dana" } },
+    ],
+  });
+  const all = [click, undo, line, drag, typed, site, mixed];
+  const held = (r) =>
+    all.filter((s) => {
+      try {
+        r.assertFresh({ ...s });
+        return false;
+      } catch (e) {
+        assert.equal(e.code, "ALREADY_SENT");
+        return true;
+      }
+    });
+  const r = new Recovery();
+  r.protect(all);
+  assert.deepEqual(held(r), all, "straight after an unclear result");
+  r.worked();
+  assert.deepEqual(held(r), all, "no new screenshot yet");
+  r.observed();
+  assert.deepEqual(held(r), all, "a screenshot alone is not enough");
+  r.worked();
+  assert.deepEqual(held(r), [drag, typed, site, mixed]);
+  // An unclear repeat is protected again.
+  r.protect([click]);
+  assert.deepEqual(held(r), [click, drag, typed, site, mixed]);
+});
+test("a native click that may have gone out follows the same rule, typing does not", () => {
+  const r = new Recovery();
+  const batch = (tool, args) => ({
+    action: "cua",
+    text: JSON.stringify({
+      tool: "run_steps",
+      arguments: { window_id: 1, steps: [{ tool, args }] },
+    }),
+  });
+  const click = batch("click", { name: "Save" });
+  const type = batch("type_text", { text: "x" });
+  r.partial(click, { sent: 0 });
+  r.partial(type, { sent: 0 });
+  r.observed();
+  assert.throws(() => r.assertFresh(click), { code: "ALREADY_SENT" });
+  r.worked();
+  r.assertFresh(click);
+  assert.throws(() => r.assertFresh(type), { code: "ALREADY_SENT" });
+});
+test("only a checked result or a change where the input went counts as working", () => {
+  const { clearlyWorked } = require("../app/tasks");
+  const done = (inputs, state = "Dispatching") => ({
+    entry: { state },
+    inputs,
+  });
+  const drag = { action: "drag", x: 1, y: 1, toX: 9, toY: 9 };
+  assert.equal(clearlyWorked(done([drag]), false), true);
+  assert.equal(clearlyWorked(done([drag]), true), false);
+  assert.equal(
+    clearlyWorked(done([{ action: "cua" }], "Verified"), true),
+    true,
+  );
+  for (const s of [
+    { action: "press", text: "Enter" },
+    { action: "scroll", dy: 3 },
+    { action: "type", text: "x" },
+    { action: "cua", text: "{}" },
+  ])
+    assert.equal(clearlyWorked(done([s]), false), false);
+  assert.equal(clearlyWorked(done([]), false), false);
 });

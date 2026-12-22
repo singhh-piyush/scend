@@ -63,8 +63,18 @@
                 <path class="front" />
               </g>
               <circle class="ring" cx="160" cy="64" r="61" /></svg
-            ><!-- Tide is for thinking, working and drawing. Listening, done
-            and paused have their own signs. -->
+            ><!-- Tide is for thinking and working. Drawing, listening, done and
+            paused have their own signs. -->
+            <svg class="pen" viewBox="0 0 22 22">
+              <path
+                d="M1.5 17.6C3 12.6 5 12 4.9 15.2 4.8 18.6 7 17.6 8 15.2 8.8 13.4 10.2 13.8 9.9 15.8 9.7 17.6 11.4 17.8 13.4 16.6"
+              />
+              <path d="M0 0 1.1-3.7 7-9.6a1.75 1.75 0 0 1 2.5 2.5L3.7-1.1Z" />
+            </svg>
+            <svg class="hears" viewBox="0 0 24 24">
+              <rect x="9" y="3" width="6" height="12" rx="3" />
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            </svg>
             <span class="voice"><i></i><i></i><i></i><i></i></span>
             <svg class="tick" viewBox="0 0 22 22">
               <circle cx="11" cy="11" r="9" pathLength="1" />
@@ -76,7 +86,8 @@
             <!-- While a task runs: the mark, one state word and Stop. -->
             <div id="details" class="row">
               <span id="state" role="status" dir="auto"></span>
-              <span id="autoTag" class="tag" hidden>Auto</span>
+              <!-- While Scend hears you, these move in place of the word. -->
+              <span id="lines" aria-hidden="true" hidden></span>
               <span id="whisperHelp" hidden
                 ><button id="whisperGuide">Setup guide ↗</button
                 ><button id="whisperCheck">Refresh</button></span
@@ -117,6 +128,15 @@
           </button>
         </div>
       </div>
+      <!-- The light that runs round the bar when it pops up. -->
+      <svg id="edge" aria-hidden="true">
+        <rect width="100%" height="100%" rx="17" pathLength="100" />
+      </svg>
+      <button id="close" type="button" title="Close" aria-label="Close">
+        <svg viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M2 2l6 6M8 2l-6 6" />
+        </svg>
+      </button>
     </main>
     <script src="i18n.js"></script>
     <script src="speaker.js"></script>

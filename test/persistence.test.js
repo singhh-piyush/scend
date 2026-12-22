@@ -140,7 +140,7 @@ function call(name, args) {
   };
 }
 const text = (content) => ({ role: "assistant", content });
-function fixture(t, store, script) {
+function fixture(t, store, script, options = {}) {
   const judge = [],
     seen = { main: 0, judge: 0 },
     done = [],
@@ -160,16 +160,17 @@ function fixture(t, store, script) {
       done: (message, answer, outcome) => done.push({ message, outcome }),
       error: (m) => errors.push(m),
       persist: { store, takeResume: () => null },
+      ...options,
     },
     async (url, options) => {
       const body = JSON.parse(options.body);
       if (!body.tools) {
         seen.judge++;
-        const v = judge.shift() ?? { met: false, evidence: "nothing" };
+        const next = judge.shift() ?? { met: false, evidence: "nothing" };
+        const { progress, changed, ...v } = next;
+        const reply = { verdicts: [v], progress, changed };
         return Response.json({
-          choices: [
-            { message: { content: JSON.stringify({ verdicts: [v] }) } },
-          ],
+          choices: [{ message: { content: JSON.stringify(reply) } }],
         });
       }
       seen.main++;
@@ -188,6 +189,129 @@ function fixture(t, store, script) {
   return { client, judge, seen, done, errors, acts };
 }
 const click = { steps: [{ action: "click", x: 500, y: 500 }] };
+const clickAt = (x) => ({ steps: [{ action: "click", x, y: 500 }] });
+// One reply with several tool calls.
+const together = (...messages) => ({
+  role: "assistant",
+  tool_calls: messages.flatMap((m) => m.tool_calls),
+});
+
+test("a long task outlives one refused request, and the log keeps the reason", async (t) => {
+  for (const refusals of [1, 9]) {
+    const dir = tmp(t);
+    const store = new p.TaskStore(dir);
+    const f = fixture(t, store, [
+      call("plan", { conditions: ["Paint is open"] }),
+      call("desktop", click),
+      text("Done."),
+    ]);
+    f.judge.push({ met: true, evidence: "Paint" });
+    f.client.key = "sk-secret";
+    const { request } = f.client;
+    let tries = 0;
+    f.client.request = (url, options) => {
+      if (f.seen.main !== 1 || tries >= refusals) return request(url, options);
+      tries++;
+      return Response.json(
+        {
+          error: {
+            message:
+              'Can\'t read the call \'type\' for sk-secret in data:image/jpeg;base64,AA== at "Dear Ann": {"text":"private',
+          },
+        },
+        { status: 400 },
+      );
+    };
+    await f.client.ask("open Paint");
+    const log = fs
+      .readdirSync(dir)
+      .filter((n) => n.endsWith(".jsonl"))
+      .map((n) => fs.readFileSync(path.join(dir, n), "utf8"))
+      .join("")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line))
+      .filter((e) => e.type === "refused");
+    assert.equal(log[0].status, 400);
+    assert.equal(
+      log[0].why,
+      "Can't read the call [quoted] for [key] in [picture] at [quoted]: [quoted]",
+    );
+    if (refusals === 1) {
+      assert.deepEqual(f.errors, []);
+      assert.equal(f.acts.length, 1);
+      assert.equal(f.done.length, 1);
+    } else {
+      // The same way again, then as a whole reply, then no more.
+      assert.equal(tries, 3);
+      assert.equal(log.length, 3);
+      assert.equal(f.acts.length, 0);
+      assert.match(f.errors[0], /returned 400/);
+    }
+  }
+});
+
+test("calls of one reply run in order until one needs a new look", async (t) => {
+  for (const [pending, expected] of [
+    [() => false, [100, 200, 300]],
+    [(acts) => acts.length === 2, [100, 200]],
+  ]) {
+    const f = fixture(t, new p.TaskStore(tmp(t)), [
+      together(
+        call("plan", { conditions: ["Three boxes ticked"] }),
+        ...[100, 200, 300].map((x) => call("desktop", clickAt(x))),
+      ),
+      text("Ticked."),
+    ]);
+    f.client.needsScreen = () => pending(f.acts);
+    const { request } = f.client;
+    let replies;
+    f.client.request = async (url, options) => {
+      const { messages } = JSON.parse(options.body);
+      if (f.seen.main === 1)
+        replies ??= messages.filter((m) => m.role === "tool");
+      return request(url, options);
+    };
+    f.judge.push({ met: true, evidence: "three ticks" });
+    await f.client.ask("Tick the three boxes");
+    assert.deepEqual(f.errors, []);
+    assert.deepEqual(
+      f.acts.map((steps) => steps[0].x),
+      expected,
+    );
+    assert.equal(f.seen.main, 2, "one reply did all of it");
+    assert.equal(replies.length, 4, "every call gets its result");
+    assert.equal(
+      replies.filter((m) => /Not executed/.test(m.content)).length,
+      3 - expected.length,
+    );
+  }
+});
+
+test("a held call stops the calls after it, and each action counts as a step", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Drawn"] }),
+    together(
+      call("desktop", { steps: [drag] }),
+      call("desktop", { steps: [press("escape")] }),
+      call("desktop", clickAt(300)),
+    ),
+    text("Which colour?"),
+  ]);
+  f.client.needsScreen = () => false;
+  await f.client.ask("Draw a line");
+  assert.deepEqual(f.acts, [[drag]]);
+
+  const g = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Clicked"] }),
+    together(...[1, 2, 3, 4].map((x) => call("desktop", clickAt(x * 100)))),
+  ]);
+  g.client.needsScreen = () => false;
+  g.client.stepLimit = 3;
+  await g.client.ask("Click along the row");
+  assert.equal(g.acts.length, 3);
+  assert.match(g.errors[0], /Budget used up after 3 steps/);
+});
 
 test("a claimed finish that the reviewer rejects goes back to work, then passes", async (t) => {
   const store = new p.TaskStore(tmp(t));
@@ -230,19 +354,43 @@ test("after the retry budget the task ends as not done and can be continued", as
   assert.equal(found.goal, "Draw a sun in Paint");
 });
 
-test("acting before a contract is sent back once, and a question skips the gate", async (t) => {
+test("a second action without a contract is sent back once, and a question skips the gate", async (t) => {
   const store = new p.TaskStore(tmp(t));
   const f = fixture(t, store, [
     call("desktop", click),
-    call("plan", { conditions: ["Dialog answered"] }),
-    call("desktop", click),
+    call("desktop", clickAt(600)),
+    together(
+      call("plan", { conditions: ["Dialog answered"] }),
+      call("desktop", clickAt(600)),
+    ),
     text("Which account should I use?"),
   ]);
   await f.client.ask("Sign me in");
-  assert.equal(f.acts.length, 1);
+  assert.equal(f.acts.length, 2);
   assert.equal(f.seen.judge, 0);
   assert.equal(f.done.length, 1);
   assert.equal(store.resumable().status, "awaiting_user");
+});
+
+test("one action needs no plan or review, several inputs in one call still do", async (t) => {
+  const one = fixture(t, new p.TaskStore(tmp(t)), [
+    call("desktop", click),
+    text("Clicked."),
+  ]);
+  await one.client.ask("Click the button");
+  assert.deepEqual(one.seen, { main: 2, judge: 0 });
+  assert.deepEqual(one.done, [{ message: "Clicked.", outcome: undefined }]);
+
+  const many = fixture(t, new p.TaskStore(tmp(t)), [
+    call("desktop", {
+      steps: [...clickAt(100).steps, { action: "type", text: "hello" }],
+    }),
+    text("Typed."),
+  ]);
+  many.judge.push({ met: true, evidence: "hello is visible" });
+  await many.client.ask("Type hello in the box");
+  assert.deepEqual(many.seen, { main: 2, judge: 1 });
+  assert.equal(many.done[0].message, "Typed.");
 });
 
 test("the same action repeated stops with no progress and keeps a snapshot", async (t) => {
@@ -358,4 +506,159 @@ test("the reviewer and the log learn about keys that can remove work", (t) => {
     read: false,
   });
   assert.deepEqual(store.unknown(state.id)[0].pressed, ["escape"]);
+});
+
+const rocket = {
+  kind: "sketch",
+  strokes: [{ shape: "circle", x: 50, y: 50, r: 9 }],
+};
+test("a drawing that finishes the request ends the task, with no second look", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(t, store, [
+    call("annotate", { marks: [rocket], done: true, say: "Here it is." }),
+    text("Never asked for."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = true;
+    return "drawn";
+  };
+  await f.client.ask("draw a rocket");
+  assert.deepEqual(f.errors, []);
+  assert.deepEqual(f.done, [{ message: "Here it is.", outcome: undefined }]);
+  assert.deepEqual(f.seen, { main: 1, judge: 0 });
+  assert.equal(store.resumable(), null);
+  assert.equal(f.client.history.at(-1).content, "Here it is.");
+});
+
+test("a mark that is missing goes back to the model, and to the reviewer", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["A rocket"] }),
+    call("annotate", { marks: [rocket], done: true }),
+    text("Drawn."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = false;
+    return "not drawn";
+  };
+  f.judge.push({ met: true, evidence: "rocket visible" });
+  await f.client.ask("draw a rocket");
+  assert.deepEqual(f.seen, { main: 3, judge: 1 });
+  assert.equal(f.done.length, 1);
+});
+
+test("a drawing after work in an app still gets the full check", async (t) => {
+  const f = fixture(t, new p.TaskStore(tmp(t)), [
+    call("plan", { conditions: ["Paint is open and labelled"] }),
+    call("desktop", { steps: [{ action: "open", text: "notepad" }] }),
+    call("annotate", { marks: [rocket], done: true }),
+    text("Labelled."),
+  ]);
+  f.client.act = async ([step]) => {
+    step.drawn = true;
+    return "ok";
+  };
+  f.judge.push({ met: true, evidence: "both visible" });
+  await f.client.ask("open notepad and draw on it");
+  assert.deepEqual(f.seen, { main: 4, judge: 1 });
+});
+
+// A long task: the plan, then one different click per step.
+const steps = (n, from = 0) =>
+  Array.from({ length: n }, (_, i) =>
+    call("desktop", {
+      steps: [{ action: "click", x: 10 * (from + i + 1), y: 500 }],
+    }),
+  );
+const long = { stepLimit: 3, maxSteps: 9, maxTokens: 4000000 };
+const closer = (changed) => ({
+  met: false,
+  evidence: "partly there",
+  progress: true,
+  changed,
+});
+
+test("automatic goes on in rounds while there is progress, then finishes", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const sizes = [];
+  const f = fixture(
+    t,
+    store,
+    [call("plan", { conditions: ["A house"] }), ...steps(7), text("Done.")],
+    long,
+  );
+  const send = f.client.request;
+  f.client.request = (url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.tools) sizes.push(body.messages.length);
+    return send(url, options);
+  };
+  f.judge.push(closer("walls"), closer("a roof"), {
+    met: true,
+    evidence: "a house",
+  });
+  await f.client.ask("Draw a house");
+  assert.deepEqual(f.errors, []);
+  assert.equal(f.acts.length, 7);
+  assert.equal(f.done[0].message, "Done.");
+  assert.equal(f.seen.judge, 3, "two round checks and the final review");
+  // Each round starts again from the request, not from the whole history.
+  assert.ok(sizes[4] < sizes[3], sizes.join());
+});
+
+test("automatic stops when a round brings nothing, and can be continued", async (t) => {
+  const store = new p.TaskStore(tmp(t));
+  const f = fixture(
+    t,
+    store,
+    [call("plan", { conditions: ["A house"] }), ...steps(9)],
+    long,
+  );
+  f.judge.push(closer("walls"), {
+    met: false,
+    evidence: "still only walls",
+    progress: false,
+    changed: "",
+  });
+  await f.client.ask("Draw a house");
+  assert.equal(f.acts.length, 6);
+  assert.match(f.errors[0], /^Stopped · No progress\. The last 3 steps/);
+  assert.match(f.errors[0], /unmet: A house/);
+  assert.equal(store.resumable().goal, "Draw a house");
+});
+
+test("automatic stops at its total steps, its tokens, or without a clear check", async (t) => {
+  const go = async (judge, options, reply) => {
+    const f = fixture(
+      t,
+      new p.TaskStore(tmp(t)),
+      [call("plan", { conditions: ["A house"] }), ...steps(20)],
+      { ...long, ...options },
+    );
+    f.judge.push(...judge);
+    if (reply) {
+      const send = f.client.request;
+      f.client.request = async (...args) => {
+        const body = await (await send(...args)).json();
+        return Response.json({ ...body, usage: reply });
+      };
+    }
+    await f.client.ask("Draw a house");
+    assert.match(f.errors[0], /^Stopped · Step limit/);
+    return f;
+  };
+  const all = await go([closer("a"), closer("b"), closer("c")]);
+  assert.equal(all.acts.length, 9, "never past the total");
+  assert.equal(all.seen.judge, 2);
+  // An unreadable check is tried twice, then nothing more is spent.
+  const blind = await go([{ met: false, evidence: "x" }]);
+  assert.equal(blind.acts.length, 3);
+  assert.equal(blind.seen.judge, 2);
+  // 1,000 tokens a reply: the plan and two clicks reach the cap.
+  const costly = await go([], { maxTokens: 3000 }, { total_tokens: 1000 });
+  assert.equal(costly.acts.length, 2);
+  assert.equal(costly.seen.judge, 0);
+  // A number chosen in Settings is a hard stop.
+  const chosen = await go([], { maxSteps: undefined, maxTokens: undefined });
+  assert.equal(chosen.acts.length, 3);
+  assert.equal(chosen.seen.judge, 0);
 });

@@ -4,7 +4,7 @@ Once Scend is public and private vulnerability reporting is enabled, [submit sec
 
 ## Desktop access
 
-Scend acts with the permissions of the account running it. Start with **Ask for risky actions** in **Settings → Access**. **Ask for everything** reviews more actions. Windows also offers **Don't ask (Auto mode)**. Auto can run actions within its task scope without individual confirmation. Linux uses **Ask for risky actions** when a saved configuration requests Auto.
+Scend acts with the permissions of the account running it. Start with **Ask for risky actions** in **Settings → Control**. **Ask for everything** reviews more actions. Windows also offers **Don't ask (Auto mode)**. Auto can run actions within its task scope without individual confirmation. Linux uses **Ask for risky actions** when a saved configuration requests Auto.
 
 Review the target and preview before allowing an action. The approval card runs in a separate window. It checks that the card is visible and the decision comes from its own trusted interface. Agent input is blocked while a decision is pending and during the handoff. Approval applies to the action shown. Some operations always require review, including MCP actions, numbered clicks, and sensitive steps in saved workflows. A reviewed native sequence can include multiple actions and return accessibility text to the connected model.
 

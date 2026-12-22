@@ -43,6 +43,9 @@ if (waylandOnly && !wayland) {
 const fs = require("node:fs");
 const path = require("node:path");
 const { Cua, cursorTheme } = require("./cua");
+const { cursorAccent } = require("./cursor-theme");
+const { Ears, Hearing, listening, pauses, sensitivities } = require("./speech");
+const { HoldToTalk } = require("./hold-to-talk");
 const {
   Whisper,
   supported: whisperSupported,
@@ -99,9 +102,10 @@ const { frame, barFrame, draggedPill, review } = require("./bar-bounds");
 const { Narration, lumaGrid, clean, tone } = require("./narrate");
 const { Drawing, legacy } = require("./drawing");
 const { CleanShot } = require("./clean-shot");
+const { clickRect } = require("./click-patch");
 const { composite } = require("./annotate");
 const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
 const {
   Visibility,
   watchActiveWindow,
@@ -131,12 +135,15 @@ const {
   shortcutName,
 } = require("./controls/scope");
 const front = require("./controls/front");
+const { mayContinue } = require("./controls/new-window");
+const { launched } = require("./controls/early-launch");
 const { closeLabelWorker, readScreen } = require("./pointing");
 const { watchDisplays } = require("./display-events");
 const { isWorkflow, workflow } = require("./workflows");
 const {
   approve,
   patchMatches,
+  screenChanged,
   reviewing,
   reviewCount,
   settled: reviewSettled,
@@ -227,6 +234,8 @@ function setupHandler(name, fn) {
 }
 setupHandler("account", (_, login) => account(login));
 const shortcuts = new LocalCommands();
+// "Clear the drawings" means Scend's own only while there are any.
+shortcuts.drawn = () => drawing.size > 0;
 // Keep overlay bounds and input transparency under XWayland. Hyprland handles
 // actual input and capture, including native Wayland clients.
 // GNOME does the same through its desktop portal.
@@ -285,6 +294,12 @@ const progressLabels = {
   "Thinking locally…": "Waiting for the model…",
   "Checking…": "Checking the result…",
 };
+// What the microphone hears (speech.js), and whether the pill shows it.
+let ears = null,
+  hearing = null,
+  heard = false,
+  // Set while the shortcut is held to talk, and until that turn ends.
+  talk = null;
 let barGeneration = 0,
   currentStep = null;
 const ui = (name, data) => {
@@ -324,6 +339,8 @@ const ui = (name, data) => {
   // The agent cursor stays up while a task runs (cua.js).
   if (name === "busy" || name === "reset")
     cua?.hold?.(name === "busy" && Boolean(data))?.catch(() => {});
+  if (name === "busy" || name === "reset")
+    readyClickPatch(name === "busy" && Boolean(data));
   if (name === "status") trayProgress = progressLabels[data] || "";
   if (name === "previewReply") trayProgress = "Responding…";
   if (name === "reset" || (name === "busy" && !data)) {
@@ -340,6 +357,7 @@ const {
   Journal,
   stopReason,
   Recovery,
+  clearlyWorked,
   preview,
   revise,
   voiceRevision,
@@ -543,6 +561,27 @@ function launchedNow(name, changed) {
     changed() ? front.frontApp() : null,
     changed() ? front.frontWindow() : null,
   );
+}
+// Settles when the driver has answered the last launch (early-launch.js).
+let answering = null;
+// Whether the steps after a launch may run without showing the model the new
+// window first (new-window.js). Resolves a note for the model, or "".
+async function goOn(step, rest, signal) {
+  const active = () => Number(driver.active());
+  const ok = await mayContinue(rest, {
+    opened: () => launchedWindow(step.text)?.hwnd,
+    active,
+    app: () => front.frontApp(),
+    blank: () => guard.access.run("blank"),
+    signal,
+  });
+  if (!ok) return "";
+  const window = active();
+  const frame = await media("frame");
+  signal.throwIfAborted();
+  if (!frame || active() !== window) return "";
+  guard.adopt(frame);
+  return step.text + " opened and was ready for typing.";
 }
 // The answer to a step the person already declined, by any route. Goes
 // back to the model like a "no" on a card (recovery budget "denied").
@@ -835,15 +874,11 @@ function allowRevision(text) {
   ui("editable", true);
 }
 function endTask(state) {
-  // Done only after a real task: a short one (an answer, a line on screen)
-  // shows its result instead, and the bar goes back to its input.
+  // Done only where Scend did something. An answer alone is its own result.
   if (journal.active)
     ui("finished", {
       state,
-      quiet:
-        state === "Finished" &&
-        journal.active.steps.length < 3 &&
-        Date.now() - journal.active.at < 15000,
+      quiet: state === "Finished" && !journal.active.steps.length,
     });
   if (journal.active)
     journal.active.hint = workspace.diagnostic({
@@ -994,6 +1029,7 @@ const shared = () => {
   return display;
 };
 const apiKey = () => readKey(provider(), config, safeStorage, providerEnv);
+let clickShot;
 const guard = new Guard({
   diagnostic(reason) {
     // Keep only the latest diagnostic. No app, field, pixels or typed input.
@@ -1033,6 +1069,8 @@ const guard = new Guard({
       ? display.bounds
       : screen.dipToScreenRect(null, display.bounds);
   },
+  clickPatch,
+  screenChanged,
   showLabel: mark,
   read: (fresh = false) => media("frame", fresh ? "next" : undefined),
   approve: async (proposal) => {
@@ -1108,6 +1146,7 @@ function listenForApproval(answer) {
       : { yes: "Allow", no: "Cancel" };
   const listener = new Answer({
     rate: live?.rate || 24000,
+    pause: pauses[listening(config).pause],
     words,
     answer,
     transcribe: (audio, signal) =>
@@ -1225,10 +1264,16 @@ setupHandler("driverSetting", async (event, key, value) => {
     (key === "systemVoice" &&
       typeof value === "string" &&
       value.length <= 256) ||
-    (key === "speakReplies" && typeof value === "boolean") ||
+    (["speakReplies", "holdToTalk"].includes(key) &&
+      typeof value === "boolean") ||
+    (key === "voicePause" && Object.hasOwn(pauses, value)) ||
+    (key === "micSensitivity" && Object.hasOwn(sensitivities, value)) ||
     (key === "geminiVoice" && replyVoices.gemini.includes(value)) ||
     (key === "apiVoice" && replyVoices.api.includes(value)) ||
     (key === "cuaTheme" && ["scend", "default"].includes(value)) ||
+    (key === "cursorAccent" &&
+      typeof value === "string" &&
+      cursorAccent(value) === value) ||
     (key === "theme" && themes.includes(value))
   ))
     throw Error("Invalid preference");
@@ -1243,7 +1288,7 @@ setupHandler("driverSetting", async (event, key, value) => {
   if (key === "theme") {
     applyTheme(nativeTheme, value);
     desktop.updateTheme();
-  } else if (key !== "cuaTheme") stop();
+  } else if (!["cuaTheme", "cursorAccent"].includes(key)) stop();
   else if (cua.ready) await cua.cursor();
 });
 setupHandler("pointerMode", (_, mode) => {
@@ -1294,11 +1339,14 @@ function settings() {
     memories: config.memories || {},
     slow: !!config.slow,
     stepLimit: config.stepLimit || 0,
+    autoSteps: config.autoSteps || 0,
+    autoTokens: config.autoTokens || 0,
     contextWindow: config.contextWindow || 0,
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
     showCursor: config.showCursor !== false,
     cuaTheme: cursorTheme(config.cuaTheme),
+    cursorAccent: cursorAccent(config.cursorAccent),
     speakReplies: config.speakReplies !== false,
     readers: config.readers || {},
     systemVoice: config.systemVoice || "",
@@ -1309,6 +1357,10 @@ function settings() {
     reviewMode: availableLevel(config.reviewMode),
     shareControls: config.shareControls === true,
     voiceApproval: !!config.voiceApproval,
+    voicePause: listening(config).pause,
+    micSensitivity: listening(config).sensitivity,
+    holdToTalk: config.holdToTalk === true,
+    canHoldToTalk: !!driver.spaceHeld && /Space$/.test(shortcut || ""),
     pointerMode: pointerMode(config.pointerMode),
     speed: config.speed || "",
     shortcut,
@@ -1579,6 +1631,7 @@ function refreshTray() {
     { label: tr("Open Scend"), click: () => openDesktop() },
     { label: tr("Control computer"), click: show },
     { label: tr("Stop"), click: () => stop() },
+    { label: tr("Clear drawings"), click: () => drawing.clear() },
     // Auto mode can always be turned off from here, even with the bar hidden.
     { label: tr("Turn off Auto mode"), visible: auto, click: endAutoMode },
     {
@@ -1745,6 +1798,21 @@ function clearOverlay() {
     overlay.webContents.send("clear");
   }
 }
+// A task sent from the app: its window has closed the normal way, and the
+// pill pops up with a light round its edge. The pill stays clear until it can
+// show the task, not its empty box.
+async function arrive(start) {
+  ui("arrive", true);
+  try {
+    await show();
+    const work = Promise.resolve(start());
+    await Promise.race([work, delay(80)]);
+    ui("arrive", false);
+    await work;
+  } finally {
+    ui("arrive", false);
+  }
+}
 let narration;
 function silenceReader() {
   narration?.abort();
@@ -1831,14 +1899,16 @@ function stop(message = "") {
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
   cancel();
-  drawing.clear();
+  // What is drawn stays on screen. Only the person takes it away.
+  drawing.cancel();
   live?.close();
   live = null;
   // Ends GNOME's screen sharing. Only a new command or voice session opens it.
   driver.close?.();
   // Release the OCR pool with the session; a new one is built on demand.
   closeLabelWorker();
-  voice = busy = false;
+  voice = busy = heard = false;
+  talk = null;
   visibility?.restore();
   tray?.setToolTip("Scend");
   globalShortcut.unregister("Escape");
@@ -1888,23 +1958,24 @@ function finish(message, replyProvider, outcome) {
   endTask(verified ? outcome || "Finished" : "Check result");
   guard.reset(numbers.active);
   visibility?.restore();
+  if (talk && !talk.held) endVoice();
   tray?.setToolTip(voice ? listeningTip() : "Scend");
   disarm();
   busy = false;
   status(message);
   showReply(message).catch(() => {});
-  drawing.finished();
   if (verified && replyProvider) readAnswer(message, replyProvider);
   ui("busy", false);
-  if (!voice) {
-    if (!numbers.active) globalShortcut.unregister("Escape");
-    ui("release");
-    clearTimeout(idleTimer);
-    idleTimer = setTimeout(() => {
-      live?.close();
-      live = null;
-    }, 90000);
-  }
+  if (!voice) idle();
+}
+function idle() {
+  if (!numbers.active) globalShortcut.unregister("Escape");
+  ui("release");
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    live?.close();
+    live = null;
+  }, 90000);
 }
 // Only monitor physical input while a model is deciding what to do.
 const cursor = () =>
@@ -2087,7 +2158,7 @@ async function mediaNow(kind, arg) {
   }
 }
 // "Show Scend in recordings" (Windows, the captureBar option): the bar,
-// narration and cursor labels show in other screen recorders and are kept
+// narration and screen marks show in other screen recorders and are kept
 // out of capture only while Scend takes its own screenshot. The approval
 // card is never part of this: it stays protected. Returns whether it
 // protected anything. A voice session streams the screen, so its windows
@@ -2114,21 +2185,52 @@ function shield(on) {
 // capture protection isn't touched, so other recorders keep showing them.
 // Windows that are always protected, like the approval card, stay so.
 let cleanShot;
-async function withoutScend() {
-  cleanShot ??= new CleanShot(() =>
-    utilityProcess.fork(path.join(__dirname, "capture-host.js"), [], {
-      serviceName: "Scend capture",
-      stdio: "ignore",
-    }),
+const captureHelper = () =>
+  utilityProcess.fork(path.join(__dirname, "capture-host.js"), [], {
+    serviceName: "Scend capture",
+    stdio: "ignore",
+  });
+// Every window a screenshot leaves out: Scend's own and the agent cursor,
+// which the driver keeps out of its own captures only.
+const leftOut = () => [
+  ...[bar, overlay, ...layerWindows()]
+    .filter((w) => w && !w.isDestroyed())
+    .map((w) => w.getNativeWindowHandle()),
+  ...driver.windowsOf(cua.client?.transport?.pid),
+];
+// The area around a click without the agent cursor (click-patch.js). One
+// small area is quick; whole screenshots this way take about 45 ms longer
+// than the shared stream, so those only do it for "Show Scend in recordings".
+// Each area opens a new control in the helper, and it may open 32.
+const clickPatches = () =>
+  process.platform === "win32" &&
+  process.arch === "x64" &&
+  config.showCursor !== false &&
+  !recordable();
+// The helper starts with a task, so the first click needn't wait for it, and
+// goes with it.
+function readyClickPatch(on) {
+  if (!on) return clickShot?.close();
+  if (!clickPatches()) return;
+  clickShot ??= new CleanShot(captureHelper, 30);
+  clickShot.ready();
+}
+async function clickPatch(step) {
+  if (!clickPatches() || !Number.isFinite(step.x)) return null;
+  clickShot ??= new CleanShot(captureHelper, 30);
+  return clickShot.grab(
+    clickRect(step, screen.dipToScreenRect(null, primary().bounds)),
+    leftOut(),
   );
+}
+async function withoutScend() {
+  cleanShot ??= new CleanShot(captureHelper);
   if (!cleanShot.available) return null;
   // Input that was just sent shows from the next frame on.
   await delay(20);
   const shot = await cleanShot.grab(
     screen.dipToScreenRect(null, primary().bounds),
-    [bar, overlay, ...layerWindows()]
-      .filter((w) => w && !w.isDestroyed())
-      .map((w) => w.getNativeWindowHandle()),
+    leftOut(),
   );
   if (!shot) return null;
   const { width, height, data } = shot;
@@ -2188,42 +2290,6 @@ async function readMedia(kind, arg) {
     ui("media", { id, kind, arg, fresh: driver.gnome && kind === "record" });
   });
 }
-// A short label next to the agent cursor ("Click Save", "Typing"). Only
-// where the overlay is kept out of screen captures (Windows 10 2004+), so
-// the label never reaches the model or the before/after pixel checks.
-let overlayPrivate = false;
-function cursorLabel(step, item, point) {
-  const verb = {
-    click: "Click",
-    double_click: "Double-click",
-    right_click: "Right-click",
-    drag: "Drag",
-    type: "Typing",
-  }[step.action];
-  if (
-    !verb ||
-    !point ||
-    !overlayPrivate ||
-    config.showCursor === false ||
-    numbers.active ||
-    !overlay ||
-    overlay.isDestroyed()
-  )
-    return;
-  const area = shared().bounds;
-  // Typed text is never shown: it can be a password.
-  const name =
-    step.action !== "type" && item?.name
-      ? [...String(item.name).replace(/\s+/g, " ").trim()].slice(0, 40).join("")
-      : "";
-  mark({
-    action: "cursor",
-    x: Math.round(((point.x - area.x) / area.width) * 1000),
-    y: Math.round(((point.y - area.y) / area.height) * 1000),
-    text: name ? tr(verb) + " " + name : tr(verb),
-    typing: step.action === "type",
-  });
-}
 // Narration blocks (app/narrate.js). Their own click-through window, shown
 // only where it is kept out of screen captures, so the model never reads its
 // own words back. Blocks stay until the model removes them or the person
@@ -2239,8 +2305,23 @@ const layerWindows = () =>
   [...layers.values()].map((l) => l.win).filter((w) => !w.isDestroyed());
 let narrateWindow, narrateHide;
 const narrateOpen = () => narrateWindow && !narrateWindow.isDestroyed();
+// Text and drawings share a display's window. It takes the mouse while the
+// pointer is over either ("text" or "marks"), and lets it through otherwise.
+const mouseOver = new WeakMap(); // window -> who the pointer is over
+function takeMouse(who, on, win = narrateWindow) {
+  if (!win || win.isDestroyed()) return;
+  const over = mouseOver.get(win) ?? new Set();
+  mouseOver.set(win, over);
+  const had = over.size > 0;
+  if (on) over.add(who);
+  else over.delete(who);
+  if (over.size > 0 === had) return;
+  if (over.size) win.setIgnoreMouseEvents(false);
+  else win.setIgnoreMouseEvents(true, { forward: true });
+}
 function narrateInput(allowed) {
   if (!narrateOpen()) return;
+  mouseOver.delete(narrateWindow);
   if (allowed) narrateWindow.setIgnoreMouseEvents(true, { forward: true });
   else narrateWindow.setIgnoreMouseEvents(true);
   narrateWindow.webContents.send("narrate", { op: "input", allowed });
@@ -2291,7 +2372,7 @@ setInterval(() => {
     x: p.x - b.x,
     y: p.y - b.y,
   });
-}, 80).unref?.();
+}, 40).unref?.();
 let narrateLooking = false;
 setInterval(async () => {
   // In recordings mode the blocks would be in this look themselves.
@@ -2313,18 +2394,57 @@ setInterval(async () => {
   }
 }, 2500).unref?.();
 const fromNarration = (event) =>
-  narrateOpen() && event.sender === narrateWindow.webContents;
+  layerWindows().find((win) => win.webContents === event.sender);
 ipcMain.on("narrate:hover", (event, on) => {
-  if (!fromNarration(event) || busy) return;
-  if (on === true && !reviewing()) narrateWindow.setIgnoreMouseEvents(false);
-  else narrateWindow.setIgnoreMouseEvents(true, { forward: true });
+  const win = fromNarration(event);
+  if (win && !busy) takeMouse("text", on === true && !reviewing(), win);
 });
 ipcMain.on("narrate:close", (event, id) => {
-  if (!fromNarration(event) || busy || typeof id !== "string") return;
-  narrateWindow.setIgnoreMouseEvents(true, { forward: true });
-  if (!narrator.remove(id)) return;
-  narrateWindow.webContents.send("narrate", { op: "remove", id });
+  const win = fromNarration(event);
+  if (!win || busy || typeof id !== "string") return;
+  takeMouse("text", false, win);
+  // Whatever main still knows of it, the block the person closed goes.
+  narrator.remove(id);
+  win.webContents.send("narrate", { op: "remove", id });
   narrateShown();
+});
+// The X of a drawing. Its page is told where the mouse is while no task
+// runs, and answers each time whether the mouse is on the X.
+let markPointer = null; // the window that was told last
+setInterval(() => {
+  let win = null,
+    at = null;
+  if (!busy && !reviewing() && drawing.size) {
+    const p = screen.getCursorScreenPoint();
+    const { id } = screen.getDisplayNearestPoint(p);
+    const layer = layers.get(id);
+    if (layer && !layer.win.isDestroyed() && drawing.on(id)) {
+      win = layer.win;
+      const b = win.getBounds();
+      at = { x: p.x - b.x, y: p.y - b.y };
+    }
+  }
+  if (markPointer && markPointer !== win && !markPointer.isDestroyed()) {
+    markPointer.webContents.send("annotate", { op: "pointer" });
+    takeMouse("marks", false, markPointer);
+  }
+  markPointer = win;
+  win?.webContents.send("annotate", { op: "pointer", ...at });
+}, 40).unref?.();
+ipcMain.on("annotate:hover", (event, on) => {
+  const win = fromNarration(event);
+  if (win)
+    takeMouse(
+      "marks",
+      on === true && win === markPointer && !busy && !reviewing(),
+      win,
+    );
+});
+ipcMain.on("annotate:close", (event, id) => {
+  const win = fromNarration(event);
+  if (!win || busy || typeof id !== "string") return;
+  drawing.close(id);
+  takeMouse("marks", false, win);
 });
 // The cards hang from the pill, up to their widest and tallest: blocks keep
 // clear of all of it, in the narration window's own pixels.
@@ -2357,6 +2477,7 @@ async function layerOn(display) {
     win.setIgnoreMouseEvents(true);
     layer = {
       win,
+      shape: shapeOfDisplay(display),
       hidden: excludeFromCapture(win),
       ready: new Promise((resolve) =>
         win.webContents.once("did-finish-load", resolve),
@@ -2383,19 +2504,26 @@ async function narrationWindow() {
   narrateInput(!busy);
   return layer.win;
 }
-// Displays changed: positions on them mean something else now.
+const shapeOfDisplay = ({ bounds, scaleFactor }) =>
+  JSON.stringify([bounds, scaleFactor]);
+// Displays changed. Windows also says so for small things, such as a taskbar
+// that hides itself: drawings go only from a display that is gone or has
+// another size, where their positions mean something else.
 function resetLayers() {
-  drawing.clear();
-  for (const [id, { win }] of layers)
-    if (win !== narrateWindow) {
-      layers.delete(id);
-      if (!win.isDestroyed()) win.close();
-    }
-  const own = [...layers.entries()][0];
-  if (!own || !narrateOpen()) return;
-  layers.delete(own[0]);
-  layers.set(shared().id, own[1]);
-  narrateWindow.setBounds(shared().bounds);
+  const now = new Map(
+    screen.getAllDisplays().map((d) => [d.id, shapeOfDisplay(d)]),
+  );
+  for (const [id, layer] of [...layers]) {
+    if (now.get(id) === layer.shape) continue;
+    drawing.leave(id);
+    layers.delete(id);
+    const own = shared();
+    if (layer.win === narrateWindow && narrateOpen() && !layers.has(own.id)) {
+      layer.shape = shapeOfDisplay(own);
+      layers.set(own.id, layer);
+      narrateWindow.setBounds(own.bounds);
+    } else if (!layer.win.isDestroyed()) layer.win.close();
+  }
 }
 // Where the system can't keep the drawings out of a capture (Linux), take
 // them off the screen for it. Returns whether anything was hidden.
@@ -2466,6 +2594,12 @@ const drawing = new Drawing({
     const rect = front.windowRect(id);
     return rect && toDip(rect);
   },
+  windowGone: (id) => front.windowInfo(id) === null,
+  // The person's own words, without what Scend adds to them.
+  request: () =>
+    String(resumedGoal || goal).split(
+      /\n\n(?:Text Scend is showing|Drawn on the user's screen)/,
+    )[0],
   removeText(ids) {
     const gone = ids
       ? ids.filter((id) => narrator.remove(id))
@@ -2483,17 +2617,22 @@ async function annotate(step) {
     return "Nothing was drawn. " + error.message;
   }
 }
-// The done-check looks at a screenshot, which never shows Scend's drawings.
-// Lay them over it, so "draw a rocket" can be checked. It goes where the
+// The done-check looks at a screenshot, which never shows Scend's drawings
+// or its text. Lay them over it, so "draw a rocket" or "put some facts on
+// the screen" can be checked. It goes where the
 // screenshot already goes.
 async function drawnOver(url) {
   const layer = layers.get(shared().id);
-  if (!layer || layer.win.isDestroyed() || !drawing.on(shared().id))
+  if (!layer || layer.win.isDestroyed() || !layerUsed(shared().id, layer.win))
     return null;
   const note =
-    drawing.describe() +
-    "\nThese are the user's requested marks on the screen, drawn by the agent.";
+    [narrator.describe(), drawing.describe()].filter(Boolean).join("\n") +
+    "\nThis text and these marks are on the user's screen now, put there by the agent. They count as shown, although no screenshot of the agent has them.";
   try {
+    // A picture draws itself for up to 2.6 s. Half of it would look unfinished.
+    const left = drawing.drawnAt + 2800 - Date.now();
+    if (left > 0) await delay(left);
+    if (layer.win.isDestroyed()) return { note };
     const under = nativeImage.createFromDataURL(url);
     const size = under.getSize();
     const over = (await layer.win.webContents.capturePage()).resize(size);
@@ -2545,6 +2684,12 @@ async function showReply(message) {
   if (!text || narrated || pillAnchor.isDestroyed() || !bar.isVisible()) return;
   const win = await narrationWindow();
   if (!win || busy) return;
+  const { at, probe } = replySpot();
+  win.webContents.send("narrate", narrator.reply(text, at, probe));
+  narrateShown();
+}
+// Where the answer hangs, and the part of the screen it covers.
+function replySpot() {
   const area = shared().bounds;
   const pill = pillAnchor.getBounds();
   const up = pillAnchor.isUp();
@@ -2559,9 +2704,27 @@ async function showReply(message) {
     w: (420 / area.width) * 1000,
     h: (80 / area.height) * 1000,
   };
-  win.webContents.send("narrate", narrator.reply(text, at, probe));
-  narrateShown();
+  return { at, probe };
 }
+// The bar grew, shrank or was dragged: the answer keeps to its edge, and
+// other text keeps clear of it.
+let followed;
+function textFollows() {
+  if (followed || !narrator.size || !narrateOpen() || pillAnchor.isDestroyed())
+    return;
+  followed = setTimeout(() => {
+    followed = null;
+    if (!narrateOpen() || pillAnchor.isDestroyed()) return;
+    const { at, probe } = replySpot();
+    narrator.hang(at, probe);
+    narrateWindow.webContents.send("narrate", {
+      op: "anchor",
+      at,
+      zone: cardsArea(shared().bounds),
+    });
+  }, 16);
+}
+pillAnchor.on("resize", textFollows);
 // The model can't see narration in its screenshots, so each request says
 // what is showing.
 function withScreenText(input) {
@@ -2569,23 +2732,15 @@ function withScreenText(input) {
     .filter(Boolean)
     .join("\n\n");
 }
-// Marks stay 7 s. A cursor label leaves after 1.8 s, so the overlay goes
-// with it unless other marks are still showing.
-let marksUntil = 0;
+// Marks stay 7 s after the last one.
 function mark(s) {
   if (!overlay || overlay.isDestroyed()) return;
-  const shown = overlay.isVisible();
-  if (!shown) overlay.setBounds(shared().bounds);
+  if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
   overlay.showInactive();
   overlay.webContents.send("mark", s);
   clearTimeout(clearMarks);
   if (s.action === "numbers") return;
-  const now = Date.now();
-  marksUntil = Math.max(
-    now + (s.action === "cursor" ? 2000 : 7000),
-    shown ? marksUntil : 0,
-  );
-  clearMarks = setTimeout(clearOverlay, marksUntil - now);
+  clearMarks = setTimeout(clearOverlay, 7000);
 }
 const browserContext = (check) =>
   process.platform === "win32"
@@ -2617,6 +2772,10 @@ if (timing.on) {
   guard.access.run = (...args) => timing.time("uia", () => read(...args));
 }
 let executing;
+// The last call sent nothing (app not found, no window yet, call rejected).
+// The screen needs no new look, but later calls of the same reply assumed it
+// had worked, so typing could land in another app.
+let nothingRan = false;
 async function act(steps, localOnly = false) {
   validate(steps);
   return runBatch(steps, localOnly);
@@ -2640,6 +2799,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     return "Simulation ended. No actions applied.";
   }
   const token = (executing = epoch);
+  nothingRan = false;
   const batch = { entry: null, sent: [], inputs: [] };
   const signal = guard.signal,
     task = journal.active,
@@ -2648,12 +2808,12 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     const result = targetWindow
       ? await executeBound(steps, batch, signal, targetWindow)
       : await execute(steps, localOnly, resolveStep, batch);
-    if (
-      token === epoch &&
-      !localOnly &&
-      (guard.awaitingScreen || guard.unverified)
-    )
-      recovery.protect(batch.inputs);
+    if (token === epoch && !localOnly) {
+      // Before protect, so this batch never releases its own input.
+      if (clearlyWorked(batch, guard.resultPending)) recovery.worked();
+      if (guard.awaitingScreen || guard.unverified)
+        recovery.protect(batch.inputs);
+    }
     if (batch.entry?.state === "Dispatching")
       batch.entry.state =
         guard.unverified || guard.awaitingScreen ? "Unconfirmed" : "Sent";
@@ -2679,7 +2839,10 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     // gone out. The model gets a plain account and a new screen, and the
     // task only stops after repeated blocks with no progress (tasks.js).
     if (error.code === "ALREADY_SENT" && !localOnly && !resolveStep) {
-      if (batch.entry) batch.entry.state = "Duplicate skipped";
+      if (batch.entry) {
+        batch.entry.state = "Duplicate skipped";
+        batch.entry.reason = error.rule;
+      }
       if (batch.inputs.length && (guard.unverified || guard.awaitingScreen))
         recovery.protect(batch.inputs);
       // Keep all existing protections. Only a new observation unlocks input.
@@ -2715,6 +2878,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       if (batch.entry) batch.entry.state = "Rejected";
       recovery.spend("invalid-call");
       if (batch.inputs.length) guard.requireObservation();
+      nothingRan = true;
       return (
         (batch.sent.length
           ? "Sent in this call: " + batch.sent.join(", ") + ". "
@@ -2724,6 +2888,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       );
     }
     if (sentNothing && !dispatched) {
+      nothingRan = true;
       if (error.code === "INVALID_BATCH_TARGET") {
         recovery.spend("invalid-call");
         return error.message;
@@ -2946,6 +3111,16 @@ async function execute(steps, localOnly, resolveStep, batch) {
     if (!localOnly && !resolveStep) recovery.assertFresh(s);
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
+    // The driver may queue this step behind a launch it is still answering.
+    // Input must follow its focus check at once, so wait here, before it.
+    if (
+      answering &&
+      !nativeRead &&
+      !["wait", "label", "box", "line"].includes(a)
+    ) {
+      await answering;
+      signal.throwIfAborted();
+    }
     // Bind input to the window present BEFORE the approval panel opens.
     // A native read sends no input, so the window in front doesn't matter.
     if (
@@ -3121,7 +3296,12 @@ async function execute(steps, localOnly, resolveStep, batch) {
         if (back) return back;
       }
       const topBefore = new Set(front.topWindows() ?? []);
-      const opened = await launch(
+      let sent = false;
+      const request = () => {
+        dispatch();
+        sent = true;
+      };
+      const answer = launch(
         cua,
         s.text,
         signal,
@@ -3129,13 +3309,28 @@ async function execute(steps, localOnly, resolveStep, batch) {
         browserContext(checkFocus),
         async (name) => {
           await review("Open " + name + "?");
-          dispatch();
+          request();
         },
         async () => {
           if (!localOnly) await review(s.text);
-          dispatch();
+          request();
         },
       );
+      const settled = answer
+        .catch(() => {})
+        .then(() => {
+          if (answering === settled) answering = null;
+        });
+      answering = settled;
+      const opened =
+        localOnly || process.platform !== "win32"
+          ? await answer
+          : await launched(answer, s.text, {
+              front: front.frontWindow,
+              before: topBefore,
+              sent: () => sent,
+              signal,
+            });
       if (!localOnly) await guard.settle(220);
       signal.throwIfAborted();
       // A packaged app (Notepad, Calculator) can take a second or more to
@@ -3148,18 +3343,28 @@ async function execute(steps, localOnly, resolveStep, batch) {
             ? opened.windows.length
             : null,
           active: opened?.active ?? null,
+          ...(opened?.early && { early: true }),
         },
       });
       if (!localOnly && !opened?.active)
         await surface(opened, topBefore, changed, signal);
       launchedNow(s.text, changed);
+      if (!localOnly && !resolveStep && changed()) {
+        const note = await goOn(s, steps.slice(index + 1), signal);
+        if (note) {
+          result = [result, note].filter(Boolean).join(" ");
+          continue;
+        }
+      }
       if (!localOnly && changed()) return guard.focusChanged(s);
-      if (!localOnly && noWindow(opened))
+      if (!localOnly && noWindow(opened)) {
+        nothingRan = true;
         return (
           "No window for " +
           s.text +
           " appeared yet. Nothing else ran. A packaged app can take a few seconds: wait once, then call list_windows to look for it. If it is not there, stop and tell the user. Do not act in other apps."
         );
+      }
       continue;
     }
     const before = localOnly
@@ -3230,6 +3435,13 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (!localOnly) await guard.settle(220);
       if (!localOnly) await surface(null, topBefore, changed, signal);
       launchedNow(s.text, changed);
+      if (!localOnly && !resolveStep && changed()) {
+        const note = await goOn(s, steps.slice(index + 1), signal);
+        if (note) {
+          result = [result, note].filter(Boolean).join(" ");
+          continue;
+        }
+      }
       await verify();
       signal.throwIfAborted();
       if (!localOnly && changed()) return guard.focusChanged(s);
@@ -3309,16 +3521,6 @@ async function execute(steps, localOnly, resolveStep, batch) {
     signal.throwIfAborted();
     if (pointerInput || a === "move") last = await cursor();
     signal.throwIfAborted();
-    cursorLabel(
-      s,
-      before.item,
-      s.x == null
-        ? last
-        : {
-            x: bounds.x + (bounds.width * (a === "drag" ? s.toX : s.x)) / 1000,
-            y: bounds.y + (bounds.height * (a === "drag" ? s.toY : s.y)) / 1000,
-          },
-    );
     if (
       localOnly &&
       a.includes("click") &&
@@ -3395,13 +3597,14 @@ function connect() {
       os: process.platform,
       displays: screen.getAllDisplays?.().length,
     },
-    needsScreen: () => guard.resultPending,
+    needsScreen: () => guard.resultPending || nothingRan,
     model: modelSettings(config, providerEnv)[mode],
     ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(benchRun?.reasoning && { reasoning: benchRun.reasoning }),
     speed: config.speed,
     selected: (model) => ui("model", model),
+    pause: pauses[listening(config).pause],
     audioEnabled: !!config.routerAudio,
     localVoice: mode === "chatgpt" && !!config.localVoice,
     language: languageCode(config.language),
@@ -3448,6 +3651,7 @@ function connect() {
       const hint = bound
         ? workspace.instructions(bound)
         : await guard.observe(frame, share && config.shareControls === true);
+      recovery.observed();
       const recent =
         voice && share && interruption && Date.now() - interruption.at < 30000
           ? "Previous request interrupted. Only use this to avoid duplicate input, never to resume without instructions. " +
@@ -3527,6 +3731,8 @@ function connect() {
         ui("reconnect");
     },
     status: (text, streaming = false) => {
+      // Say that Scend hears you before the turn makes it look busy.
+      if (text === "Listening…" && live?.speech) showHeard(true);
       if (voice && !journal.active && text !== "Listening…") ensureTask();
       if (!busy) {
         busy = true;
@@ -3538,6 +3744,7 @@ function connect() {
           replies.preview(text);
       } else status(text);
     },
+    writing: (tool) => ui("writing", tool),
     frame: async (background = false) => {
       if (bound) return scopedImage();
       const token = epoch;
@@ -3582,10 +3789,8 @@ setupHandler("startTask", async (event, request) => {
   }
   // Hide before activating the bar, so focus and input can return to
   // the user's previous application through the normal release path.
-  desktop.hide(true);
-  await show();
-  if (request.trim()) await submit(null, request);
-  else ui("startMic");
+  await desktop.leave();
+  await arrive(() => (request.trim() ? submit(null, request) : ui("startMic")));
   return true;
 });
 ipcMain.handle("replyLink", async (event, href) => {
@@ -3789,9 +3994,71 @@ ipcMain.on("hide", (event) => {
 });
 ipcMain.on("audio", (event, bytes) => {
   if (!voice || !fromBar(event)) return;
-  if (reviewing() && !paused?.card) spokenApproval?.audio(bytes);
-  else live?.audio(bytes);
+  listen(bytes);
 });
+function listen(bytes) {
+  const talking = ears?.push(bytes);
+  const target = reviewing() && !paused?.card ? spokenApproval : live;
+  target?.audio(bytes, talking);
+  // A service that finds the end of a sentence itself doesn't tell the pill.
+  const now = target?.speech
+    ? target.speech.active
+    : !!hearing?.push(!!talking);
+  showHeard(now);
+}
+function showHeard(now) {
+  if (now && talk) talk.heard = true;
+  if (now === heard) return;
+  heard = now;
+  ui("hearing", now);
+}
+// Ends a voice session that lasted as long as the shortcut was held. The
+// model connection stays for a while, as after a typed task.
+function endVoice() {
+  voice = heard = false;
+  talk = null;
+  ui("voiceEnd");
+}
+// The shortcut is held: open the mic. While a spoken task runs, this lets you
+// correct it. Any other task stops first, as with a short press.
+async function startTalk() {
+  if (reviewing() || (voice && !talk)) return;
+  if (!voice && busy) stop();
+  const now = (talk = { held: true });
+  if (live?.speech) live.speech.held = true;
+  if (!voice) await show();
+  if (talk === now && now.held) ui("talk", true);
+}
+function endTalk() {
+  if (!talk) return;
+  talk.held = false;
+  ui("talk", false);
+}
+// The mic is closed and every block of it has arrived.
+ipcMain.on("talked", (event) => {
+  if (!fromBar(event) || !voice || !talk || talk.held) return;
+  if (live?.speech) {
+    live.speech.held = false;
+    live.speech.finish();
+  } else if (talk.heard) {
+    // Live services end a sentence when they hear silence.
+    const quiet = Buffer.alloc((live?.rate || 24000) / 25);
+    const blocks = pauses[listening(config).pause] / 20 + 30;
+    for (let i = 0; i < blocks && voice; i++) listen(quiet);
+  }
+  if (!talk || busy) return;
+  // A live service may take a moment to answer, or may have heard nothing.
+  if (!talk.heard) return nothingSaid(talk);
+  setTimeout(nothingSaid, 6000, talk).unref();
+});
+function nothingSaid(turn) {
+  if (talk !== turn || turn.held || busy) return;
+  endVoice();
+  visibility?.restore();
+  tray?.setToolTip("Scend");
+  idle();
+  status(tr("Didn’t catch that. Try again or type it."));
+}
 ipcMain.handle("voice", async (event) => {
   if (!fromBar(event)) throw Error("Invalid sender");
   if (journal.active?.provider === "mcp")
@@ -3862,6 +4129,10 @@ ipcMain.handle("voice", async (event) => {
   }
   if (requested !== epoch) return;
   if (!targetWindow && !compositor) visibility.beginCapture();
+  const { pause, sensitivity } = listening(config);
+  ears = new Ears(client.rate || 24000, sensitivity);
+  hearing = new Hearing(pauses[pause]);
+  if (client.speech) client.speech.held = !!talk?.held;
   voice = true;
   if (config.voiceApproval && whisperLanguage(config.language))
     ready("whisper", fetch, AbortSignal.timeout(2000)).then(
@@ -4298,6 +4569,7 @@ function mcpDesktop() {
 }
 function cleanup() {
   cleanShot?.close();
+  clickShot?.close();
   cua.close();
   whisper?.stop();
   numbers.clear();
@@ -4429,8 +4701,11 @@ else
       () => barHit?.screenRects() ?? [bar.getBounds()],
       process.platform === "win32" ? excludeFromCapture : undefined,
     );
-    overlayPrivate = excludeFromCapture(overlay);
-    if (overlayPrivate && process.platform === "win32" && config.captureBar)
+    if (
+      excludeFromCapture(overlay) &&
+      process.platform === "win32" &&
+      config.captureBar
+    )
       overlay.setContentProtection(false);
     if (waylandOnly)
       bar.on("blur", () => {
@@ -4444,6 +4719,7 @@ else
       screen,
       method: hitMethod(process.platform, x11, region),
       region,
+      left: () => ui("pointerLeft"),
     });
     position();
     bar.webContents.on("did-finish-load", position);
@@ -4456,6 +4732,7 @@ else
       }, 180);
     };
     bar.on(process.platform === "linux" ? "move" : "moved", fitAfterDrag);
+    bar.on("move", textFollows);
     bar.once("closed", () => clearTimeout(moved));
     if (process.platform === "win32") {
       const self = bar.getNativeWindowHandle().readBigUInt64LE();
@@ -4487,14 +4764,30 @@ else
         ui("dismiss");
       } else show();
     };
+    const hold = new HoldToTalk({
+      down: () => driver.spaceHeld(),
+      tap: toggle,
+      start: () => startTalk().catch((e) => status(tr(e.message))),
+      end: endTalk,
+    });
+    app.once("will-quit", () => hold.close());
+    const pressed = () => {
+      if (
+        config.holdToTalk === true &&
+        driver.spaceHeld &&
+        provider() !== "minicpm"
+      )
+        hold.press();
+      else toggle();
+    };
     // XWayland only sees keys while one of its own windows has focus, so a
     // shortcut registered here would look set up and then do nothing.
     shortcut =
       driver.gnome || waylandOnly
         ? tr("Tray only")
-        : globalShortcut.register("Control+Space", toggle)
+        : globalShortcut.register("Control+Space", pressed)
           ? "Ctrl + Space"
-          : globalShortcut.register("Alt+Space", toggle)
+          : globalShortcut.register("Alt+Space", pressed)
             ? "Alt + Space"
             : tr("Tray only");
     tray = new Tray(trayIcon());

@@ -5,6 +5,9 @@ const { cleanName } = require("./map");
 // Windows PowerShell ships with the .NET Framework UI Automation client. Keep
 // it out of Electron's UI thread: a single provider call can block indefinitely.
 // This helper only reads controls. All input delivery goes through Cua.
+// Starting PowerShell and compiling the class takes far longer than a read, so
+// one helper stays open and answers "id json" lines in order. It ends when its
+// input closes, which also happens when Scend exits or crashes.
 const script = String.raw`
 $ErrorActionPreference = 'Stop'
 $writer = [IO.StreamWriter]::new([Console]::OpenStandardOutput(), [Text.UTF8Encoding]::new($false))
@@ -53,6 +56,7 @@ public sealed class ActiveWindow {
   struct Pixel { public int x, y; }
 
   public string window;
+  public bool blank;
   public KeyboardTarget keyboard;
   public List<ControlInfo> controls = new List<ControlInfo>();
   readonly IntPtr handle;
@@ -130,6 +134,43 @@ public sealed class ActiveWindow {
           };
           return;
         }
+        node = TreeWalker.RawViewWalker.GetParent(node);
+      }
+    } catch (ElementNotAvailableException) { }
+      catch (InvalidOperationException) { }
+      catch (COMException) { }
+  }
+
+  // Whether the focused control is an empty text field of this window. Reports
+  // only yes or no, and reads at most two characters of a whole document. An editor such as
+  // Notepad is a "document" to UI Automation. Accept only native ones, never
+  // a web page.
+  public void ReadBlank() {
+    try {
+      var field = AutomationElement.FocusedElement;
+      if (field == null) return;
+      var info = field.Current;
+      bool native = info.ControlType == ControlType.Document &&
+        (info.ClassName == "Edit" || info.ClassName == "RichEditD2DPT" || info.ClassName == "RICHEDIT50W");
+      if (info.ControlType != ControlType.Edit && !native) return;
+      if (!info.IsEnabled || info.IsOffscreen || info.IsPassword || !info.HasKeyboardFocus ||
+          info.ProcessId <= 0 || info.ProcessId == self) return;
+      object pattern;
+      var locked = field.GetCurrentPropertyValue(ValuePattern.IsReadOnlyProperty, true);
+      if (native) {
+        if (!field.TryGetCurrentPattern(TextPattern.Pattern, out pattern)) return;
+        var range = ((TextPattern)pattern).DocumentRange;
+        if (!(locked is bool)) locked = range.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
+        if (!Object.Equals(locked, false) || range.GetText(2).Trim().Length > 0) return;
+      } else {
+        // The text pattern of a web field can cover text around the field.
+        if (!Object.Equals(locked, false) ||
+            !field.TryGetCurrentPattern(ValuePattern.Pattern, out pattern) ||
+            ((ValuePattern)pattern).Current.Value.Length > 0) return;
+      }
+      var node = field;
+      for (int i=0; node != null && i<40; i++) {
+        if (Automation.Compare(node,root)) { blank = true; return; }
         node = TreeWalker.RawViewWalker.GetParent(node);
       }
     } catch (ElementNotAvailableException) { }
@@ -259,19 +300,29 @@ public sealed class ActiveWindow {
 
 }
 '@
-$line = [Console]::ReadLine()
-if ($null -eq $line) { exit 0 }
-$request = ConvertFrom-Json -InputObject $line
-$view = [ActiveWindow]::new($request.self)
-if ($request.window) {
-  if ($request.window -cne $view.window) { exit 1 }
-  $view.Probe($request.x, $request.y)
-} else {
-  $view.ReadKeyboardTarget()
-  if (!$request.keyboard) { $view.Walk() }
+while ($true) {
+  $line = [Console]::ReadLine()
+  if ($null -eq $line) { exit 0 }
+  $request = $null
+  $reply = 'null'
+  try {
+    $request = ConvertFrom-Json -InputObject $line
+    $view = [ActiveWindow]::new($request.self)
+    $same = !$request.window -or $request.window -ceq $view.window
+    if ($request.window) {
+      if ($same) { $view.Probe($request.x, $request.y) }
+    } elseif ($request.blank) {
+      $view.ReadBlank()
+    } else {
+      $view.ReadKeyboardTarget()
+      if (!$request.keyboard) { $view.Walk() }
+    }
+    if ($same -and $view.Active()) {
+      $reply = ConvertTo-Json -InputObject $view -Depth 4 -Compress
+    }
+  } catch { $reply = 'null' }
+  $writer.WriteLine([string]$request.id + ' ' + $reply)
 }
-if (!$view.Active()) { exit 1 }
-$writer.WriteLine((ConvertTo-Json -InputObject $view -Depth 4 -Compress))
 `;
 
 const roles = new Set([
@@ -397,14 +448,74 @@ function openHelper(start) {
   );
 }
 
+// Compiling can outlast the first read on a slow computer. Let it finish, so
+// the next read finds a helper that is ready.
+const STARTING = 20_000;
+// The helper holds some memory. Close it when nothing has asked for a while.
+const IDLE = 5 * 60_000;
+
 function createAdapter(start = process.platform === "win32" && spawn) {
+  let helper = null,
+    last = 0;
+
+  // Every read still waiting on this helper fails, which means no input.
+  function drop(target) {
+    if (helper === target) helper = null;
+    clearTimeout(target.idle);
+    for (const job of target.jobs.values()) {
+      clearTimeout(job.limit);
+      job.answer(null);
+    }
+    target.jobs.clear();
+    if (target.child.exitCode === null) target.child.kill();
+  }
+
+  function open() {
+    const child = openHelper(start);
+    const current = { child, jobs: new Map(), ready: false, idle: null };
+    const lost = () => drop(current);
+    let buffer = "";
+    child.once("error", lost);
+    child.once("close", lost);
+    child.stdin.on("error", lost);
+    child.stdout.on("error", lost);
+    child.stdout.setEncoding("utf8").on("data", (chunk) => {
+      if (helper !== current) return;
+      buffer += chunk;
+      let end;
+      while ((end = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 1);
+        const [, id, body] = /^(\d+) (.*?)\r?$/.exec(line) ?? [];
+        const job = current.jobs.get(Number(id));
+        let reply;
+        try {
+          reply = JSON.parse(body);
+        } catch {
+          return lost();
+        }
+        if (!job || body.length > 96 * 1024) return lost();
+        current.jobs.delete(Number(id));
+        current.ready = true;
+        clearTimeout(job.limit);
+        job.answer(reply);
+      }
+      if (buffer.length > 96 * 1024) lost();
+    });
+    // An idle helper must not keep Scend running.
+    child.unref?.();
+    child.stdin.unref?.();
+    child.stdout.unref?.();
+    return current;
+  }
+
   function run(method, options) {
     const { window, control, signal } = options ?? {};
-    const reading = method === "snapshot" || method === "keyboard";
+    const reading = method !== "matches";
     const failure = reading ? null : false;
     if (!start || signal?.aborted) return Promise.resolve(failure);
-    const request = { self: process.pid };
-    if (method === "keyboard") request.keyboard = true;
+    const request = { id: ++last, self: process.pid };
+    if (method === "keyboard" || method === "blank") request[method] = true;
     let expected;
     if (!reading) {
       expected = item(control);
@@ -415,52 +526,45 @@ function createAdapter(start = process.platform === "win32" && spawn) {
     }
 
     return new Promise((resolve) => {
-      let child,
-        buffer = "",
-        result,
-        done = false;
+      let done = false;
       const finish = (value) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
         signal?.removeEventListener("abort", cancel);
-        if (child?.exitCode === null) child.kill();
         resolve(value);
       };
+      // The helper still answers a cancelled read. That answer is dropped.
       const cancel = () => finish(failure);
       const timeout = reading ? 3000 : 1850;
       const timer = setTimeout(cancel, timeout);
+      signal?.addEventListener("abort", cancel, { once: true });
       try {
-        child = openHelper(start);
-        signal?.addEventListener("abort", cancel, { once: true });
-        child.once("error", cancel);
-        child.stdin.once("error", cancel);
-        child.stdout.once("error", cancel);
-        child.once("close", (code) =>
-          finish(
-            code === 0 && result !== undefined && !buffer && !signal?.aborted
-              ? result
-              : failure,
+        const current = (helper ??= open());
+        current.jobs.set(request.id, {
+          answer(reply) {
+            if (done) return;
+            if (!reply) return finish(failure);
+            if (method === "blank")
+              return finish(token(reply.window) && reply.blank === true);
+            finish(
+              reading
+                ? snapshotData(reply)
+                : sameTarget(reply, window, expected),
+            );
+          },
+          // A provider can block the helper for good. Start a new one then.
+          limit: setTimeout(
+            () => drop(current),
+            current.ready ? timeout : STARTING,
           ),
-        );
-        child.stdout.setEncoding("utf8").on("data", (chunk) => {
-          if (done) return;
-          buffer += chunk;
-          if (buffer.length > 96 * 1024 || result !== undefined)
-            return cancel();
-          if (!buffer.includes("\n")) return;
-          try {
-            const reply = JSON.parse(buffer);
-            buffer = "";
-            if (reading) return (result = snapshotData(reply));
-            result = !signal?.aborted && sameTarget(reply, window, expected);
-          } catch {
-            cancel();
-          }
         });
-        const line = JSON.stringify(request) + "\n";
-        child.stdin.end(line);
+        clearTimeout(current.idle);
+        current.idle = setTimeout(() => drop(current), IDLE);
+        current.idle.unref?.();
+        current.child.stdin.write(JSON.stringify(request) + "\n");
       } catch {
+        if (helper) drop(helper);
         cancel();
       }
     });
@@ -468,6 +572,7 @@ function createAdapter(start = process.platform === "win32" && spawn) {
   return {
     snapshot: (options) => run("snapshot", options),
     keyboard: (options) => run("keyboard", options),
+    blank: (options) => run("blank", options),
     matches: (options) => run("matches", options),
   };
 }

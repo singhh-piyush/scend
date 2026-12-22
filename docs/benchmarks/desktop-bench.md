@@ -53,7 +53,7 @@ The summary gives the pass rate, the median time and steps over all tasks and ov
 - **interrupted**: someone touched the mouse or keyboard.
 - **wrong result**: the task finished, but the check failed.
 
-Each task also leaves a local task log (Settings > Advanced > Task logs) with its actions, states and stop reason.
+Each task also leaves a local task log (App > More > Task logs) with its actions, states and stop reason.
 
 ## Doctor
 
