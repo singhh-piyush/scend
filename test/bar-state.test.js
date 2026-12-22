@@ -6,6 +6,7 @@ const {
   isProgress,
   isWaiting,
   writingStep,
+  SpokenWords,
 } = require("../app/bar-state");
 const { Spring, TideMotion, voiceLines, penAt } = require("../app/bar-motion");
 const { translate } = require("../app/i18n");
@@ -206,4 +207,44 @@ test("the pen writes its line, then goes back as the line fades", () => {
   const { drawn, back, ink } = penAt(2099);
   assert(drawn === 1 && back > 0.99 && ink === 0);
   assert.equal(penAt(2100).drawn, 0);
+});
+
+test("your words are sure once two reads agree, and the final ones stay a moment", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let changes = 0;
+  const line = new SpokenWords(() => changes++);
+  const seen = () =>
+    line.words.map(({ word, sure }) => (sure ? word : `(${word})`)).join("");
+  line.read("Open your door");
+  assert.equal(seen(), "(Open )(your )(door)");
+  assert(!line.held);
+  line.read("open YouTube and");
+  assert.equal(seen(), "open (YouTube )(and)");
+  line.ended();
+  assert(line.held);
+  line.read("Open YouTube, and play.", true);
+  assert.equal(seen(), "Open YouTube, and play.");
+  t.mock.timers.tick(SpokenWords.hold - 1);
+  assert(line.held);
+  t.mock.timers.tick(1);
+  assert(!line.held);
+  assert.deepEqual(line.words, []);
+  assert.equal(changes, 1);
+  // No words yet, or nothing understood: nothing to keep.
+  line.ended();
+  line.read("", true);
+  assert(!line.held);
+});
+test("languages without spaces are split into words too", () => {
+  assert(SpokenWords.split("打开浏览器。").length > 1);
+  assert.equal(SpokenWords.split("打开浏览器。").join(""), "打开浏览器。");
+  assert.deepEqual(SpokenWords.split("  "), []);
+});
+test("your last words go before Thinking, but never before a question or a pause", () => {
+  const task = { busy: true, voice: true, heard: true };
+  assert.equal(barState(task), "listening");
+  assert.equal(barState({ ...task, asking: true }), "asking");
+  assert.equal(barState({ ...task, busy: false, paused: true }), "paused");
+  assert.equal(barState({ ...task, speaking: true }), "listening");
+  assert.equal(barState({ ...task, heard: false }), "thinking");
 });

@@ -160,8 +160,7 @@ class Speech {
     this.partialRequest = null;
   }
   startPartial() {
-    if (!this.onPartial || this.parts.length < 12 || this.parts.length > 150)
-      return;
+    if (!this.onPartial || this.parts.length < 12) return;
     const controller = new AbortController();
     const request = { controller };
     this.partialRequest = request;
@@ -177,6 +176,20 @@ class Speech {
       .finally(() => {
         if (this.partialRequest === request) this.partialRequest = null;
       });
+  }
+  // The person goes on after a pause. What was read in it is no longer the
+  // whole sentence, but its words can already show.
+  keepPending() {
+    const { controller, result } = this.pending;
+    if (!this.onPartial || controller.signal.aborted)
+      return this.discardTranscript();
+    this.pending = null;
+    const request = (this.partialRequest = { controller });
+    result.then((text) => {
+      if (this.partialRequest !== request) return;
+      this.partialRequest = null;
+      if (text) this.onPartial(text);
+    });
   }
   async transcript(audio, signal, pending) {
     if (pending) {
@@ -230,11 +243,11 @@ class Speech {
         this.partialBlocks = 0;
       }
     } else {
-      if (loud && this.pending) this.discardTranscript();
-      if (!loud) this.discardPartial();
+      if (loud && this.pending) this.keepPending();
       if (loud && !this.partialRequest) {
         this.partialBlocks++;
-        if (this.partialBlocks >= 15) {
+        // The clip grows, so the reads of a long one get further apart.
+        if (this.partialBlocks >= Math.max(15, this.parts.length / 20)) {
           this.partialBlocks = 0;
           this.startPartial();
         }
@@ -253,6 +266,8 @@ class Speech {
         this.attempts < 4
       ) {
         this.attempts++;
+        // The clip up to this pause has everything the last one had.
+        this.discardPartial();
         const controller = new AbortController();
         const clip = wave(Buffer.concat(this.parts), this.rate);
         // A timed-out clip already used the full Whisper budget. Report it

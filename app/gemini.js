@@ -488,6 +488,7 @@ class Gemini {
       this.expect(turn, turn.heard);
       turn.run?.hear(turn.heard);
       this.goalKnown?.(turn.heard);
+      this.partial?.(turn.heard);
       if (!turn.rounds) this.deadline(turn);
     }
     if (e.pcm?.length && this.speaker) {

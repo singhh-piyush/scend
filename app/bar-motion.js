@@ -347,16 +347,57 @@ function barMotion(bar, send) {
   // Hold each item at its previous centre as the row reflows. Animate
   // the translation alone so Stop, labels and Tide are never stretched.
   let previous = new Map();
+  // Your words. Only what changed is written again, so the rest stays still.
+  const spoken = details.querySelector("#words");
+  function words(list) {
+    const text = spoken.firstElementChild;
+    if (!list.length) {
+      if (spoken.hidden) return;
+      if (visible && !covered && !reduced.matches) {
+        // They leave upwards, as a step does.
+        const ghost = spoken.cloneNode(true);
+        ghost.removeAttribute("id");
+        ghost.classList.add("gone");
+        ghost.style.width = spoken.offsetWidth + "px";
+        details.after(ghost);
+        const fade = ghost.animate(
+          [{ opacity: 1 }, { opacity: 0, transform: "translateY(-24px)" }],
+          { duration: 170, easing: "ease-out", fill: "forwards" },
+        );
+        fade.onfinish = fade.oncancel = () => ghost.remove();
+      }
+      text.replaceChildren();
+    }
+    list.forEach(({ word, sure }, i) => {
+      let el = text.children[i];
+      if (el?.textContent !== word) {
+        const next = document.createElement("i");
+        next.textContent = word;
+        if (el) el.replaceWith(next);
+        else text.append(next);
+        el = next;
+      }
+      el.classList.toggle("guess", !sure);
+    });
+    while (text.children.length > list.length) text.lastChild.remove();
+    spoken.hidden = !list.length;
+    details.classList.toggle("words", !!list.length);
+  }
   // roll: the old words leave upwards and the new ones come in from below.
+  let shown = false; // the word is on screen, not only read out
   function label(el, text, roll = false) {
-    const old = el.textContent;
-    if (old !== text) el.textContent = text;
+    const old = shown ? el.textContent : "";
+    const same = el.textContent === text;
+    shown = !el.classList.contains("unseen");
+    if (!same) el.textContent = text;
     const row = new Map();
     for (const item of details.children) {
-      if (item.hidden || !item.id) continue;
+      if (item.hidden || !item.id || item === spoken) continue;
       row.set(
         item,
-        item.offsetLeft + item.offsetWidth / 2 - details.offsetWidth / 2,
+        item.offsetLeft +
+          item.offsetWidth / 2 -
+          (item.offsetParent || details).offsetWidth / 2,
       );
     }
     const animate =
@@ -386,27 +427,29 @@ function barMotion(bar, send) {
     }
     const x = previous.get(el);
     previous = row;
-    if (old === text) return;
+    if (same) return;
     details.querySelector(".previous")?.remove();
-    if (!animate || !old || x === undefined) return;
-    const ghost = document.createElement("span");
-    ghost.className = "previous";
-    ghost.setAttribute("aria-hidden", "true");
-    ghost.textContent = old;
-    ghost.style.left = "calc(50% + " + x + "px)";
-    el.before(ghost);
-    const fade = ghost.animate(
-      [
-        { opacity: 1 },
-        {
-          opacity: 0,
-          filter: "blur(2px)",
-          transform: `translateY(${roll ? -24 : -3}px)`,
-        },
-      ],
-      { duration: roll ? 260 : 95, easing: "ease-out", fill: "forwards" },
-    );
-    fade.onfinish = fade.oncancel = () => ghost.remove();
+    if (!animate || !shown || x === undefined || !(old || roll)) return;
+    if (old) {
+      const ghost = document.createElement("span");
+      ghost.className = "previous";
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.textContent = old;
+      ghost.style.left = "calc(50% + " + x + "px)";
+      el.before(ghost);
+      const fade = ghost.animate(
+        [
+          { opacity: 1 },
+          {
+            opacity: 0,
+            filter: "blur(2px)",
+            transform: `translateY(${roll ? -24 : -3}px)`,
+          },
+        ],
+        { duration: roll ? 260 : 95, easing: "ease-out", fill: "forwards" },
+      );
+      fade.onfinish = fade.oncancel = () => ghost.remove();
+    }
     el.animate(
       [
         { opacity: 0, filter: "blur(2px)", translate: `0 ${roll ? 24 : 3}px` },
@@ -516,6 +559,8 @@ function barMotion(bar, send) {
       anchor = data;
       position();
     },
+    words,
+    wrote: () => !spoken.hidden,
     volume(v, levels) {
       level = v;
       heard = levels ?? heard.map(() => 0);

@@ -4,6 +4,7 @@ function barState({
   progress,
   voice,
   hearing,
+  heard,
   speaking,
   paused,
   outcome,
@@ -15,6 +16,8 @@ function barState({
   // Talking starts a turn at once. Show that Scend hears you, not that it
   // thinks, until you stop.
   if (voice && hearing) return "listening";
+  // Your last words stay a moment, so you can see what Scend understood.
+  if (heard && !speaking) return "listening";
   if (busy && progress)
     return ["label", "line", "box", "numbers", "annotate"].includes(
       progress.action,
@@ -90,6 +93,58 @@ class StepLine {
   }
 }
 
+// The words you say, while you say them. Whisper reads the whole sentence again
+// each time, so a word can still change. It is sure once two reads agree on it.
+class SpokenWords {
+  // How long the final words stay, and how long to wait for them.
+  static hold = 1100;
+  static wait = 2500;
+  words = [];
+  // You stopped talking, and these words still show.
+  held = false;
+  constructor(change) {
+    this.change = change;
+  }
+  static split(text) {
+    const words = [];
+    // Not every language has spaces. Punctuation stays with its word.
+    for (const { segment, isWordLike } of new Intl.Segmenter(undefined, {
+      granularity: "word",
+    }).segment(text.trim().replace(/\s+/g, " ")))
+      if (isWordLike || !words.length) words.push(segment);
+      else words[words.length - 1] += segment;
+    return words;
+  }
+  read(text, final) {
+    const bare = (word = "") =>
+      word.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
+    const before = this.words;
+    this.words = SpokenWords.split(text).map((word, i) => ({
+      word,
+      sure: final || bare(word) === bare(before[i]?.word),
+    }));
+    if (final) this.keep(SpokenWords.hold);
+  }
+  // You stopped talking. The final text is on its way.
+  ended() {
+    if (this.words.length) this.keep(SpokenWords.wait);
+  }
+  keep(ms) {
+    clearTimeout(this.timer);
+    this.held = this.words.length > 0;
+    if (!this.held) return;
+    this.timer = setTimeout(() => {
+      this.clear();
+      this.change();
+    }, ms);
+  }
+  clear() {
+    clearTimeout(this.timer);
+    this.words = [];
+    this.held = false;
+  }
+}
+
 const progressMessages = [
   "Thinking…",
   "Thinking locally…",
@@ -114,4 +169,5 @@ if (typeof module !== "undefined")
     isWaiting,
     writingStep,
     StepLine,
+    SpokenWords,
   };
