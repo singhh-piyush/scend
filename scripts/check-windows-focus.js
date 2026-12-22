@@ -330,6 +330,7 @@ async function test() {
             times.push(Math.round(performance.now() - start));
           }
           console.log("::notice::UIA field reads in ms: " + times.join(", "));
+          assert.equal(await access.run("blank"), true, "Empty web field");
         }
         await check();
         await guard.observe("test");
@@ -428,8 +429,55 @@ async function test() {
         if (target.connected) target.disconnect();
       }
     }
+    if (process.env.GITHUB_ACTIONS === "true") await checkEditor(cua);
   } finally {
     await cua.close();
+  }
+}
+
+// A real Notepad, opened by this test on the hosted runner only. An empty one
+// allows typing right after a launch, and one with text doesn't.
+async function checkEditor(cua) {
+  const { frontWindow } = require("../app/controls/front");
+  const access = platformAccess();
+  const notepad = spawn("notepad.exe", { stdio: "ignore" });
+  try {
+    let window;
+    for (let i = 0; i < 20 && !window; i++) {
+      await wait(250);
+      const front = frontWindow();
+      if (/^notepad$/i.test(front?.app?.name || "")) window = front;
+    }
+    if (!window) {
+      console.log("::notice::Notepad did not come to the front. Not checked.");
+      return;
+    }
+    // The first read can still be starting the helper.
+    let empty = null;
+    for (let i = 0; i < 8 && empty !== true; i++) {
+      empty = await access.run("blank");
+      if (empty !== true) await wait(300);
+    }
+    const step = { action: "type", text: "scend" };
+    const bounds = screen.getPrimaryDisplay().bounds;
+    let filled = null;
+    if (empty) {
+      await nativeStep(
+        cua,
+        step,
+        null,
+        bounds,
+        AbortSignal.timeout(5000),
+        async () => assert.equal(frontWindow()?.hwnd, window.hwnd),
+      );
+      await wait(500);
+      filled = await access.run("blank");
+    }
+    console.log(`::notice::Notepad empty ${empty}, after typing ${filled}`);
+    assert.equal(empty, true);
+    assert.equal(filled, false);
+  } finally {
+    notepad.kill();
   }
 }
 app

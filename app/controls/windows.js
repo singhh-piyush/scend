@@ -56,6 +56,7 @@ public sealed class ActiveWindow {
   struct Pixel { public int x, y; }
 
   public string window;
+  public bool blank;
   public KeyboardTarget keyboard;
   public List<ControlInfo> controls = new List<ControlInfo>();
   readonly IntPtr handle;
@@ -133,6 +134,43 @@ public sealed class ActiveWindow {
           };
           return;
         }
+        node = TreeWalker.RawViewWalker.GetParent(node);
+      }
+    } catch (ElementNotAvailableException) { }
+      catch (InvalidOperationException) { }
+      catch (COMException) { }
+  }
+
+  // Whether the focused control is an empty text field of this window. Reports
+  // only yes or no, and reads at most two characters of a whole document. An editor such as
+  // Notepad is a "document" to UI Automation. Accept only native ones, never
+  // a web page.
+  public void ReadBlank() {
+    try {
+      var field = AutomationElement.FocusedElement;
+      if (field == null) return;
+      var info = field.Current;
+      bool native = info.ControlType == ControlType.Document &&
+        (info.ClassName == "Edit" || info.ClassName == "RichEditD2DPT" || info.ClassName == "RICHEDIT50W");
+      if (info.ControlType != ControlType.Edit && !native) return;
+      if (!info.IsEnabled || info.IsOffscreen || info.IsPassword || !info.HasKeyboardFocus ||
+          info.ProcessId <= 0 || info.ProcessId == self) return;
+      object pattern;
+      var locked = field.GetCurrentPropertyValue(ValuePattern.IsReadOnlyProperty, true);
+      if (native) {
+        if (!field.TryGetCurrentPattern(TextPattern.Pattern, out pattern)) return;
+        var range = ((TextPattern)pattern).DocumentRange;
+        if (!(locked is bool)) locked = range.GetAttributeValue(TextPattern.IsReadOnlyAttribute);
+        if (!Object.Equals(locked, false) || range.GetText(2).Trim().Length > 0) return;
+      } else {
+        // The text pattern of a web field can cover text around the field.
+        if (!Object.Equals(locked, false) ||
+            !field.TryGetCurrentPattern(ValuePattern.Pattern, out pattern) ||
+            ((ValuePattern)pattern).Current.Value.Length > 0) return;
+      }
+      var node = field;
+      for (int i=0; node != null && i<40; i++) {
+        if (Automation.Compare(node,root)) { blank = true; return; }
         node = TreeWalker.RawViewWalker.GetParent(node);
       }
     } catch (ElementNotAvailableException) { }
@@ -273,6 +311,8 @@ while ($true) {
     $same = !$request.window -or $request.window -ceq $view.window
     if ($request.window) {
       if ($same) { $view.Probe($request.x, $request.y) }
+    } elseif ($request.blank) {
+      $view.ReadBlank()
     } else {
       $view.ReadKeyboardTarget()
       if (!$request.keyboard) { $view.Walk() }
@@ -471,11 +511,11 @@ function createAdapter(start = process.platform === "win32" && spawn) {
 
   function run(method, options) {
     const { window, control, signal } = options ?? {};
-    const reading = method === "snapshot" || method === "keyboard";
+    const reading = method !== "matches";
     const failure = reading ? null : false;
     if (!start || signal?.aborted) return Promise.resolve(failure);
     const request = { id: ++last, self: process.pid };
-    if (method === "keyboard") request.keyboard = true;
+    if (method === "keyboard" || method === "blank") request[method] = true;
     let expected;
     if (!reading) {
       expected = item(control);
@@ -505,6 +545,8 @@ function createAdapter(start = process.platform === "win32" && spawn) {
           answer(reply) {
             if (done) return;
             if (!reply) return finish(failure);
+            if (method === "blank")
+              return finish(token(reply.window) && reply.blank === true);
             finish(
               reading
                 ? snapshotData(reply)
@@ -530,6 +572,7 @@ function createAdapter(start = process.platform === "win32" && spawn) {
   return {
     snapshot: (options) => run("snapshot", options),
     keyboard: (options) => run("keyboard", options),
+    blank: (options) => run("blank", options),
     matches: (options) => run("matches", options),
   };
 }
