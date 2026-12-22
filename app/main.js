@@ -132,6 +132,8 @@ const {
   shortcutName,
 } = require("./controls/scope");
 const front = require("./controls/front");
+const { mayContinue } = require("./controls/new-window");
+const { launched } = require("./controls/early-launch");
 const { closeLabelWorker, readScreen } = require("./pointing");
 const { watchDisplays } = require("./display-events");
 const { isWorkflow, workflow } = require("./workflows");
@@ -544,6 +546,27 @@ function launchedNow(name, changed) {
     changed() ? front.frontApp() : null,
     changed() ? front.frontWindow() : null,
   );
+}
+// Settles when the driver has answered the last launch (early-launch.js).
+let answering = null;
+// Whether the steps after a launch may run without showing the model the new
+// window first (new-window.js). Resolves a note for the model, or "".
+async function goOn(step, rest, signal) {
+  const active = () => Number(driver.active());
+  const ok = await mayContinue(rest, {
+    opened: () => launchedWindow(step.text)?.hwnd,
+    active,
+    app: () => front.frontApp(),
+    blank: () => guard.access.run("blank"),
+    signal,
+  });
+  if (!ok) return "";
+  const window = active();
+  const frame = await media("frame");
+  signal.throwIfAborted();
+  if (!frame || active() !== window) return "";
+  guard.adopt(frame);
+  return step.text + " opened and was ready for typing.";
 }
 // The answer to a step the person already declined, by any route. Goes
 // back to the model like a "no" on a card (recovery budget "denied").
@@ -2689,6 +2712,10 @@ if (timing.on) {
   guard.access.run = (...args) => timing.time("uia", () => read(...args));
 }
 let executing;
+// The last call sent nothing (app not found, no window yet, call rejected).
+// The screen needs no new look, but later calls of the same reply assumed it
+// had worked, so typing could land in another app.
+let nothingRan = false;
 async function act(steps, localOnly = false) {
   validate(steps);
   return runBatch(steps, localOnly);
@@ -2712,6 +2739,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
     return "Simulation ended. No actions applied.";
   }
   const token = (executing = epoch);
+  nothingRan = false;
   const batch = { entry: null, sent: [], inputs: [] };
   const signal = guard.signal,
     task = journal.active,
@@ -2787,6 +2815,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       if (batch.entry) batch.entry.state = "Rejected";
       recovery.spend("invalid-call");
       if (batch.inputs.length) guard.requireObservation();
+      nothingRan = true;
       return (
         (batch.sent.length
           ? "Sent in this call: " + batch.sent.join(", ") + ". "
@@ -2796,6 +2825,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       );
     }
     if (sentNothing && !dispatched) {
+      nothingRan = true;
       if (error.code === "INVALID_BATCH_TARGET") {
         recovery.spend("invalid-call");
         return error.message;
@@ -3018,6 +3048,16 @@ async function execute(steps, localOnly, resolveStep, batch) {
     if (!localOnly && !resolveStep) recovery.assertFresh(s);
     if (token !== epoch) throw Error("Cancelled");
     const pointerInput = a.includes("click") || a === "scroll" || a === "drag";
+    // The driver may queue this step behind a launch it is still answering.
+    // Input must follow its focus check at once, so wait here, before it.
+    if (
+      answering &&
+      !nativeRead &&
+      !["wait", "label", "box", "line"].includes(a)
+    ) {
+      await answering;
+      signal.throwIfAborted();
+    }
     // Bind input to the window present BEFORE the approval panel opens.
     // A native read sends no input, so the window in front doesn't matter.
     if (
@@ -3193,7 +3233,12 @@ async function execute(steps, localOnly, resolveStep, batch) {
         if (back) return back;
       }
       const topBefore = new Set(front.topWindows() ?? []);
-      const opened = await launch(
+      let sent = false;
+      const request = () => {
+        dispatch();
+        sent = true;
+      };
+      const answer = launch(
         cua,
         s.text,
         signal,
@@ -3201,13 +3246,28 @@ async function execute(steps, localOnly, resolveStep, batch) {
         browserContext(checkFocus),
         async (name) => {
           await review("Open " + name + "?");
-          dispatch();
+          request();
         },
         async () => {
           if (!localOnly) await review(s.text);
-          dispatch();
+          request();
         },
       );
+      const settled = answer
+        .catch(() => {})
+        .then(() => {
+          if (answering === settled) answering = null;
+        });
+      answering = settled;
+      const opened =
+        localOnly || process.platform !== "win32"
+          ? await answer
+          : await launched(answer, s.text, {
+              front: front.frontWindow,
+              before: topBefore,
+              sent: () => sent,
+              signal,
+            });
       if (!localOnly) await guard.settle(220);
       signal.throwIfAborted();
       // A packaged app (Notepad, Calculator) can take a second or more to
@@ -3220,18 +3280,28 @@ async function execute(steps, localOnly, resolveStep, batch) {
             ? opened.windows.length
             : null,
           active: opened?.active ?? null,
+          ...(opened?.early && { early: true }),
         },
       });
       if (!localOnly && !opened?.active)
         await surface(opened, topBefore, changed, signal);
       launchedNow(s.text, changed);
+      if (!localOnly && !resolveStep && changed()) {
+        const note = await goOn(s, steps.slice(index + 1), signal);
+        if (note) {
+          result = [result, note].filter(Boolean).join(" ");
+          continue;
+        }
+      }
       if (!localOnly && changed()) return guard.focusChanged(s);
-      if (!localOnly && noWindow(opened))
+      if (!localOnly && noWindow(opened)) {
+        nothingRan = true;
         return (
           "No window for " +
           s.text +
           " appeared yet. Nothing else ran. A packaged app can take a few seconds: wait once, then call list_windows to look for it. If it is not there, stop and tell the user. Do not act in other apps."
         );
+      }
       continue;
     }
     const before = localOnly
@@ -3302,6 +3372,13 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (!localOnly) await guard.settle(220);
       if (!localOnly) await surface(null, topBefore, changed, signal);
       launchedNow(s.text, changed);
+      if (!localOnly && !resolveStep && changed()) {
+        const note = await goOn(s, steps.slice(index + 1), signal);
+        if (note) {
+          result = [result, note].filter(Boolean).join(" ");
+          continue;
+        }
+      }
       await verify();
       signal.throwIfAborted();
       if (!localOnly && changed()) return guard.focusChanged(s);
@@ -3457,7 +3534,7 @@ function connect() {
       os: process.platform,
       displays: screen.getAllDisplays?.().length,
     },
-    needsScreen: () => guard.resultPending,
+    needsScreen: () => guard.resultPending || nothingRan,
     model: modelSettings(config, providerEnv)[mode],
     ...limits(config, mode, modelSettings(config, providerEnv)[mode]),
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
