@@ -301,6 +301,26 @@ async function run() {
       await wait(16);
     }
   };
+  const debug = async (what, p) =>
+    console.log(
+      "DEBUG " +
+        what +
+        " " +
+        JSON.stringify({
+          sent: p,
+          cursor: screen.getCursorScreenPoint(),
+          physical: screen.dipToScreenPoint(p),
+          layer: layer.getBounds(),
+          content: layer.getContentBounds(),
+          page: await inLayer(
+            "[innerWidth, innerHeight, devicePixelRatio, document.body.className, [...document.querySelectorAll('.close')].map((e) => { const r = e.getBoundingClientRect(); return [e.className, e.parentElement.className, r.x, r.y]; })]",
+          ),
+          display: screen.getPrimaryDisplay().bounds,
+          factor: screen.getPrimaryDisplay().scaleFactor,
+          style: hand.style(layer),
+          visible: layer.isVisible(),
+        }),
+    );
   for (const [name, find] of Object.entries(things)) {
     await front();
     await picture("before " + name.replace(/\W+/g, "-"));
@@ -310,6 +330,7 @@ async function run() {
     const middle = point(box.x + box.width / 2, box.y + box.height / 2);
     await glide(point(5, 5), middle);
     await wait(250);
+    await debug("rest " + name, middle);
     const x = JSON.parse(
       await inLayer(
         `JSON.stringify([...document.querySelectorAll(".close")].filter((e) => Number(getComputedStyle(e).opacity) > 0.9).map((e) => { const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }))`,
@@ -321,6 +342,7 @@ async function run() {
     const clicks = await ask("clicks");
     await glide(middle, spot);
     await wait(200);
+    await debug("on x " + name, spot);
     const under = hand.under(spot);
     const style = hand.style(layer);
     await picture("on-x " + name.replace(/\W+/g, "-"));

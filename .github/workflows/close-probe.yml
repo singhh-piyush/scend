@@ -24,8 +24,10 @@ jobs:
         run: |
           git config user.name ci
           git config user.email ci@localhost
-          git merge --no-edit origin/claude/try-next
+          git merge -X ours --no-edit origin/claude/try-next
       - run: npm ci
       - run: node scripts/start.js scripts/check-close-desktop.js close-1
       - if: always()
         run: node scripts/start.js scripts/check-close-desktop.js close-15 --scale=1.5
+      - if: always()
+        run: node scripts/start.js scripts/check-close-desktop.js close-125 --scale=1.25
