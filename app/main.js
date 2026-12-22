@@ -4218,6 +4218,23 @@ async function execute(steps, localOnly, resolveStep, batch) {
       process.platform === "win32" && (a === "drag" || a.includes("click"))
         ? stepWindow(s, bounds)
         : null;
+    // The driver wants the window in front before it clicks, and Windows can
+    // deny it that while the taskbar has the focus. Same window under the
+    // click, same focus and nobody at the mouse: Scend brings it forward.
+    const toFront =
+      driver.bringForward && a.includes("click") && canvas?.hwnd
+        ? async ({ x, y }) => {
+            const same = () => front.windowAt(x, y)?.hwnd === canvas.hwnd;
+            try {
+              await checkFocus();
+            } catch (error) {
+              if (error.beforeInput) return false;
+              throw error;
+            }
+            signal.throwIfAborted();
+            return same() && driver.bringForward(canvas.hwnd) && same();
+          }
+        : null;
     const release = a === "drag" ? holdOnTop() : null;
     const earlier = typedLine?.window === focus ? typedLine : null;
     let bar = false;
@@ -4252,6 +4269,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
         paintStroke.lost(s, canvas),
         typing,
         physicalArea(working()),
+        toFront,
       );
       paintStroke.sent(s, canvas);
     } catch (error) {
@@ -4262,7 +4280,9 @@ async function execute(steps, localOnly, resolveStep, batch) {
       ) {
         batch.inputs.pop();
         entry.state = "Skipped";
-        throw beforeInput(error.message);
+        throw Object.assign(beforeInput(error.message), {
+          refused: error.refused,
+        });
       }
       throw error;
     } finally {

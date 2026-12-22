@@ -32,10 +32,42 @@ function windows() {
     "unsigned int GetWindowThreadProcessId(intptr_t, _Out_ unsigned int *)",
   );
   const visible = lib.func("int IsWindowVisible(intptr_t)");
+  const setFront = lib.func("int SetForegroundWindow(intptr_t)");
+  const inFront = lib.func("intptr_t GetForegroundWindow()");
+  const toTop = lib.func("int BringWindowToTop(intptr_t)");
+  const attach = lib.func(
+    "int AttachThreadInput(unsigned int, unsigned int, int)",
+  );
+  let ownThread;
   let dwm;
   return {
     active,
     focus,
+    // Brings a window to the front when Windows denies focus() and the
+    // driver, as it does while the taskbar has the focus. That takes sharing
+    // the input state of both threads, the one in front and the window's own;
+    // the driver shares only the first. Sends no input.
+    bringForward(handle) {
+      const front = inFront();
+      if (Number(front) === handle) return true;
+      ownThread ??= ffi
+        .load("kernel32.dll")
+        .func("unsigned int GetCurrentThreadId()");
+      const own = ownThread();
+      const threads = new Set(
+        [front, handle].map((window) => window && ownerOf(window, [0])),
+      );
+      threads.delete(0);
+      threads.delete(own);
+      const attached = [...threads].filter((id) => attach(own, id, 1));
+      try {
+        toTop(handle);
+        setFront(handle);
+      } finally {
+        for (const id of attached) attach(own, id, 0);
+      }
+      return Number(inFront()) === handle;
+    },
     // A window closed or hidden since it was in front can't take focus back.
     gone: (handle) => !handle || !exists(handle) || !shown(handle),
     raiseReview(handle) {

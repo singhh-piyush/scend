@@ -217,6 +217,9 @@ class PaintStroke {
 // area: the screen the step is on, in physical pixels of the whole desktop,
 // where that isn't the main one. The driver takes positions left of or above
 // the main screen as negative.
+// toFront: brings the clicked window to the front after the driver could not
+// and refused the click before any input (Windows only). Resolves whether the
+// click may be sent now.
 async function nativeStep(
   cua,
   step,
@@ -228,6 +231,7 @@ async function nativeStep(
   first = false,
   typing = null,
   area = null,
+  toFront = null,
 ) {
   const tools = await cua.connect();
   if (
@@ -305,6 +309,15 @@ async function nativeStep(
     try {
       return await cua.call(name, args, signal);
     } catch (error) {
+      signal?.throwIfAborted();
+      if (
+        error.refused &&
+        args.scope === "desktop" &&
+        (await toFront?.(args))
+      ) {
+        signal?.throwIfAborted();
+        return await cua.call(name, args, signal);
+      }
       ripple?.();
       throw error;
     }
