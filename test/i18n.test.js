@@ -17,7 +17,12 @@ test("Home and setup labels have Korean and both Chinese translations", () => {
     for (const label of [
       "Home",
       "What should Scend do?",
-      "This session",
+      "Find a setting",
+      "Control",
+      "Look",
+      "Instructions",
+      "App",
+      "Use this connection",
       "Open",
       "Connect a model",
       "Scend needs one to see the screen and plan.",
@@ -113,7 +118,7 @@ test("the Approvals setting and its Auto mode warning are translated", () => {
     "utf8",
   );
   const warning = html
-    .match(/<p id="autoHint"[^>]*>([^<]+)<\/p>/)[1]
+    .match(/<small id="autoHint"[^>]*>([^<]+)<\/small\s*>/)[1]
     .trim()
     .replace(/\s+/g, " ");
   assert.match(warning, /clicks, types and sends without asking/);
@@ -196,7 +201,7 @@ test("launch-at-login preferences are localized without changing the English cop
   );
   const labels = [
     /for="startAtLogin"\s*>\s*<span class="text"\s*>\s*<b>([^<]+)</,
-    /<small id="loginHint"\s*>([^<]+)</,
+    /<small class="tip" id="loginHint"\s*>([^<]+)</,
     /<small id="loginUnavailable" hidden\s*>([^<]+)</,
   ].map((pattern) => html.match(pattern)[1].trim().replace(/\s+/g, " "));
   const expected = {

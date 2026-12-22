@@ -54,6 +54,15 @@ jobs:
       - name: Exercise Electron on the native desktop
         if: runner.os != 'Linux'
         run: npm run smoke
+      - name: Look at the app window on hosted Windows at 100, 125 and 150 %
+        if: runner.os == 'Windows'
+        run: |
+          $failed = 0
+          foreach ($scale in 1, 1.25, 1.5) {
+            node scripts/start.js scripts/check-app-window.js --scale=$scale
+            if ($LASTEXITCODE) { $failed = 1 }
+          }
+          exit $failed
       - name: Check optional Apps and tools on X11
         if: runner.os == 'Linux'
         run: xvfb-run -a node scripts/start.js scripts/check-studio.js

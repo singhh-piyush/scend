@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The app window has a new look. A sidebar holds Home, a search for any setting, and six short sections: Model, Voice, Control, Look, Instructions and App. Rarely used settings wait behind More, and most hints open when you click a name.
+- Settings apply as you change them. Only a new connection waits for a button, **Use this connection**, because it decides who gets your screenshots.
+- Home has slow black and white water, and screens move smoothly into each other. On Windows, a task you send from the app glides up into the pill. All of it follows the system's reduced motion setting.
+- Auto mode is marked in red in the sidebar, on Home and next to Approvals.
+- The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
+- The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
 - Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about, follow that window, and go when Scend acts or the window changes. Text never covers other text or what it points at.
 - Ask for a drawing and Scend draws it over whatever is open. It uses Paint or another app only when you name it. It can also lay out flowcharts and mock-ups of a screen.
 - Scend now finishes what it starts. It writes a short done-contract before acting, and a finished task must pass a file check or a separate reviewer looking at a fresh screenshot before it shows Done. Otherwise it keeps working, then ends as "Not done" with what is unmet.
@@ -11,7 +17,7 @@
 - The finish check now also covers Gemini Live, ChatGPT and OpenAI Realtime. Single actions skip it, so short voice commands stay quick.
 - If the reviewer can't be reached, Scend shows "Check result" and leaves the work alone. It used to send the model back to change it.
 - Pressing Escape right after a drag is held once, because it can delete the shape just drawn in Paint.
-- Settings > Advanced has a step limit and a context window size.
+- Settings > Model > More has a step limit and a context window size.
 - Scend now recognizes buttons such as "Unsubscribe", "Cancel subscription", "Cancel booking" and "Close my account" as risky and asks before clicking them, depending on your approval level. A plain "Cancel" still doesn't ask.
 
 ## 0.1.0
