@@ -553,6 +553,26 @@
                   <option value="default">Cua</option>
                 </select></label
               >
+              <div class="row" id="accentRow">
+                <span class="text"><b id="accentName">Cursor glow</b></span
+                ><input
+                  type="color"
+                  id="accentColor"
+                  aria-label="Cursor glow colour"
+                  hidden
+                /><select id="accent" aria-labelledby="accentName">
+                  <option value="pink">Pink</option>
+                  <option value="red">Red</option>
+                  <option value="orange">Orange</option>
+                  <option value="yellow">Yellow</option>
+                  <option value="green">Green</option>
+                  <option value="cyan">Cyan</option>
+                  <option value="blue">Blue</option>
+                  <option value="violet">Violet</option>
+                  <option value="custom">Your colour</option>
+                  <option value="none">No glow</option>
+                </select>
+              </div>
               <label class="row" for="slow"
                 ><span class="text"
                   ><b>Slow cursor</b
@@ -569,9 +589,9 @@
                 ><span class="text"
                   ><b>Show Scend in recordings</b
                   ><small id="captureHint"
-                    >Screen recorders then show the bar, on-screen text and
-                    cursor labels. Scend still keeps them out of its own
-                    screenshots. Approvals stay hidden.</small
+                    >Screen recorders then show the bar and on-screen text.
+                    Scend still keeps them out of its own screenshots. Approvals
+                    stay hidden.</small
                   ></span
                 ><input
                   id="captureBar"

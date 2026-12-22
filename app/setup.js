@@ -933,6 +933,7 @@ async function openSettings(saved, reconnect = false, initialPage = "Model") {
   $("cursorOptions").hidden = !prefs.showCursor;
   $("speakReplies").checked = prefs.speakReplies;
   $("cuaTheme").value = prefs.cuaTheme || "scend";
+  showAccent();
   $("theme").value = prefs.theme || "dark";
   $("pointerMode").value = prefs.pointerMode;
   $("appVersion").textContent = "Scend " + prefs.version;
@@ -1142,6 +1143,39 @@ $("showCursor").onchange = async () => {
     toggle.disabled = false;
   }
 };
+// The glow colour: a named one, none, or the person's own from the picker.
+function showAccent() {
+  const accent = prefs.cursorAccent;
+  const named = [...$("accent").options].some((o) => o.value === accent);
+  $("accent").value = named ? accent : "custom";
+  $("accentColor").hidden = named;
+  // The picker starts from the colour in use.
+  const colour = named
+    ? getComputedStyle(document.documentElement)
+        .getPropertyValue("--cursor-" + accent)
+        .match(/#[0-9a-f]{6}/i)?.[0]
+    : accent;
+  if (colour) $("accentColor").value = colour;
+  $("accentRow").hidden = $("cuaTheme").value !== "scend";
+}
+async function saveAccent(value) {
+  $("accent").disabled = $("accentColor").disabled = true;
+  try {
+    await scend.invoke("driverSetting", "cursorAccent", value);
+    prefs.cursorAccent = value;
+  } catch (e) {
+    warning(message(e));
+  } finally {
+    $("accent").disabled = $("accentColor").disabled = false;
+    showAccent();
+  }
+}
+$("accent").onchange = () => {
+  if ($("accent").value !== "custom") return saveAccent($("accent").value);
+  $("accentColor").hidden = false;
+  $("accentColor").focus();
+};
+$("accentColor").onchange = () => saveAccent($("accentColor").value);
 $("pointerMode").onchange = async () => {
   const select = $("pointerMode");
   select.disabled = true;
@@ -1211,7 +1245,8 @@ for (const key of [
       fail(e);
     } finally {
       el.disabled = false;
-      if (key !== "cuaTheme" && key !== "theme") updateReplyVoices();
+      if (key === "cuaTheme") showAccent();
+      else if (key !== "theme") updateReplyVoices();
     }
   };
 }
