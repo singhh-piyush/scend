@@ -20,6 +20,8 @@ const uncertainClick =
   "No visible change near the click. Inspect the new image for effects elsewhere. Do not repeat the click or assume it worked.";
 const changed =
   "The screen changed. Check the result in the new image before continuing.";
+// Controls used to be read about this long after the image was taken.
+const LATE_FIELD = 450;
 const safeKey =
   /^(?:tab|shift\+tab|escape|left|right|up|down|home|end|pageup|pagedown|primary\+[lfta=\-1-9]|ctrl\+(?:shift\+)?tab)$/i;
 
@@ -133,9 +135,38 @@ class Guard {
     const bounds = this.bounds();
     if (!bounds) return Promise.resolve([]);
     return this.access.run("snapshot").then((s) => {
-      if (observation) observation.keyboard = s?.keyboard;
+      if (observation) {
+        observation.keyboard = s?.keyboard;
+        if (!s?.keyboard) this.planLateField(observation);
+      }
       return controlMap(s, bounds);
     });
+  }
+  // A window that is still opening may not have given its field the focus yet.
+  // Look once more while the model is thinking, about when the slower helper
+  // used to answer. Typing still needs this same field to have the focus
+  // (checkKeyboard).
+  planLateField(observation) {
+    const { signal } = this;
+    const focus = this.active();
+    const current = () =>
+      !signal.aborted &&
+      (this.observation === observation || this.preparing === observation) &&
+      this.active() === focus;
+    const read = async () => {
+      if (!current()) return;
+      const late = await this.access.run("keyboard");
+      if (current()) observation.keyboard = late?.keyboard;
+    };
+    // One read at most: after the wait, or as soon as a step needs it.
+    let reading;
+    const once = () => (reading ??= read());
+    observation.lateField = {
+      now: once,
+      // A click only has to stay out of the way of a read that has begun.
+      skip: () => (reading ??= Promise.resolve()),
+    };
+    this.delay(LATE_FIELD, undefined, { signal }).then(once, () => {});
   }
   // The name of the control under a click in the current observation, or
   // "" when unknown. For the task scope only; never establishes intent.
@@ -393,6 +424,8 @@ class Guard {
         ? hit(await (observation.map ??= this.map()), step.x, step.y)
         : null;
     signal.throwIfAborted();
+    if (click || step.action === "drag") await observation?.lateField?.skip();
+    signal.throwIfAborted();
     if (mutates(step)) {
       this.attempt = signature(step, item);
       if (repeats(this.attempt, this.retry))
@@ -419,6 +452,7 @@ class Guard {
       if (observation?.pinnedField) keyboard = observation.pinnedField;
       else if (observation?.map) {
         await observation.map;
+        if (!observation.keyboard) await observation.lateField?.now();
         keyboard = observation.keyboard;
       } else keyboard = (await this.access.run("keyboard"))?.keyboard;
       signal.throwIfAborted();
