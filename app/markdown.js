@@ -8,10 +8,9 @@
 // - * + bullets and 1. numbered items, [links](url), <https://autolinks>
 // and backslash escapes. Anything else stays as written.
 //
-// Text can arrive in pieces, so an unfinished marker never shows: a lone
-// opener styles the rest of its line, and markers at the very end of a line
-// with nothing after them yet are hidden. A line only ever depends on its
-// own text, so finished lines don't change when more arrives.
+// The text is finished: a marker nothing closes stays as written, as in
+// CommonMark, so "Delete all *.tmp files" and "C:\" keep every character.
+// Only the answer on Home streams, and settle() handles it while it does.
 (() => {
   const BOLD = 1,
     ITALIC = 2,
@@ -24,7 +23,7 @@
   // A line's inline text as runs, [{ text, style }]. Adjacent runs never share
   // a style.
   function inline(source) {
-    return runs(emphasis(tokens(String(source ?? ""))));
+    return runs(pair(tokens(String(source ?? ""))));
   }
 
   // Code spans, links and escapes first, then emphasis delimiters.
@@ -39,8 +38,6 @@
     let i = 0;
     while (i < src.length) {
       const ch = src[i];
-      // A backslash at the very end may still escape what comes next.
-      if (ch === "\\" && i + 1 === src.length) break;
       if (ch === "\\" && ESCAPABLE.test(at(i + 1))) {
         text += src[i + 1];
         i += 2;
@@ -56,12 +53,17 @@
           if (end < 0 || src[end + n] !== "`") break;
           while (src[end] === "`") end++;
         }
+        // Unclosed: the backticks are text.
+        if (end < 0) {
+          text += fence;
+          i += n;
+          continue;
+        }
         flush();
-        // Unclosed: the rest of the line is code, the backticks hidden.
-        let code = end < 0 ? src.slice(i + n) : src.slice(i + n, end);
+        let code = src.slice(i + n, end);
         if (/^ .*[^ ].* $/su.test(code)) code = code.slice(1, -1);
         if (code) out.push({ text: code, style: CODE });
-        i = end < 0 ? src.length : end + n;
+        i = end + n;
         continue;
       }
       if (ch === "<") {
@@ -99,8 +101,6 @@
           size: n,
           open: ch === "*" ? left : left && (!right || PUNCT.test(before)),
           close: ch === "*" ? right : right && (!left || PUNCT.test(after)),
-          // Nothing after it yet: more text may still make it a marker.
-          last: i + n >= src.length,
           style: 0,
         });
         i += n;
@@ -113,9 +113,8 @@
     return out;
   }
 
-  // [label](url) shows only its words. So does the start of one at the end
-  // of the line, while the rest is still arriving. A closed bracket with no
-  // url after it stays as written: [1].
+  // [label](url) shows only its words. Anything less, such as [1] or
+  // arr[i, stays as written.
   function linkAt(src, start) {
     let depth = 0,
       i = start;
@@ -124,9 +123,7 @@
       else if (src[i] === "[") depth++;
       else if (src[i] === "]" && --depth === 0) break;
     }
-    if (i >= src.length - 1)
-      return { label: src.slice(start + 1, i), end: src.length };
-    if (src[i + 1] !== "(") return null;
+    if (i >= src.length || src[i + 1] !== "(") return null;
     const label = src.slice(start + 1, i);
     let parens = 0,
       j = i + 1;
@@ -135,7 +132,7 @@
       else if (src[j] === "(") parens++;
       else if (src[j] === ")" && --parens === 0) break;
     }
-    return { label, end: Math.min(j + 1, src.length) };
+    return j < src.length ? { label, end: j + 1 } : null;
   }
 
   // Pair delimiters the CommonMark way (closest opener, ** before *).
@@ -160,8 +157,6 @@
         }
         if (o < 0) break;
         const opener = list[o];
-        // "**word*" is a bold word whose closer is still arriving.
-        if (closer.last && closer.length < opener.length) break;
         const use = opener.length >= 2 && closer.length >= 2 ? 2 : 1;
         opener.length -= use;
         closer.length -= use;
@@ -171,32 +166,6 @@
           if (list[k].delim) list[k].open = list[k].close = false;
         }
       }
-    }
-    return list;
-  }
-
-  // Then treat what is left over.
-  function emphasis(list) {
-    pair(list);
-    // An opener nothing closed styles the rest of the line, as it would once
-    // its closer arrives. One that could also close stays as written, so
-    // 5*3 is still a sum.
-    for (let o = 0; o < list.length; o++) {
-      const opener = list[o];
-      if (!opener.delim || !opener.length) continue;
-      if (opener.last) {
-        opener.length = 0;
-        continue;
-      }
-      if (!opener.open || opener.close) continue;
-      const style =
-        opener.length >= 3
-          ? BOLD | ITALIC
-          : opener.length === 2
-            ? BOLD
-            : ITALIC;
-      opener.length = 0;
-      for (let k = o + 1; k < list.length; k++) list[k].style |= style;
     }
     return list;
   }
@@ -215,8 +184,8 @@
 
   // Each line as a paragraph: { runs, marker, depth, heading }. `marker` is
   // "•" for a bullet, the number as written ("3.") for a numbered item, and
-  // "" otherwise. A heading's words are bold. A line still being written,
-  // such as a lone "-" or "##", shows nothing of its marker.
+  // "" otherwise. A heading's words are bold. A lone "-" or "##" is an
+  // empty item or heading, as in CommonMark.
   function parse(text) {
     const out = [];
     for (const raw of String(text ?? "").split("\n")) {
@@ -290,9 +259,7 @@
     }
     if (open.length) close = "`".repeat(open[0]);
     const list = pair(tokens(body + close));
-    const left = list.filter(
-      (t) => t.delim && t.length && t.open && !t.close && !t.last,
-    );
+    const left = list.filter((t) => t.delim && t.length && t.open && !t.close);
     for (const t of left.reverse()) close += t.delim.repeat(t.length);
     // Closers go before a trailing space, where they still close.
     return src.slice(0, cut) + body + close + space;

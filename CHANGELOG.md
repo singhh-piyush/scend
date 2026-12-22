@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Text Scend puts on screen, its answer under the bar and its follow-up questions show simple Markdown: bold, italic, code, headings and bullet or numbered lists. Links show only their words. A marker that is still arriving no longer shows for a moment, also in the answer on Home.
+- Text Scend puts on screen, its answer under the bar and its follow-up questions show simple Markdown: bold, italic, code, headings and bullet or numbered lists. Links show only their words. A marker that nothing closes stays as written, so `*.tmp` keeps its star. While the answer on Home arrives, a marker that isn't finished yet no longer shows for a moment.
 - After drawing a stroke, Scend waits up to half a second for the screen to stop changing before the model gets its picture. An outdated picture could make it hold the next action.
 - When a request can mean two things and a wrong guess would matter, Scend asks. The question opens from the bar with two answers, or you type or say your own. The task waits without sending anything, and after a minute the question folds back into the bar until you're ready. Choose how often it asks under Settings > Control > **Follow-up questions**.
 - The ChatGPT connection gives the model only Scend's own tools. Some models also got Codex's tools and asked their questions through one that Scend couldn't show. Requests are smaller too. Update the Codex CLI to 0.179 or later for the full effect.

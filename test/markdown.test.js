@@ -167,67 +167,42 @@ test("headings, bullets and numbered items", () => {
   );
 });
 
-// Every way a text can be cut while it arrives.
-const prefixes = (s) => [...s].map((_, i) => s.slice(0, i + 1));
-// A line's characters with their style, the marker first.
-function chars(para) {
-  const lead = [...(para.marker ? para.marker + " " : "")].map((ch) => [
-    ch,
-    "marker",
-  ]);
-  return lead.concat(
-    para.runs.flatMap((r) => [...r.text].map((ch) => [ch, r.style])),
-  );
-}
-
-test("text arriving in pieces never shows a marker it hides later", () => {
-  const samples = [
-    "- **Prophase:** Chromosomes condense\n- **Metaphase:** They line up",
-    "## Next steps\n1. Open *Settings*\n2. Run `npm run check`, then **restart**",
-    "Read [the docs](https://example.com/guide) and _then_ try ***both*** here.",
-    "Use __Ctrl+S__ to save, and `a*b` stays code. 5*3 = 15, not *4*.",
-  ];
-  for (const final of samples) {
-    const whole = parse(final);
-    for (const part of prefixes(final)) {
-      const shown = parse(part);
-      // Finished lines never change.
-      for (let i = 0; i < shown.length - 1; i++)
-        assert.deepEqual(shown[i], whole[i], part);
-      const last = chars(shown[shown.length - 1] || { runs: [], marker: "" });
-      const goal = chars(whole[shown.length - 1]);
-      const words = last.map(([ch]) => ch).join("");
-      const target = goal.map(([ch]) => ch).join("");
-      // What shows is the start of the finished line, so no "*" or "`"
-      // appears for a moment. Numbers that become a list's marker are the
-      // only exception: "1" is a number until its "." arrives.
-      if (/^\d+$/.test(words)) continue;
-      assert.ok(target.startsWith(words), `${JSON.stringify(part)}: ${words}`);
-      // And each word already has the style it ends with.
-      last.forEach(([, style], i) =>
-        assert.equal(style, goal[i][1], `${JSON.stringify(part)} at ${i}`),
-      );
-    }
+test("finished text keeps an unclosed marker as written", () => {
+  // From the review of the first version, which hid these.
+  for (const words of [
+    "Delete all *.tmp files",
+    "5*",
+    "my _private var",
+    "arr[i",
+    "C:\\",
+  ]) {
+    assert.equal(text(inline(words)), words);
+    assert.equal(plain(words), words);
   }
-});
-
-test("an unfinished marker styles the rest of its line", () => {
-  assert.deepEqual(parse("- **Pro")[0].runs, [{ text: "Pro", style: BOLD }]);
-  assert.deepEqual(inline("**Prophase:*"), [
-    { text: "Prophase:", style: BOLD },
+  for (const words of [
+    "**unfinished bold",
+    "text **",
+    "Run `npm ru",
+    "See [the do",
+    "See [the docs](https://exa",
+    "see [1]",
+    "a \\",
+  ])
+    assert.equal(text(inline(words)), words);
+  // CommonMark pairs what it can and leaves the rest.
+  assert.deepEqual(inline("**a*"), [
+    { text: "*", style: 0 },
+    { text: "a", style: ITALIC },
   ]);
-  assert.deepEqual(inline("Run `npm ru"), [
-    { text: "Run ", style: 0 },
-    { text: "npm ru", style: CODE },
-  ]);
-  assert.equal(text(inline("text **")), "text ");
-  assert.equal(text(inline("See [the do")), "See the do");
-  assert.equal(text(inline("See [the docs](https://exa")), "See the docs");
+  assert.deepEqual(parse("- **Pro")[0].runs, [{ text: "**Pro", style: 0 }]);
   assert.deepEqual(parse("##"), [
     { runs: [], marker: "", depth: 0, heading: true },
   ]);
   assert.deepEqual(parse("-"), [{ runs: [], marker: "•", depth: 0 }]);
 });
+
+// Every way a text can be cut while it arrives.
+const prefixes = (s) => [...s].map((_, i) => s.slice(0, i + 1));
 
 // The words of a reply as the app window shows them (reply.js uses marked).
 const shown = (source) =>
