@@ -102,21 +102,12 @@
     }
   }
 
+  // The arrow is Cua Driver's (https://github.com/trycua/cua), MIT License,
+  // Copyright (c) 2025 Cua AI, Inc.
   const arrow =
-    "M22.4,27.9C20.4,21.6 26.7,15.9 32.8,18.4L75.2,36.6C81.9,39.4 81.3,49 74.3,51.1L61.3,54.9C59.4,55.4 57.7,56.8 56.9,58.7L50.5,72.7C47.6,79.2 38.2,78.6 36.1,71.8Z";
+    "M55,30C49.11,25.73 41.76,28.37 39.96,36.23L40.2,96.98C40.28,105.52 45.92,107.57 52.07,102.36L67.37,86.65C70.62,83.58 74.47,81.78 78.91,81.27L93.52,79.14C101.47,77.78 102.57,71.79 97.02,66.58Z";
   const cursor = (host) => {
-    host.innerHTML = `<i class="ripple"></i><svg viewBox="0 0 128 128">${[
-      [0.16, 13],
-      [0.13, 19],
-      [0.1, 25],
-      [0.07, 31],
-      [0.05, 37],
-    ]
-      .map(
-        ([o, w]) =>
-          `<path class="glow" d="${arrow}" stroke-width="${w}" stroke-opacity="${o}"/>`,
-      )
-      .join("")}<path class="tip" d="${arrow}"/></svg>`;
+    host.innerHTML = `<i class="ripple"></i><svg viewBox="0 0 128 128"><path d="${arrow}"/></svg>`;
   };
   window.ScendPill = { Pill, cursor };
 })();

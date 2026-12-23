@@ -471,7 +471,7 @@ section {
 
 /* The cursor (app/cursor-theme.js) */
 .agent {
-  --glow: #ec4899;
+  --colour: #0a0a0a;
   position: absolute;
   left: 0;
   top: 0;
@@ -486,33 +486,29 @@ section {
 .agent.on {
   opacity: 1;
 }
-/* The tip is at 22, 17 of 128. */
+/* The tip is at 55, 30 of 128. */
 .agent svg {
   position: absolute;
-  left: -0.62em;
-  top: -0.48em;
+  left: -1.55em;
+  top: -0.84em;
   width: 3.6em;
   height: 3.6em;
   overflow: visible;
-  transform-origin: 17% 13%;
+  transform-origin: 43% 23.4%;
 }
 .agent path {
-  fill: none;
-  stroke: var(--glow);
+  fill: var(--colour);
+  stroke: #fff;
+  stroke-width: 5;
   stroke-linejoin: round;
-  transition: stroke 0.3s ease;
-}
-.agent .tip {
-  fill: #fafafa;
-  stroke: #000;
-  stroke-width: 7.6;
+  transition: fill 0.3s ease;
 }
 .ripple {
   position: absolute;
   width: 3em;
   height: 3em;
   margin: -1.5em;
-  border: 0.15em solid var(--glow);
+  border: 0.15em solid var(--colour);
   border-radius: 50%;
   opacity: 0;
 }
@@ -1035,7 +1031,7 @@ section {
 }
 .listen,
 .levels,
-.glows {
+.colours {
   display: flex;
   flex-wrap: wrap;
   gap: 0 1.25rem;
@@ -1062,23 +1058,27 @@ section {
   text-decoration: underline;
   text-underline-offset: 0.35em;
 }
-.glows {
+.colours {
   gap: 0;
+  flex-wrap: nowrap;
   margin-left: -0.75rem;
 }
-.home .glows button {
+.home .colours button {
   display: grid;
   place-items: center;
-  width: 2.75rem;
+  flex: 0 1 2.75rem;
+  min-width: 0;
+  padding-inline: 0;
 }
-.glows button::before {
+.colours button::before {
   content: "";
   width: 1.1rem;
   height: 1.1rem;
   border-radius: 50%;
   background: var(--c);
+  box-shadow: 0 0 0 1px #ffffff59;
 }
-.glows button[aria-pressed="true"]::before {
+.colours button[aria-pressed="true"]::before {
   outline: 2px solid var(--fg);
   outline-offset: 3px;
 }

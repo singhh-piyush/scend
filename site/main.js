@@ -513,8 +513,9 @@
       }
   });
 
-  /* ── The cursor's glow ── */
-  const glows = {
+  /* ── The cursor's colour ── */
+  const colours = {
+    Black: "#0a0a0a",
     Pink: "#ec4899",
     Red: "#ef4444",
     Orange: "#f97316",
@@ -524,7 +525,7 @@
     Blue: "#3b82f6",
     Violet: "#8b5cf6",
   };
-  const row = $(".glows");
+  const row = $(".colours");
   const own = $("[data-cursor]");
   const big = $("[data-agent]", own);
   const centre = () => {
@@ -542,16 +543,17 @@
     big.style.setProperty("--y", e.clientY - r.top + "px");
   });
   own.addEventListener("pointerleave", centre);
-  for (const [name, colour] of Object.entries(glows)) {
+  for (const [name, colour] of Object.entries(colours)) {
     const b = document.createElement("button");
     b.type = "button";
     b.setAttribute("aria-label", name);
-    b.setAttribute("aria-pressed", String(name === "Pink"));
+    b.setAttribute("aria-pressed", String(name === "Black"));
     b.style.setProperty("--c", colour);
     b.addEventListener("click", () => {
       for (const o of row.children)
         o.setAttribute("aria-pressed", String(o === b));
-      for (const a of $$("[data-agent]")) a.style.setProperty("--glow", colour);
+      for (const a of $$("[data-agent]"))
+        a.style.setProperty("--colour", colour);
       big.classList.remove("press");
       void big.offsetWidth;
       big.classList.add("press");
