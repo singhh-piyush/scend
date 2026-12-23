@@ -88,7 +88,7 @@
   );
   const agent = $("[data-agent]", scene);
   const pill = makePill(stage, $("[data-pill]", scene));
-  const over = $("[data-over]", scene);
+  const picture = $("[data-picture]", scene);
   const marks = $("[data-marks]", scene);
   const markLabel = $("[data-mark-label]", scene);
   const answer = scene.appendChild(document.createElement("div"));
@@ -168,7 +168,7 @@
   function reset() {
     agent.classList.remove("on", "press");
     answer.classList.remove("on");
-    over.replaceChildren();
+    picture.classList.remove("on");
     marks.replaceChildren();
     markLabel.classList.remove("on");
     $$(".picked, .gone", scene).forEach((el) => {
@@ -213,12 +213,13 @@
       await moveTo(folder.firstElementChild, my);
       await done("Moved 4 photos to Trip photos.", my);
     },
-    // A drawing over a page
+    // A drawing on a blank page. The picture is one Scend made, so it is
+    // uncovered from the top rather than drawn line by line
     async (my) => {
       open("page");
-      await ask("draw a rocket and label its parts", my);
+      await ask("draw a rocket flying past planets", my);
       pill.step("pen", "Drawing");
-      await draw(over, "rocket");
+      picture.classList.add("on");
       await wait(3600, my);
       pill.step("tick", "Done");
       await wait(4200, my);

@@ -248,36 +248,21 @@ section {
   transition-delay: 0s;
 }
 
-/* The page the rocket is drawn on */
+/* The page the rocket is drawn on, in the picture's own background colour */
 .page {
-  padding: 2.2em 2.8em;
-}
-.page b {
-  font-size: 1.6em;
-  letter-spacing: -0.02em;
-}
-.page i {
-  display: block;
-  width: 26%;
-  height: 0.7em;
-  margin-top: 1.1em;
-  border-radius: 1em;
-  background: #e9ecef;
-}
-.page i:nth-of-type(3n) {
-  width: 18%;
-}
-.over {
-  position: absolute;
-  left: 38em;
-  top: 5.6em;
-  width: 36em;
-  height: 36em;
-  pointer-events: none;
-}
-.over svg {
-  width: 100%;
   height: 100%;
+  background: #0c0f1a;
+}
+.page img {
+  display: block;
+  width: 100%;
+  height: calc(100% - 2.4em);
+  object-fit: contain;
+  clip-path: inset(0 0 100%);
+}
+.page img.on {
+  clip-path: inset(0);
+  transition: clip-path 2.8s linear;
 }
 
 /* Message */
@@ -926,6 +911,8 @@ section {
 }
 #drawing figure {
   margin: 0;
+}
+#drawing [data-drawing] {
   cursor: pointer;
 }
 #drawing :is(img, svg) {
@@ -933,8 +920,14 @@ section {
   width: 100%;
   height: auto;
 }
-.wide {
-  background: #23235b;
+#drawing .wide {
+  margin-top: 3rem;
+}
+.wide figcaption {
+  width: 100%;
+  max-width: var(--wrap);
+  margin-inline: auto;
+  padding-inline: var(--pad);
 }
 #drawing .wide :is(img, svg) {
   height: clamp(17rem, 42.5vw, 46rem);
@@ -953,7 +946,7 @@ section {
 .gallery {
   display: grid;
   gap: 2.5rem clamp(2rem, 6vw, 5rem);
-  align-items: end;
+  align-items: start;
 }
 #drawing figcaption {
   margin-top: 0.4rem;
@@ -963,8 +956,15 @@ section {
   color: inherit;
   text-align: left;
 }
+#drawing .gallery > figure:not([data-drawing]) img {
+  border-radius: 0.75rem;
+}
 #drawing .small {
-  margin-top: 2.5rem;
+  margin-top: 1.5rem;
+}
+.prepared h3 {
+  margin: 0;
+  font-size: 1.125rem;
 }
 #drawing [data-drawing="water-cycle"] :is(img, svg) {
   border-radius: 0.75rem;
@@ -976,8 +976,9 @@ section {
   .gallery {
     grid-template-columns: 1fr 1fr;
   }
-  #drawing .gallery figure:nth-child(n + 3) :is(img, svg) {
-    padding-inline: 10%;
+  #drawing [data-drawing="flowchart"] :is(img, svg) {
+    height: 22rem;
+    object-fit: contain;
   }
 }
 
@@ -1244,18 +1245,6 @@ pre.cmd code {
   }
   .files .pic {
     width: 7.4em;
-  }
-  .page {
-    padding: 1.6em;
-  }
-  .over {
-    left: 2em;
-    top: 9.6em;
-    width: 30em;
-    height: 30em;
-  }
-  .page i {
-    width: 70%;
   }
   .settings {
     grid-template-columns: 1fr;

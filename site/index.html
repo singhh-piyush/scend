@@ -109,8 +109,8 @@
         <div class="stage" data-stage>
           <p class="sr-only">
             An animation of Scend at work. It sorts photos into a folder, draws
-            a rocket with labels, sends a message, points at a setting, and
-            exports invoices after asking first.
+            a rocket, sends a message, points at a setting, and exports invoices
+            after asking first.
           </p>
           <div class="scene" aria-hidden="true">
             <div class="win" data-win="photos">
@@ -137,16 +137,20 @@
 
             <div class="win" data-win="page">
               <div class="win-bar">
-                <i class="ico pad"></i>Science homework<span class="caps"
+                <i class="ico pad"></i>Blank page<span class="caps"
                   ><i></i><i></i><i></i
                 ></span>
               </div>
               <div class="page">
-                <b>How a rocket works</b>
-                <i></i><i></i><i></i><i></i><i></i><i></i>
+                <img
+                  src="images/drawn-rocket.webp"
+                  alt=""
+                  width="1180"
+                  height="830"
+                  data-picture
+                />
               </div>
             </div>
-            <div class="over" data-over></div>
 
             <div class="win" data-win="mail">
               <div class="win-bar">
@@ -224,7 +228,7 @@
               Put my trip photos in a folder
             </button>
             <button type="button" data-play="1">
-              Draw a rocket and label its parts
+              Draw a rocket flying past planets
             </button>
             <button type="button" data-play="2">
               Tell Maya that Friday works
@@ -241,14 +245,6 @@
       </section>
 
       <section id="drawing" aria-labelledby="drawing-title">
-        <figure class="wide" data-drawing="lighthouse">
-          <img
-            src="drawings/lighthouse.svg"
-            alt="A lighthouse beside a small house at sunset, with a sailing boat on the water"
-            width="1600"
-            height="680"
-          />
-        </figure>
         <div class="wrap">
           <div class="intro">
             <h2 id="drawing-title">Drawing</h2>
@@ -258,17 +254,42 @@
             </p>
           </div>
           <div class="gallery">
-            <figure data-drawing="plant-cell">
+            <figure>
               <img
-                src="drawings/plant-cell.svg"
-                alt="A plant cell with its nucleus, vacuole, cell wall, chloroplast, Golgi body and mitochondrion labelled"
-                width="620"
-                height="440"
+                src="images/drawn-rocket.webp"
+                alt="A red and white rocket flying past three planets and eight stars"
+                width="1180"
+                height="830"
               />
               <figcaption>
-                <button type="button">Draw a plant cell and label it</button>
+                “Draw a detailed rocket on my screen, flying fast past a few
+                planets, with flames and stars.”
               </figcaption>
             </figure>
+            <figure>
+              <img
+                src="images/drawn-plant-cell.webp"
+                alt="A plant cell with its nucleus, nucleolus, cell wall, membrane, mitochondrion, chloroplast, vacuole and cytoplasm labelled"
+                width="1180"
+                height="830"
+              />
+              <figcaption>
+                “Draw a large plant cell on my screen and label its main parts.”
+              </figcaption>
+            </figure>
+          </div>
+          <p class="small">
+            Drawn by Scend with GPT-6.1 Terra, first try. Other models draw
+            differently.
+          </p>
+          <div class="intro prepared">
+            <h3>More examples</h3>
+            <p>
+              Prepared for this page with the same drawing tools. They are not
+              Scend’s answers to a request. Select one to draw it again.
+            </p>
+          </div>
+          <div class="gallery">
             <figure data-drawing="water-cycle">
               <img
                 src="drawings/water-cycle.svg"
@@ -277,18 +298,7 @@
                 height="440"
               />
               <figcaption>
-                <button type="button">Show me the water cycle</button>
-              </figcaption>
-            </figure>
-            <figure data-drawing="rocket">
-              <img
-                src="drawings/rocket.svg"
-                alt="A red and white rocket with its nose cone, window, body, fin, engine and flame labelled"
-                width="500"
-                height="500"
-              />
-              <figcaption>
-                <button type="button">Draw a rocket and label its parts</button>
+                <button type="button">Water cycle</button>
               </figcaption>
             </figure>
             <figure data-drawing="flowchart">
@@ -298,18 +308,19 @@
                 width="520"
                 height="560"
               />
-              <figcaption>
-                <button type="button">
-                  Make a flowchart for a broken lamp
-                </button>
-              </figcaption>
+              <figcaption><button type="button">Flowchart</button></figcaption>
             </figure>
           </div>
-          <p class="small">
-            Examples made with the app’s own drawing code. How detailed yours
-            are depends on the model. Select one to draw it again.
-          </p>
         </div>
+        <figure class="wide" data-drawing="lighthouse">
+          <img
+            src="drawings/lighthouse.svg"
+            alt="A lighthouse beside a small house at sunset, with a sailing boat on the water"
+            width="1600"
+            height="680"
+          />
+          <figcaption><button type="button">Lighthouse</button></figcaption>
+        </figure>
       </section>
 
       <section id="features" aria-labelledby="features-title">
