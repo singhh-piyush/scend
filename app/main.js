@@ -2102,7 +2102,12 @@ async function testSharing() {
     }
   }
 }
-async function release(forVoice = false, needsTarget = true, workflow = false) {
+async function release(
+  forVoice = false,
+  needsTarget = true,
+  workflow = false,
+  builtIn = false,
+) {
   await share();
   if (!bar || bar.isDestroyed()) return;
   if (!bar.isFocused() && !driver.ownFocus?.()) {
@@ -2127,7 +2132,11 @@ async function release(forVoice = false, needsTarget = true, workflow = false) {
     releaseBar(bar, driver, target);
     await delay(70);
     if (token !== epoch || bar.isDestroyed()) return;
-    if (!target && (barFocused(bar, driver) || homeInFront())) handBack.next();
+    handBack.release({
+      target,
+      held: barFocused(bar, driver) || homeInFront(),
+      builtIn,
+    });
     // The workflow guard permits labels while focused and refuses mixed input.
     const focused = barFocused(bar, driver);
     if (workflow && focused) return;
@@ -5312,6 +5321,7 @@ async function submit(event, input) {
         false,
         !["open", "launch", "visit", "label"].includes(step?.action),
         saved,
+        !!step || saved,
       );
     if (token !== epoch) return;
     // Built-in commands work where the person is: scrolling at the pointer,

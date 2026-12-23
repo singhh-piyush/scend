@@ -122,6 +122,26 @@ test("nothing moves while the person types or holds a button", () => {
   }
 });
 
+test("a built-in command never moves on to another app", () => {
+  // The window it was for has closed, and the bar still has the focus.
+  const { state, hand } = setup();
+  state.closed.add(CHROME);
+  state.front = BAR;
+  assert.equal(hand.release({ held: true, builtIn: true }), false);
+  assert.equal(state.front, BAR);
+  assert.deepEqual(state.focused, []);
+  // The model looks at the screen first, so its request can go on.
+  assert.equal(hand.release({ held: true, builtIn: false }), true);
+  assert.equal(state.front, WORD);
+});
+
+test("a request leaves the focus alone when its window is still there", () => {
+  const { state, hand } = setup();
+  assert.equal(hand.release({ target: CHROME, held: true }), false);
+  assert.equal(hand.release({ held: false }), false);
+  assert.deepEqual(state.focused, []);
+});
+
 test("a refused hand-over is reported, so the task still pauses", () => {
   const { state, hand } = setup();
   state.closed.add(CHROME);
