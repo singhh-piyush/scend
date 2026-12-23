@@ -1,563 +1,488 @@
-// The Scend home page: the tasks on the stage, the drawings, and the feature
-// panels. Everything here shows what the app does; the page reads the same
-// without it.
+// The Scend website: the hero scene, Tide, scroll and pointer depth.
+// Everything here is decoration; the page reads the same without JS.
 (() => {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const $ = (s, el = document) => el.querySelector(s);
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-  const { Pill, cursor } = window.ScendPill;
 
-  // Loops only run while their part of the page is on screen.
+  /* ── Scroll reveals ── */
+  const items = $$(".reveal");
+  if (reduce || !("IntersectionObserver" in window)) {
+    items.forEach((el) => el.classList.add("in"));
+  } else {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting) {
+            e.target.classList.add("in");
+            io.unobserve(e.target);
+          }
+        }
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
+    );
+    items.forEach((el) => io.observe(el));
+  }
+
+  /* ── Video ── */
+  const video = $(".demo video");
+  if (reduce && video) {
+    video.removeAttribute("autoplay");
+    video.pause();
+    video.controls = true;
+  }
+
+  // Keep a set of things that are on screen, so loops only run when seen.
   const seen = new Set();
-  const onScreen = new IntersectionObserver((entries) => {
-    for (const e of entries)
-      seen[e.isIntersecting ? "add" : "delete"](e.target);
-  });
-  let paused = false;
-  const live = (host) => seen.has(host) && !paused && !document.hidden;
-
-  // A script on the page: play() starts it, and starting again cancels it.
-  const cancelled = Symbol("cancelled");
-  class Script {
-    run = 0;
-    constructor(host) {
-      this.host = host;
-      onScreen.observe(host);
+  const watch = (el, onChange) => {
+    if (!el) return;
+    if (!("IntersectionObserver" in window)) {
+      seen.add(el);
+      return;
     }
-    async wait(ms, my) {
-      if (reduce) return;
-      let left = ms;
-      while (left > 0) {
-        const step = Math.min(left, 100);
-        await new Promise((r) => setTimeout(r, step));
-        if (my !== this.run) throw cancelled;
-        if (live(this.host)) left -= step;
+    new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) seen.add(el);
+        else seen.delete(el);
+        onChange?.(e.isIntersecting);
       }
-    }
-    async play(what) {
-      const my = ++this.run;
-      try {
-        await what(my);
-      } catch (e) {
-        if (e !== cancelled) throw e;
-      }
-    }
-  }
-
-  const pills = [];
-  const makePill = (host, el) => {
-    const pill = new Pill(el);
-    pills.push([host, pill]);
-    return pill;
+    }).observe(el);
   };
-  let last = 0;
-  const frame = (now) => {
-    const ms = Math.min(64, now - last);
-    last = now;
-    for (const [host, pill] of pills) if (live(host)) pill.tick(ms, now);
+
+  /* ── Tide loops (bar mark) ── */
+  const tides = [];
+  let lastFrame = 0;
+  function frame(now) {
+    const ms = lastFrame ? Math.min(64, now - lastFrame) : 16;
+    lastFrame = now;
+    for (const t of tides) if (seen.has(t.host)) t.tick(ms, now);
     requestAnimationFrame(frame);
-  };
-  if (!reduce) requestAnimationFrame(frame);
-
-  /* ── Drawings ── */
-  const files = {};
-  const drawing = (name) =>
-    (files[name] ??= fetch("drawings/" + name + ".svg").then((r) => {
-      if (!r.ok) throw Error(name + ": " + r.status);
-      return r.text();
-    }));
-  // Puts a drawing in `host`, drawn from its first line. Labels follow the
-  // picture one by one.
-  async function draw(host, name) {
-    const text = await drawing(name);
-    const svg = new DOMParser().parseFromString(
-      text,
-      "image/svg+xml",
-    ).documentElement;
-    svg.classList.add("drawing");
-    svg.setAttribute("aria-hidden", "true");
-    host.replaceChildren(document.adoptNode(svg));
-    return svg;
   }
 
-  /* ── The stage ── */
+  /* ── Hero stage ── */
   const stage = $("[data-stage]");
-  const scene = $(".scene", stage);
-  const wins = Object.fromEntries(
-    $$(".win", scene).map((w) => [w.dataset.win, w]),
-  );
-  const agent = $("[data-agent]", scene);
-  const pill = makePill(stage, $("[data-pill]", scene));
-  const picture = $("[data-picture]", scene);
-  const marks = $("[data-marks]", scene);
-  const markLabel = $("[data-mark-label]", scene);
-  const answer = scene.appendChild(document.createElement("div"));
-  answer.className = "answer";
-  $$("[data-agent]").forEach(cursor);
+  const scene = stage && $(".scene", stage);
+  const wins = scene
+    ? Object.fromEntries($$(".win", scene).map((w) => [w.dataset.win, w]))
+    : {};
+  const bar = scene && $(".sbar", scene);
+  const typed = bar && $(".sbar-typed", bar);
+  const word = bar && $("[data-state-word]", bar);
+  const agent = scene && $(".agent", scene);
+  const agentText = agent && $("[data-agent-text]", agent);
+  const narr = scene && $(".narr", scene);
+  const narrText = narr && $("[data-narr]", narr);
+  const review = scene && $(".review", scene);
 
-  const show = new Script(stage);
-  const wait = (ms, my) => show.wait(ms, my);
-  const field = (name) => $(`[data-type="${name}"]`, scene);
-  const start = Object.fromEntries(
-    ["to", "subject", "text"].map((k) => [k, field(k)]),
-  );
-  const at = (el) => {
-    const a = el.getBoundingClientRect(),
-      b = scene.getBoundingClientRect();
-    return {
-      x: a.left - b.left,
-      y: a.top - b.top,
-      w: a.width,
-      h: a.height,
-    };
+  // Window places. x, y: top left; z: depth; ry, rz: turn in degrees.
+  const layouts = {
+    wide: {
+      w: 1160,
+      h: 640,
+      k: 1.5,
+      front: { y: 124, z: 150, s: 1.12 },
+      slots: {
+        web: { x: 410, y: 76, z: -340, ry: 0, rz: 0 },
+        explorer: { x: 20, y: 112, z: -60, ry: 18, rz: 0 },
+        ledger: { x: 740, y: 92, z: -60, ry: -18, rz: 0 },
+        notepad: { x: 120, y: 384, z: 10, ry: 12, rz: 0 },
+        calc: { x: 850, y: 398, z: 10, ry: -14, rz: 0 },
+      },
+    },
+    narrow: {
+      w: 420,
+      h: 540,
+      k: 1.12,
+      front: { y: 92, z: 90 },
+      // x is an offset from the centre on this layout.
+      slots: {
+        web: { x: 0, y: 96, z: -320, ry: 0, rz: -3 },
+        explorer: { x: -18, y: 132, z: -240, ry: 0, rz: -6 },
+        ledger: { x: 12, y: 172, z: -180, ry: 0, rz: 4 },
+        notepad: { x: -36, y: 236, z: -110, ry: 0, rz: 3 },
+        calc: { x: 72, y: 232, z: -60, ry: 0, rz: -5 },
+      },
+    },
   };
-  const em = () => parseFloat(getComputedStyle(scene).fontSize);
-  const put = (x, y) => {
-    agent.style.setProperty("--x", (x / em()).toFixed(2) + "em");
-    agent.style.setProperty("--y", (y / em()).toFixed(2) + "em");
-  };
-  async function moveTo(el, my, dx = 0.5, dy = 0.55) {
-    const b = at(el);
-    if (!agent.classList.contains("on")) {
-      agent.style.transition = "none";
-      put(scene.clientWidth * 0.62, scene.clientHeight * 0.86);
-      void agent.offsetWidth;
-      agent.style.transition = "";
-      agent.classList.add("on");
+  let layout = layouts.wide;
+  let front = null;
+
+  function place() {
+    for (const [name, win] of Object.entries(wins)) {
+      const ww = win.offsetWidth;
+      let t;
+      if (name === front) {
+        const f = layout.front;
+        t = `translate3d(${(layout.w - ww) / 2}px, ${f.y}px, ${f.z}px) scale(${f.s || 1})`;
+      } else {
+        const s = layout.slots[name];
+        const x = layout === layouts.narrow ? s.x + (layout.w - ww) / 2 : s.x;
+        t = `translate3d(${x}px, ${s.y}px, ${s.z}px) rotateY(${s.ry}deg) rotateZ(${s.rz}deg)`;
+      }
+      win.style.transform = t;
+      win.classList.toggle("front", name === front);
     }
-    put(b.x + b.w * dx, b.y + b.h * dy);
-    await wait(800, my);
+    scene.classList.toggle("focusing", !!front);
   }
-  async function click(el, my) {
+
+  function fit() {
+    const narrow = stage.clientWidth < 720;
+    layout = narrow ? layouts.narrow : layouts.wide;
+    scene.classList.toggle("m", narrow);
+    stage.style.setProperty("--w", layout.w + "px");
+    stage.style.setProperty("--h", layout.h + "px");
+    bar.style.setProperty("--k", layout.k);
+    // Fit the width, and on wide screens most of the height too.
+    let fitTo = Math.min(1, (stage.clientWidth - (narrow ? 24 : 0)) / layout.w);
+    if (!narrow) {
+      const top = stage.getBoundingClientRect().top + scrollY;
+      fitTo = Math.min(
+        fitTo,
+        Math.max(0.8, (innerHeight - top - 40) / layout.h),
+      );
+    }
+    stage.style.setProperty("--fit", fitTo.toFixed(4));
+    setBarWidth();
+    place();
+  }
+
+  // The bar's width follows its content, as in app/bar-motion.js.
+  function setBarWidth() {
+    if (!bar) return;
+    if (bar.dataset.state === "input") bar.style.width = "";
+    else bar.style.width = Math.ceil(word.offsetWidth) + "px";
+  }
+  function barState(state, text) {
+    bar.dataset.state = state;
+    if (text !== undefined && word.textContent !== text) {
+      word.textContent = text;
+      word.classList.remove("swap");
+      void word.offsetWidth;
+      word.classList.add("swap");
+    }
+    setBarWidth();
+    barTide?.set(state === "input" ? "thinking" : state);
+  }
+  function setTyped(text) {
+    typed.textContent = text;
+    bar.classList.toggle("has-text", text.length > 0);
+  }
+
+  // Timers belong to one run; starting another run cancels the last.
+  let run = 0;
+  const cancelled = {};
+  const wait = (ms, my) =>
+    new Promise((resolve, reject) => {
+      if (my !== run) return reject(cancelled);
+      if (reduce) return resolve();
+      setTimeout(() => (my === run ? resolve() : reject(cancelled)), ms);
+    });
+
+  function offsetIn(el, root) {
+    let x = 0,
+      y = 0;
+    while (el && el !== root) {
+      x += el.offsetLeft;
+      y += el.offsetTop;
+      el = el.offsetParent;
+    }
+    return { x, y };
+  }
+  function pointTo(el, win, dx = 0.5, dy = 0.55) {
+    const { x, y } = offsetIn(el, win);
+    agent.style.setProperty("--ax", x + el.offsetWidth * dx + "px");
+    agent.style.setProperty("--ay", y + el.offsetHeight * dy + "px");
+  }
+  async function click(my) {
     agent.classList.remove("press");
     void agent.offsetWidth;
     agent.classList.add("press");
-    el?.classList.add("hit");
-    await wait(220, my);
-    el?.classList.remove("hit");
+    await wait(260, my);
   }
-  async function write(el, text, my, pace = 42) {
-    for (let n = 1; !reduce && n <= text.length; n++) {
-      el.textContent = text.slice(0, n);
-      await wait(pace, my);
-    }
-    el.textContent = text;
+  function enterAgent(win, x, y) {
+    win.append(agent);
+    agent.style.transition = "none";
+    agent.style.setProperty("--ax", x + "px");
+    agent.style.setProperty("--ay", y + "px");
+    void agent.offsetWidth;
+    agent.style.transition = "";
+    agent.classList.add("on");
   }
-  function open(name) {
-    for (const [k, w] of Object.entries(wins))
-      w.classList.toggle("on", k === name);
+  function tag(text) {
+    if (text) agentText.textContent = text;
+    agent.classList.toggle("tagged", !!text);
   }
-  async function ask(text, my) {
-    await wait(500, my);
-    for (let n = 1; !reduce && n <= text.length; n++) {
-      pill.type(text.slice(0, n));
-      await wait(34, my);
-    }
-    await wait(450, my);
-    pill.type("");
-    pill.step("thinking", "Thinking");
-    await wait(900, my);
-  }
-  async function done(text, my, low = false) {
-    pill.step("tick", "Done");
-    answer.textContent = text;
-    answer.classList.toggle("low", low);
-    answer.classList.add("on");
-    await wait(3400, my);
-  }
-  function reset() {
-    agent.classList.remove("on", "press");
-    answer.classList.remove("on");
-    picture.classList.remove("on");
-    marks.replaceChildren();
-    markLabel.classList.remove("on");
-    $$(".picked, .gone", scene).forEach((el) => {
-      el.classList.remove("picked", "gone");
-      el.style.transform = "";
+  async function say(win, text, my) {
+    win.append(narr);
+    narrText.textContent = "";
+    const dot = document.createElement("span");
+    dot.className = "narr-dot";
+    const words = text.split(" ").map((w) => {
+      const s = document.createElement("span");
+      s.className = "w";
+      s.textContent = w;
+      return s;
     });
-    const folder = $("[data-folder]", scene);
-    folder.classList.remove("on", "naming");
-    $("[data-folder-name]", scene).textContent = "New folder";
-    for (const el of Object.values(start)) el.textContent = "";
-    $(".ledger", scene).classList.remove("filtered");
-    $$(".tabs span", scene).forEach((s, i) => s.classList.toggle("on", !i));
-    pill.type("");
+    narrText.append(dot);
+    narr.classList.add("on");
+    // The dot leads the words, then leaves (app/narrate-view.js).
+    for (const s of words) {
+      await wait(80, my);
+      dot.before(s, " ");
+      void s.offsetWidth;
+      s.classList.add("in");
+    }
+    await wait(250, my);
+    dot.classList.add("gone");
   }
 
-  const tasks = [
-    // Photos into a folder
+  function resetScene() {
+    front = null;
+    agent.classList.remove("on", "tagged", "press");
+    narr.classList.remove("on");
+    review.classList.remove("on", "allow");
+    bar.classList.remove("away");
+    scene.append(agent, narr);
+    const lg = $(".lg", wins.ledger);
+    lg.classList.remove("overdue");
+    $$(".lg-tabs span", lg).forEach((s, i) =>
+      s.classList.toggle("on", i === 0),
+    );
+    $$("[data-line]", wins.notepad).forEach((p) => {
+      p.textContent = "";
+      p.classList.remove("typing");
+    });
+    $("[data-calc-out]", wins.calc).textContent = "0";
+    $("[data-calc-expr]", wins.calc).innerHTML = "&nbsp;";
+    setTyped("");
+    barState("input");
+    place();
+  }
+
+  async function command(text, my) {
+    await wait(500, my);
+    for (let n = 1; n <= text.length; n++) {
+      setTyped(text.slice(0, n));
+      await wait(38 + Math.random() * 40, my);
+    }
+    if (reduce) setTyped(text);
+    await wait(420, my);
+    setTyped("");
+    barState("thinking", "Thinking");
+    await wait(1000, my);
+  }
+  async function focus(name, my) {
+    front = name;
+    place();
+    barState("working", "Working");
+    await wait(900, my);
+  }
+  async function finish(my) {
+    barState("done", "Done");
+    await wait(2600, my);
+  }
+
+  const scenarios = [
     async (my) => {
-      open("photos");
-      await ask("put my trip photos in a folder", my);
-      const photos = $$("[data-photo]", scene);
-      const folder = $("[data-folder]", scene);
-      pill.step("point", "Clicking in File Explorer");
-      for (const p of photos) {
-        await moveTo(p.firstElementChild, my);
-        await click(null, my);
-        p.classList.add("picked");
-      }
-      folder.classList.add("on", "naming");
-      await wait(500, my);
-      pill.step("keys", "Typing in File Explorer");
-      await write($("[data-folder-name]", folder), "Trip photos", my, 60);
-      folder.classList.remove("naming");
-      await wait(300, my);
-      pill.step("point", "Dragging in File Explorer");
-      const to = at(folder.firstElementChild);
-      for (const p of photos) {
-        const from = at(p.firstElementChild);
-        p.style.transform = `translate(${to.x + to.w / 2 - from.x - from.w / 2}px, ${to.y - from.y}px) scale(0.35)`;
-        p.classList.add("gone");
-      }
-      await moveTo(folder.firstElementChild, my);
-      await done("Moved 4 photos to Trip photos.", my);
+      await command("open downloads", my);
+      await focus("explorer", my);
+      await say(wins.explorer, "Downloads is open.", my);
+      await finish(my);
     },
-    // A drawing on a blank page. The picture is one Scend made, so it is
-    // uncovered from the top rather than drawn line by line
     async (my) => {
-      open("page");
-      await ask("draw a rocket flying past planets", my);
-      pill.step("pen", "Drawing");
-      picture.classList.add("on");
-      await wait(3600, my);
-      pill.step("tick", "Done");
-      await wait(4200, my);
-    },
-    // By voice, on Autopilot
-    async (my) => {
-      open("");
-      await wait(500, my);
-      const words = "Tell Maya that Friday works for me".split(" ");
-      for (let n = 1; n <= words.length; n++) {
-        pill.say(words.slice(0, n));
-        await wait(230, my);
+      await command("add milk, eggs and basil to my list", my);
+      await focus("notepad", my);
+      const lines = $$("[data-line]", wins.notepad);
+      const items = ["Milk", "Eggs", "Basil"];
+      for (let i = 0; i < lines.length; i++) {
+        lines[i].classList.add("typing");
+        for (let n = 1; n <= items[i].length; n++) {
+          lines[i].textContent = items[i].slice(0, n);
+          await wait(70, my);
+        }
+        lines[i].textContent = items[i];
+        if (i < lines.length - 1 && !reduce)
+          lines[i].classList.remove("typing");
+        await wait(220, my);
       }
-      pill.heard();
+      await say(wins.notepad, "Added three items.", my);
+      await finish(my);
+    },
+    async (my) => {
+      await command("export overdue invoices as CSV", my);
+      await focus("ledger", my);
+      const win = wins.ledger;
+      const lg = $(".lg", win);
+      const overdue = $('[data-hit="overdue"]', win);
+      const exp = $('[data-hit="export"]', win);
+      enterAgent(win, 250, 260);
+      await wait(120, my);
+      pointTo(overdue, win);
+      tag("Click Overdue");
       await wait(900, my);
-      pill.step("app", "Opening Outlook");
-      await wait(500, my);
-      open("mail");
-      await wait(900, my);
-      pill.step("keys", "Typing in Outlook");
-      await write(field("to"), "Maya", my, 60);
-      await write(field("subject"), "Friday", my, 50);
-      await write(
-        field("text"),
-        "Hi Maya,\n\nFriday works for me. See you then.",
-        my,
-        30,
+      await click(my);
+      $$(".lg-tabs span", lg).forEach((s) =>
+        s.classList.toggle("on", s === overdue),
       );
-      const send = $('[data-hit="send"]', scene);
-      await moveTo(send, my);
-      for (let s = 4; s; s--) {
-        pill.step("wait", `Sending in ${s} · Esc pauses`);
-        await wait(1000, my);
-      }
-      pill.step("point", "Clicking in Outlook");
-      await click(send, my);
-      await wait(250, my);
-      open("");
-      agent.classList.remove("on");
-      await done("Sent to Maya.", my);
-    },
-    // Pointing at a setting
-    async (my) => {
-      open("settings");
-      await ask("where do I turn on dark mode?", my);
-      const mode = at($('[data-hit="mode"]', scene));
-      const k = em();
-      markLabel.textContent = "Choose Dark here";
-      const label = at(markLabel);
-      const tip = { x: mode.x + mode.w / 2, y: mode.y + mode.h + 0.4 * k };
-      const x = Math.min(
-        tip.x - label.w * 0.9,
-        scene.clientWidth - label.w - k,
-      );
-      const y = tip.y + (scene.clientWidth < 40 * k ? 4.2 : 5.5) * k;
-      markLabel.style.left = x / (1.15 * k) + "em";
-      markLabel.style.top = y / (1.15 * k) + "em";
-      // The curve of app/annotate-shapes.js, tip on the edge of the control.
-      const tail = { x: x + label.w / 2, y: y - 0.3 * k };
-      const mid = {
-        x: (tail.x + tip.x) / 2 - (tip.y - tail.y) * 0.09,
-        y: (tail.y + tip.y) / 2 + (tip.x - tail.x) * 0.09,
-      };
-      const angle = Math.atan2(tip.y - mid.y, tip.x - mid.x);
-      const wing = (t) =>
-        `${tip.x - 1.5 * k * Math.cos(angle + t)} ${tip.y - 1.5 * k * Math.sin(angle + t)}`;
-      const line = `M${tail.x} ${tail.y}Q${mid.x} ${mid.y} ${tip.x} ${tip.y}`;
-      const head = `M${wing(0.5)}L${tip.x} ${tip.y}L${wing(-0.5)}`;
-      marks.setAttribute("class", "marks drawing");
-      marks.innerHTML = [
-        [line, "#2f7ff0", 0.32, 0, 380],
-        [head, "#2f7ff0", 0.32, 340, 160],
-      ]
-        .map(
-          ([d, c, w, delay, ms]) =>
-            `<path class="line" pathLength="1" d="${d}" fill="none" stroke="${c}" stroke-width="${w * k}" stroke-linecap="round" stroke-linejoin="round" style="--at:${delay}ms;--ms:${ms}ms"/>`,
-        )
-        .join("");
-      markLabel.classList.add("on");
-      await done("Under Personalization, Colors.", my);
-      await wait(800, my);
-    },
-    // With an approval on the way
-    async (my) => {
-      open("ledger");
-      await ask("export the overdue invoices", my);
-      const tab = $('[data-hit="overdue"]', scene),
-        button = $('[data-hit="export"]', scene);
-      pill.step("point", "Clicking in Ledger");
-      await moveTo(tab, my);
-      await click(tab, my);
-      $$(".tabs span", scene).forEach((s) =>
-        s.classList.toggle("on", s === tab),
-      );
-      $(".ledger", scene).classList.add("filtered");
+      lg.classList.add("overdue");
+      tag("");
       await wait(700, my);
-      await moveTo(button, my);
-      pill.ask("Click “Export CSV”");
-      await wait(2300, my);
-      pill.el.classList.add("allowed");
+      pointTo(exp, win);
+      await wait(900, my);
+      bar.classList.add("away");
+      review.classList.add("on");
+      await wait(1700, my);
+      review.classList.add("allow");
       await wait(260, my);
-      pill.step("point", "Clicking in Ledger");
-      await wait(450, my);
-      await click(button, my);
-      await wait(600, my);
-      await done("Saved 3 invoices, $2,450 in total.", my);
+      review.classList.remove("on", "allow");
+      bar.classList.remove("away");
+      await wait(300, my);
+      await click(my);
+      await wait(300, my);
+      await say(win, "3 overdue invoices total $2,450.", my);
+      await finish(my);
+    },
+    async (my) => {
+      await command("what’s 18% of 2,450?", my);
+      await focus("calc", my);
+      const win = wins.calc;
+      const expr = $("[data-calc-expr]", win);
+      const out = $("[data-calc-out]", win);
+      enterAgent(win, 60, 200);
+      const keys = "2450×18%";
+      for (let n = 1; n <= keys.length; n++) {
+        out.textContent = keys.slice(0, n);
+        await wait(110, my);
+      }
+      pointTo($('[data-hit="equals"]', win), win);
+      await wait(800, my);
+      await click(my);
+      expr.textContent = "2450 × 18% =";
+      const start = performance.now();
+      if (!reduce) {
+        await new Promise((resolve) => {
+          const count = (now) => {
+            const t = Math.min(1, (now - start) / 600);
+            out.textContent = Math.round(441 * (1 - (1 - t) ** 3));
+            if (t < 1 && my === run) requestAnimationFrame(count);
+            else resolve();
+          };
+          requestAnimationFrame(count);
+        });
+      }
+      out.textContent = "441";
+      await wait(200, my);
+      await say(win, "18% of 2,450 is 441.", my);
+      await finish(my);
     },
   ];
 
-  const buttons = $$("[data-play]");
-  function play(i) {
-    buttons.forEach((b, n) => b.setAttribute("aria-pressed", String(n === i)));
-    const list = buttons[i].parentElement;
-    if (list.scrollWidth > list.clientWidth)
-      list.scrollTo({
-        left: buttons[i].offsetLeft - list.offsetLeft,
-        behavior: reduce ? "auto" : "smooth",
-      });
-    show.play(async (my) => {
-      reset();
-      await tasks[i](my);
-      if (!reduce) setTimeout(() => my === show.run && play((i + 1) % 5));
-    });
-  }
-  const pause = $("[data-pause]");
-  const setPaused = (on) => {
-    paused = on;
-    pause.textContent = on ? "Play" : "Pause";
-  };
-  pause.hidden = reduce;
-  pause.addEventListener("click", () => setPaused(!paused));
-  buttons.forEach((b, i) =>
-    b.addEventListener("click", () => {
-      setPaused(false);
-      play(i);
-    }),
-  );
-  play(reduce ? 1 : 0);
-
-  /* ── The gallery: each drawing starts when it comes into view ── */
-  const begin = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries)
-        if (e.isIntersecting) {
-          begin.unobserve(e.target);
-          redraw(e.target);
-        }
-    },
-    { threshold: 0.35 },
-  );
-  async function redraw(figure) {
+  const tries = $$("[data-play]");
+  let next = 0;
+  let stageSeen = false;
+  async function play(i) {
+    const my = ++run;
+    tries.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
+    resetScene();
     try {
-      const holder = document.createElement("div");
-      const svg = await draw(holder, figure.dataset.drawing);
-      if (figure.classList.contains("wide"))
-        svg.setAttribute("preserveAspectRatio", "xMaxYMid slice");
-      const old = $("img, svg", figure);
-      svg.setAttribute("role", "img");
-      svg.removeAttribute("aria-hidden");
-      svg.setAttribute("aria-label", old.alt ?? old.getAttribute("aria-label"));
-      old.replaceWith(svg);
-    } catch {
-      // The finished picture is already there.
+      await scenarios[i](my);
+      if (reduce) return;
+      front = null;
+      place();
+      narr.classList.remove("on");
+      agent.classList.remove("on", "tagged");
+      barState("input");
+      await wait(900, my);
+      // Wait for the stage to be on screen before the next one.
+      while (!stageSeen) await wait(400, my);
+      next = (i + 1) % scenarios.length;
+      play(next);
+    } catch (e) {
+      if (e !== cancelled) throw e;
     }
   }
-  for (const figure of $$("[data-drawing]")) {
-    if (!reduce) begin.observe(figure);
-    figure.addEventListener("click", () => redraw(figure));
-  }
 
-  /* ── Voice ── */
-  const voice = $("[data-voice]");
-  const talk = makePill(voice, $("[data-pill]", voice));
-  const voiceShow = new Script(voice);
-  voiceShow.play(async (my) => {
-    const lines = [
-      "Find the photo of the lighthouse and send it to Dad",
-      "What does this error mean",
-      "Turn the volume down and open my playlist",
-    ].map((l) => l.split(" "));
-    if (reduce) return talk.say(lines[0]);
-    for (let i = 0; ; i = (i + 1) % lines.length) {
-      talk.say([]);
-      await voiceShow.wait(500, my);
-      for (let n = 1; n <= lines[i].length; n++) {
-        talk.say(lines[i].slice(0, n));
-        await voiceShow.wait(210 + (n % 3) * 70, my);
-      }
-      talk.heard();
-      await voiceShow.wait(1600, my);
+  let barTide = null;
+  if (stage) {
+    barTide = window.ScendTide.mountTide($(".tide", bar), 1);
+    tides.push({ host: stage, tick: (ms, now) => barTide.step(ms, now) });
+    fit();
+    addEventListener("resize", fit);
+    document.fonts?.ready.then(setBarWidth);
+    tries.forEach((b) =>
+      b.addEventListener("click", () => play(Number(b.dataset.play))),
+    );
+    watch(stage, (on) => (stageSeen = on));
+    if (reduce) {
+      play(2);
+      barTide.settle();
+    } else {
+      setTimeout(() => play(0), 900);
     }
-  });
-  let sound = null;
-  for (const b of $$("[data-audio]"))
-    b.addEventListener("click", () => {
-      const again = sound?.button === b;
-      if (sound) {
-        sound.audio.pause();
-        sound.button.setAttribute("aria-pressed", "false");
-        sound = null;
-      }
-      if (again) return;
-      const audio = new Audio("audio/" + b.dataset.audio + ".mp3");
-      const mine = (sound = { audio, button: b });
-      const end = () => {
-        b.setAttribute("aria-pressed", "false");
-        if (sound === mine) sound = null;
-      };
-      b.setAttribute("aria-pressed", "true");
-      audio.addEventListener("ended", end);
-      audio.play().catch(end);
-    });
 
-  /* ── Approval levels ── */
-  const control = $("[data-control]");
-  const level = makePill(control, $("[data-pill]", control));
-  const levelShow = new Script(control);
-  const levelText = $("[data-level-text]");
-  const levels = {
-    all: "Scend asks before every step that changes something.",
-    risky:
-      "Scend asks before steps that could matter, such as sending a message. This is the default.",
-    autopilot:
-      "Scend does the whole task. It counts down before it pays, sends or deletes, and only asks before terminal commands.",
-  };
-  const asks = {
-    all: ["Click “New folder”", "Type “Trip photos”"],
-    risky: ["Click “Send”"],
-  };
-  function setLevel(name) {
-    levelText.textContent = levels[name];
-    for (const b of $$("[data-level]"))
-      b.setAttribute("aria-pressed", String(b.dataset.level === name));
-    levelShow.play(async (my) => {
-      const pauseFor = (ms) => levelShow.wait(ms, my);
-      if (reduce)
-        return asks[name]
-          ? level.ask(asks[name][0])
-          : level.step("wait", "Sending in 4 · Esc pauses");
-      for (;;) {
-        for (const text of asks[name] || []) {
-          level.ask(text);
-          await pauseFor(2600);
-          level.el.classList.add("allowed");
-          await pauseFor(260);
-          level.step("thinking", "Thinking");
-          await pauseFor(1300);
-        }
-        if (!asks[name]) {
-          level.step("keys", "Typing in Outlook");
-          await pauseFor(1500);
-          for (let s = 4; s; s--) {
-            level.step("wait", `Sending in ${s} · Esc pauses`);
-            await pauseFor(1000);
-          }
-        }
-        level.step("tick", "Done");
-        await pauseFor(1700);
-      }
-    });
-  }
-  for (const b of $$("[data-level]"))
-    b.addEventListener("click", () => setLevel(b.dataset.level));
-  setLevel("risky");
-
-  /* ── Two screens ── */
-  const screens = $("[data-screens]");
-  const across = $("[data-agent]", screens);
-  const screenShow = new Script(screens);
-  const spot = (x, y) => {
-    across.style.setProperty("--x", (screens.clientWidth * x) / 100 + "px");
-    across.style.setProperty("--y", (screens.clientHeight * y) / 100 + "px");
-  };
-  spot(24, 52);
-  screenShow.play(async (my) => {
-    while (!reduce)
-      for (const [x, y] of [
-        [24, 52],
-        [72, 46],
-        [80, 58],
-        [18, 44],
-      ]) {
-        spot(x, y);
-        await screenShow.wait(1500, my);
-        across.classList.remove("press");
-        void across.offsetWidth;
-        across.classList.add("press");
-        await screenShow.wait(900, my);
-      }
-  });
-
-  /* ── The cursor's colour ── */
-  const colours = {
-    Black: "#0a0a0a",
-    Pink: "#ec4899",
-    Red: "#ef4444",
-    Orange: "#f97316",
-    Yellow: "#eab308",
-    Green: "#22c55e",
-    Cyan: "#06b6d4",
-    Blue: "#3b82f6",
-    Violet: "#8b5cf6",
-  };
-  const row = $(".colours");
-  const own = $("[data-cursor]");
-  const big = $("[data-agent]", own);
-  const centre = () => {
-    big.style.setProperty("--x", own.clientWidth * 0.45 + "px");
-    big.style.setProperty("--y", own.clientHeight * 0.34 + "px");
-  };
-  centre();
-  addEventListener("resize", () => {
-    centre();
-    pills.forEach(([, p]) => p.fit());
-  });
-  own.addEventListener("pointermove", (e) => {
-    const r = own.getBoundingClientRect();
-    big.style.setProperty("--x", e.clientX - r.left + "px");
-    big.style.setProperty("--y", e.clientY - r.top + "px");
-  });
-  own.addEventListener("pointerleave", centre);
-  for (const [name, colour] of Object.entries(colours)) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.setAttribute("aria-label", name);
-    b.setAttribute("aria-pressed", String(name === "Black"));
-    b.style.setProperty("--c", colour);
-    b.addEventListener("click", () => {
-      for (const o of row.children)
-        o.setAttribute("aria-pressed", String(o === b));
-      for (const a of $$("[data-agent]"))
-        a.style.setProperty("--colour", colour);
-      big.classList.remove("press");
-      void big.offsetWidth;
-      big.classList.add("press");
-    });
-    row.append(b);
+    // Pointer depth: the scene turns a little toward the pointer.
+    const hero = stage.closest(".hero");
+    if (finePointer && !reduce) {
+      hero.addEventListener("pointermove", (e) => {
+        const r = hero.getBoundingClientRect();
+        const dx = (e.clientX - r.left) / r.width - 0.5;
+        const dy = (e.clientY - r.top) / r.height - 0.5;
+        scene.style.setProperty("--ty", (dx * 7).toFixed(2) + "deg");
+        scene.style.setProperty("--tx", (6 - dy * 5).toFixed(2) + "deg");
+      });
+      hero.addEventListener("pointerleave", () => {
+        scene.style.setProperty("--ty", "0deg");
+        scene.style.setProperty("--tx", "6deg");
+      });
+    }
   }
 
-  document.fonts?.ready.then(() => pills.forEach(([, p]) => p.fit()));
+  if (!reduce) requestAnimationFrame(frame);
+
+  /* ── Video: tips back flat as it scrolls in ── */
+  const tilt = $(".tilt-in");
+  if (tilt && !reduce) {
+    let queued = false;
+    const update = () => {
+      queued = false;
+      const r = tilt.getBoundingClientRect();
+      const p = Math.min(
+        1,
+        Math.max(0, (innerHeight - r.top) / (innerHeight * 0.75)),
+      );
+      tilt.style.setProperty("--tilt", (26 * (1 - p)).toFixed(2) + "deg");
+      tilt.style.setProperty("--shrink", (0.9 + 0.1 * p).toFixed(3));
+    };
+    addEventListener(
+      "scroll",
+      () => {
+        if (!queued) {
+          queued = true;
+          requestAnimationFrame(update);
+        }
+      },
+      { passive: true },
+    );
+    update();
+  }
+
+  /* ── Tiles lean toward the pointer ── */
+  if (finePointer && !reduce) {
+    for (const tile of $$(".tile")) {
+      tile.addEventListener("pointermove", (e) => {
+        const r = tile.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width;
+        const y = (e.clientY - r.top) / r.height;
+        tile.style.setProperty("--rx", ((0.5 - y) * 6).toFixed(2) + "deg");
+        tile.style.setProperty("--ry", ((x - 0.5) * 8).toFixed(2) + "deg");
+        tile.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
+        tile.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+      });
+      tile.addEventListener("pointerleave", () => {
+        tile.style.setProperty("--rx", "0deg");
+        tile.style.setProperty("--ry", "0deg");
+      });
+    }
+  }
 })();
