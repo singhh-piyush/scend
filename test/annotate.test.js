@@ -410,3 +410,40 @@ test("SCEND_DRAWINGS keeps a drawing as the model sent it", (t) => {
     [marks],
   );
 });
+
+test("a drawing is taken with what models get slightly wrong", () => {
+  const [flow] = checked([
+    {
+      kind: "diagram",
+      title: "Mitosis: one cell becomes two",
+      nodes: [
+        { id: "a", text: "Prophase\n" + "Chromatin condenses. ".repeat(5) },
+        { id: "b", text: "word ".repeat(100), color: "teal" },
+      ],
+    },
+  ]);
+  // A heading is shown, long steps are whole, and a cut ends at a word.
+  assert.equal(flow.label, "Mitosis: one cell becomes two");
+  assert.equal(flow.side, "above");
+  assert.match(flow.nodes[0].text, /^Prophase\n.*condenses\.$/);
+  assert.ok(flow.nodes[1].text.length <= MAX.step);
+  assert.match(flow.nodes[1].text, /word…$/);
+  // A fine line is drawn as fine as it goes.
+  const [cell] = checked([
+    {
+      kind: "sketch",
+      strokes: [
+        {
+          shape: "line",
+          points: [
+            [0, 0],
+            [9, 9],
+          ],
+          width: 0.3,
+          color: "grey",
+        },
+      ],
+    },
+  ]);
+  assert.equal(cell.strokes[0].width, 0.5);
+});

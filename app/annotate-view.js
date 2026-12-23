@@ -171,20 +171,22 @@
     LINE = 20,
     WRAP = 160;
   const pen = document.createElement("canvas").getContext("2d");
-  // Text in lines of at most WRAP px, and the room it takes.
-  function wrapStep(text, size, weight) {
+  // Text in lines of at most `room` px, and the room it takes.
+  function wrapStep(text, size, weight, room = WRAP) {
     pen.font = `${weight} ${size}px ${fontFamily()}`;
     const wide = (t) => pen.measureText(t).width;
-    const lines = [""];
-    // Text without spaces, such as Chinese, breaks between characters.
-    for (const word of text
-      .split(/(?<=\s)/)
-      .flatMap((w) => (wide(w) > WRAP ? [...w] : [w]))) {
-      if (lines.at(-1) && wide((lines.at(-1) + word).trimEnd()) > WRAP)
-        lines.push("");
-      lines[lines.length - 1] += word;
-    }
-    const out = lines.map((l) => l.trim());
+    const out = text.split("\n").flatMap((part) => {
+      const lines = [""];
+      // Text without spaces, such as Chinese, breaks between characters.
+      for (const word of part
+        .split(/(?<=\s)/)
+        .flatMap((w) => (wide(w) > room ? [...w] : [w]))) {
+        if (lines.at(-1) && wide((lines.at(-1) + word).trimEnd()) > room)
+          lines.push("");
+        lines[lines.length - 1] += word;
+      }
+      return lines.map((l) => l.trim());
+    });
     return {
       lines: out,
       width: Math.max(...out.map(wide)),
@@ -202,7 +204,9 @@
       const side = Math.max(64, Math.hypot(w, h) + 18);
       return { width: side, height: side };
     }
-    return { width: Math.max(84, w + 24), height: h + 22 };
+    // Round ends take room from the first and the last line.
+    const ends = kind === "round" && text.lines.length > 1 ? 14 : 0;
+    return { width: Math.max(84, w + 24 + ends), height: h + 22 };
   }
   function outline(kind, b) {
     if (kind === "diamond") {
@@ -217,18 +221,12 @@
         true,
       );
     }
-    if (kind === "circle" || kind === "round")
-      return shapes.roundedRect(b, b.height / 2);
+    if (kind === "circle") return shapes.roundedRect(b, b.height / 2);
+    if (kind === "round") return shapes.roundedRect(b, 24);
     return shapes.roundedRect(b, 8);
   }
   function flow(group, m, screen) {
-    const texts = m.nodes.map((node) => wrapStep(node.text, FONT, 550));
     const words = m.links.map((l) => l.text && wrapStep(l.text, FONT - 2, 500));
-    const boxes = m.nodes.map((node, i) => ({
-      id: node.id,
-      shape: node.shape,
-      ...shapeOf(node.shape, texts[i]),
-    }));
     const links = m.links.map((l, i) => ({
       ...l,
       label: words[i] && {
@@ -236,13 +234,37 @@
         height: words[i].height + 2,
       },
     }));
-    // No direction asked for: the one that can be drawn larger.
-    const [{ plan, at }] = (m.direction ? [m.direction] : ["down", "right"])
-      .map((direction) => {
-        const plan = diagram.layout(boxes, links, direction);
-        const at = diagram.fit(plan, m.box, screen, { font: FONT });
-        return { plan, at: settle(m, at, screen, 12 / FONT / at.scale) };
-      })
+    // Long steps may need wider boxes. No direction asked for: both. The one
+    // that can be drawn largest wins.
+    const [{ plan, at, texts }] = (
+      m.direction ? [m.direction] : ["down", "right"]
+    )
+      .flatMap((direction) =>
+        [WRAP, 240, 320].map((room) => {
+          const texts = m.nodes.map((node) =>
+            wrapStep(node.text, FONT, 550, room),
+          );
+          const boxes = m.nodes.map((node, i) => ({
+            id: node.id,
+            shape: node.shape,
+            ...shapeOf(node.shape, texts[i]),
+          }));
+          const plan = diagram.layout(boxes, links, direction);
+          const head = headroom(m);
+          const at = diagram.fit(
+            plan,
+            { ...m.box, y: m.box.y - head },
+            { ...screen, height: screen.height - head },
+            { font: FONT },
+          );
+          at.y += head;
+          return {
+            plan,
+            texts,
+            at: settle(m, at, screen, 12 / FONT / at.scale),
+          };
+        }),
+      )
       .sort((a, b) => b.at.free - a.at.free || b.at.scale - a.at.scale);
     Object.assign(m, at.found);
     const k = at.scale;
@@ -417,7 +439,14 @@
   // pictures, of text and of what the marks are about. `m.over` names what it
   // is meant to lie on. One that was moved on request stays where it was put.
   const PICTURES = ["sketch", "diagram", "mockup"];
+  // Room above a picture for its heading.
+  const headroom = (m) =>
+    m.label && m.side === "above" && ["sketch", "diagram"].includes(m.kind)
+      ? 48
+      : 0;
   function settle(m, at, screen, least) {
+    const head = headroom(m);
+    const all = { ...at, y: at.y - head, height: at.height + head };
     const busy = [];
     for (const o of marks.values()) {
       if (o.id === m.id || o.hidden || m.over?.includes(o.id)) continue;
@@ -437,18 +466,22 @@
     if (state.zone) busy.push(state.zone.pill || state.zone);
     const spot = m.still
       ? {
-          ...(placement.onScreen(at, screen)
-            ? at
-            : placement.clamp(at, screen)),
+          ...(placement.onScreen(all, screen)
+            ? all
+            : placement.clamp(all, screen)),
           k: 1,
           free: true,
         }
-      : placement.room(at, busy, screen, Math.min(1, least));
+      : placement.room(all, busy, screen, Math.min(1, least));
     const hit = (r) => [
       ...new Set(
         busy.filter((o) => placement.overlap(r, o)).map((o) => o.id ?? null),
       ),
     ];
+    // The heading keeps its size when the picture shrinks.
+    const height = at.height * spot.k;
+    spot.y += spot.height - height;
+    spot.height = height;
     return {
       ...spot,
       scale: at.scale * spot.k,

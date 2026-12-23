@@ -70,3 +70,11 @@ test("words on a button go on more lines instead of getting tiny", () => {
   assert.deepEqual(fitWords("Cell", 20, 120, 40, measure).lines, ["Cell"]);
   assert.ok(fitWords("染色体排列在细胞中央", 20, 60, 90, measure).width <= 60);
 });
+
+test("letters alone in a shape about their size go in its middle", () => {
+  const cell = { x: 100, y: 100, width: 120, height: 60 };
+  const mark = { text: "XX", x: 120, y: 120, size: 24 };
+  const [b] = arrange([mark], [cell], frame, measure);
+  assert.equal(b.x + b.width / 2, 160);
+  assert.equal(b.y + b.height / 2, 130);
+});

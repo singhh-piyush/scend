@@ -49,6 +49,7 @@ const MAX = {
   links: 40,
   parts: 60,
   label: 80,
+  step: 200, // words in a step of a flowchart
   text: 240,
 };
 const NODES = ["box", "round", "diamond", "circle"];
@@ -57,6 +58,13 @@ const MIDDLE = { x: 500, y: 450 };
 const WIDE = { x: 200, y: 110, w: 600, h: 700 };
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/;
 
+// Text cut to a length ends at a word, and shows that it was cut.
+function short(text, max) {
+  const all = clean(text, 2000);
+  if (all.length <= max) return all;
+  const cut = all.slice(0, max - 1);
+  return cut.replace(/\s+\S{0,24}$/u, "").trimEnd() + "…";
+}
 const finite = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
 const object = (v) => v && typeof v === "object" && !Array.isArray(v);
 
@@ -205,7 +213,7 @@ function chart(value) {
   const nodes = list.map((v, i) => {
     const node = typeof v === "string" ? { text: v } : v;
     if (!object(node)) throw Error("Each node has an id and text.");
-    const text = clean(node.text ?? node.label ?? node.id ?? "", MAX.label);
+    const text = short(node.text ?? node.label ?? node.id ?? "", MAX.step);
     if (!text) throw Error(`Node ${i + 1} needs text.`);
     const name = String(node.id ?? text);
     if (byName.has(name))
@@ -273,11 +281,12 @@ function stroke(value) {
   if (s.fill != null && s.fill !== false && s.fill !== "none")
     out.fill = s.fill === true ? out.color || "accent" : color(s.fill);
   if (s.width != null) {
-    if (!finite(s.width, 0.5, 20)) throw Error("Stroke width is 0.5 to 20.");
-    out.width = s.width;
+    if (!finite(s.width, 0, 100)) throw Error("Stroke width is 0.5 to 20.");
+    // A little too thin or thick is no reason to send the drawing again.
+    out.width = Math.max(0.5, Math.min(20, s.width));
   }
   if (shape === "text") {
-    out.text = clean(s.text, MAX.label);
+    out.text = short(s.text, MAX.label);
     if (!out.text || !box(s.x) || !box(s.y))
       throw Error("A text stroke needs text, x and y.");
     Object.assign(out, { x: s.x, y: s.y });
@@ -311,7 +320,7 @@ function stroke(value) {
     // Words inside a rectangle, for buttons and fields.
     if (s.rect) {
       out.rect = s.rect;
-      const text = clean(s.text ?? "", MAX.label);
+      const text = short(s.text ?? "", MAX.label);
       if (text) out.text = text;
       if (text && s.size != null)
         out.size = Math.max(2, Math.min(40, +s.size || 6));
@@ -348,8 +357,14 @@ function mark(value, index) {
   out.until ??= "auto";
   // The picture this one is meant to lie on.
   if (PICTURES.has(kind) && value.on != null) out.on = String(value.on);
-  if (value.label != null && kind !== "text" && kind !== "path") {
-    const label = clean(value.label, MAX.label);
+  // A picture's title is its label, above it.
+  const titled =
+    value.label == null &&
+    value.title != null &&
+    ["sketch", "diagram"].includes(kind);
+  if (titled) out.side = "above";
+  if (titled || (value.label != null && kind !== "text" && kind !== "path")) {
+    const label = short(value.label ?? value.title, MAX.label);
     if (label) out.label = label;
   }
   if (value.width != null) {
@@ -388,7 +403,7 @@ function mark(value, index) {
   out.target =
     kind === "sketch" && place == null ? { ...MIDDLE } : target(place);
   if (kind === "text") {
-    out.text = clean(value.text ?? value.label, MAX.text);
+    out.text = short(value.text ?? value.label, MAX.text);
     if (!out.text) throw Error("A text mark needs text.");
     if (value.size != null) {
       if (!finite(value.size, 12, 72)) throw Error("Text size is 12 to 72.");
@@ -477,7 +492,8 @@ function paint(m, grid, area, part, picture) {
   // Scend's own black gives way to white where white needs no edge, and in the
   // arrows of a flowchart always: thin black lines look blurred in white ones.
   const light = ink("accent", "light");
-  const own = !m.color && !plain;
+  const own =
+    (!m.color && !plain) || (m.kind === "diagram" && out.edge === light);
   if (
     own &&
     out.edge &&
@@ -1033,7 +1049,8 @@ const annotateTool = {
             },
             title: {
               type: "string",
-              description: "For mockup: the name in its title bar",
+              description:
+                "mockup: the name in its title bar. sketch, diagram: a heading above it",
             },
             parts: {
               type: "array",

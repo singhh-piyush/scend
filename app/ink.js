@@ -14,10 +14,12 @@ const COLORS = [
   "white",
   "black",
 ];
+// Also taken, though not offered: models use these names anyway.
+const MORE = ["teal", "cyan", "pink", "brown", "gray", "grey"];
 function color(value) {
   if (value == null || value === "") return undefined;
   const name = String(value).trim().toLowerCase();
-  if (COLORS.includes(name)) return name;
+  if (COLORS.includes(name) || MORE.includes(name)) return name;
   const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/.exec(name)?.[1];
   if (!hex)
     throw Error(

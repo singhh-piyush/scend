@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Large drawings are readable. Words in a drawing are 12 to 32 pixels high, stay on the screen and stay over or beside their part. Where they have little room they get smaller together or go on more lines, and the drawing gets larger if the screen has space. Before, words grew with the drawing, ran off the screen or were scattered. Letters used as a part of a picture stay inside their shape, and outlines stay fine.
+- Flowcharts show all of a long step, up to 200 characters, and keep its heading on its own line. Text cut at 80 characters lost its end. A title on a drawing or flowchart is shown above it.
 - Arrows and other marks no longer have a blurry pale outline. They have none where they stand out from the screen, and a crisp one, nearly always dark, where they would be hard to see.
 - A task in several apps is no longer called "Not done" because its first steps are off the screen, for example a picture that was downloaded and then sent in a chat. The check now hears about up to 40 steps instead of 14, and takes a later result as proof of an earlier step. A message with one check mark counts as sent: whether the other person received it is not up to Scend. A message that is still sending, or failed, is still unfinished.
 - Asked to tell someone that it did something, Scend now plans that as a part of its own and says that it was Scend.

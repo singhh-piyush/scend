@@ -65,7 +65,8 @@
 
   // Letters that stand for a part of a shape, such as an X in a cell: small
   // enough for the shape and inside it. null for letters on no shape.
-  function letters(t, shapes, left, measure) {
+  // One alone in a shape about its size belongs in the middle.
+  function letters(t, shapes, left, measure, all) {
     const home = shapes
       .filter((s) => holds(s, t))
       .sort((a, b) => area(a) - area(b))[0];
@@ -82,6 +83,14 @@
       x: starts(t, left) ? t.x : t.x - b.width / 2,
       y: t.y - b.height / 2,
     };
+    const alone = !all.some((o) => o !== t && holds(home, o));
+    if (alone && home.width < 5 * b.width && home.height < 5 * b.height)
+      return {
+        ...box,
+        x: home.x + (home.width - b.width) / 2,
+        y: home.y + (home.height - b.height) / 2,
+        cost: 0,
+      };
     const inside = within(box, [home]);
     return { ...inside, cost: Math.abs(box.x - inside.x) };
   }
@@ -128,7 +137,20 @@
       if (b.off) bad++;
       for (const o of [...boxes.slice(i + 1), ...solid])
         if (o.text !== b.text && shared(wide, o) > 0) bad++;
-      if (shapes.some((s) => crosses(b, s, frame))) bad++;
+      const tall = {
+        ...b,
+        y: b.y - b.size * 0.3,
+        height: b.height + b.size * 0.6,
+      };
+      if (
+        shapes.some(
+          (s) =>
+            crosses(b, s, frame) ||
+            // Large words also keep a little away.
+            (b.size > 16 && !shared(b, s) && shared(tall, s) > 0),
+        )
+      )
+        bad++;
     });
     return { boxes, bad, k };
   }
@@ -154,7 +176,8 @@
     const signs = texts.filter(
       (t) => !wordy(t.text) && shapes.some((s) => holds(s, t)),
     );
-    const read = (left) => signs.map((t) => letters(t, shapes, left, measure));
+    const read = (left) =>
+      signs.map((t) => letters(t, shapes, left, measure, texts));
     const sum = (list) => list.reduce((n, b) => n + b.cost, 0);
     const [mid, start] = [read(false), read(true)];
     (sum(start) < sum(mid) / 2 ? start : mid).forEach((b, i) =>
