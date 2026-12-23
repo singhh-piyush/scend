@@ -671,8 +671,10 @@ test("reviewers accept a moving counter and don't ask for a screen they can't se
     return "";
   });
   assert.match(round, /A counter, round, page or list that has moved on/);
-  for (const system of [round, p.judgeSystem])
+  for (const system of [round, p.judgeSystem]) {
     assert.match(system, /A screen that is not shown is never a reason/);
+    assert.match(system, /closed or removed, it is met when a recorded step/);
+  }
 });
 
 test("an unmet condition's own full stop isn't doubled", () => {

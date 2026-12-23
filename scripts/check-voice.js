@@ -146,6 +146,8 @@ globalShortcut.register = (keys, fn) => {
     run(`(() => {
       const lines = $("lines");
       const state = bar.dataset.state;
+      // The text says why voice did not start.
+      if (state === "notice") return "notice: " + $("state").textContent.trim();
       // Your last words, after you stopped.
       if (spokenWords.held) return "words " + $("words").textContent.trim();
       if (state !== "listening" || lines.hidden) return state + (stream ? " · mic on" : "") ;
