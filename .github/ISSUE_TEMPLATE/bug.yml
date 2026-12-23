@@ -12,7 +12,7 @@ body:
     attributes:
       label: Scend version and desktop
       description: Include the OS, architecture, session and display scale.
-      placeholder: Scend 0.1.0, Windows 11 x64, one display at 125%
+      placeholder: Scend 0.2.0, Windows 11 x64, one display at 125%
     validations:
       required: true
   - type: textarea

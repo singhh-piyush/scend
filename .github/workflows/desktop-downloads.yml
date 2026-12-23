@@ -127,6 +127,12 @@ jobs:
           }
           Invoke-Setup (Join-Path $exe.DirectoryName 'Uninstall Scend.exe')
           if (Test-Path $exe.FullName) { throw 'Uninstall failed' }
+      - name: Start a fresh installation, then update the last release
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/check-install.ps1 -Setup (Get-Item 'dist/*-Setup.exe').FullName -Arch $env:ARCH
       - name: Stage only public files
         shell: bash
         run: |
