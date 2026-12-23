@@ -42,7 +42,7 @@ class HandBack {
     const now = this.now(),
       last = this.last();
     if (now - this.chosenAt < CHOSEN) this.by = "person";
-    else if (now - this.sentAt < OWN_INPUT || (last && this.driver.away(last)))
+    else if (now - this.sentAt < OWN_INPUT || (last && this.driver.gone(last)))
       this.by = "windows";
     else this.by = "person";
     return this.by;

@@ -2120,7 +2120,7 @@ async function release(forVoice = false, needsTarget = true, workflow = false) {
   if (process.platform === "win32") {
     // The window in front before the bar opened may have closed since.
     // Then any window but Scend's own can take the input.
-    const target = previous && !driver.away(previous) ? previous : undefined,
+    const target = previous && !driver.gone(previous) ? previous : undefined,
       token = epoch;
     releaseBar(bar, driver, target);
     await delay(70);

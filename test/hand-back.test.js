@@ -21,7 +21,7 @@ function setup({ front = CHROME, next = WORD } = {}) {
   const hand = new HandBack({
     driver: {
       active: () => state.front,
-      away: (id) => state.closed.has(id),
+      gone: (id) => state.closed.has(id),
       typing: () => state.typing,
       mouseDown: () => state.held,
       nextWindow: () => state.next,

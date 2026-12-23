@@ -60,7 +60,7 @@ function windows() {
       return false;
     }
   };
-  const away = (handle) =>
+  const gone = (handle) =>
     !handle ||
     !exists(handle) ||
     !shown(handle) ||
@@ -95,8 +95,8 @@ function windows() {
       return Number(inFront()) === handle;
     },
     // A window closed or hidden since it was in front can't take focus back.
-    // Neither can one that is minimized, or a Store app that was closed.
-    away,
+    // Nor can one that is minimized, or a Store app that was closed.
+    gone,
     // The front-most window of another program that a person could switch to,
     // or the desktop when there is none. Only reads.
     nextWindow() {
@@ -106,7 +106,7 @@ function windows() {
       for (let i = 0; next && i < 2048; i++) {
         const handle = BigInt(next);
         next = below(next, 2); // GW_HWNDNEXT
-        if (away(handle) || !enabled(handle)) continue;
+        if (gone(handle) || !enabled(handle)) continue;
         // WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_EX_NOACTIVATE: the
         // taskbar, tooltips and overlays, such as the agent's cursor.
         if (Number(style(handle, -20)) & 0x080000a0) continue;
