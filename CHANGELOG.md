@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Asked to delete a file for good, Scend no longer tries Shift+Delete in File Explorer again and again, where it does nothing. It uses a terminal command that names the one file, and asks you before it runs, on Autopilot too.
 - A form or message that was sent is no longer called "Not done" because the app stopped showing what was in it. The check now knows what Scend typed, and takes the app's own confirmation as proof. Scend also never sends, posts, pays or orders a second time to pass the check, and asks you before it does so after **continue**.
 - The agent cursor looks sharp. It is now Cua Driver's arrow, black with a thin white outline and without a glow. Pick another colour, or your own, in Settings > Look > **Cursor colour**. A glow colour you picked before is now the colour of the arrow.
 - "Label the parts of this page" now labels them. Scend took it for its own small command and put your words on the screen instead. `label Look here` still does that.
