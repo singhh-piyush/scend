@@ -126,6 +126,7 @@
 - Text Scend writes on the screen stays when you switch browser tabs.
 - DeepSeek sometimes asks to run a terminal command it doesn't need.
 - When Scend works in a browser tab behind another window, the terminal question goes by the window in front. It can come when it isn't needed.
+- Scend's arrow slides to the middle of the window while it types. This affects only how it looks.
 
 ## 0.1.0
 
