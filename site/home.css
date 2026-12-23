@@ -962,6 +962,11 @@ section {
 #drawing .small {
   margin-top: 1.5rem;
 }
+#drawing figcaption b {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-weight: 600;
+}
 .prepared h3 {
   margin: 0;
   font-size: 1.125rem;
@@ -988,6 +993,7 @@ section {
   gap: 3rem clamp(1rem, 2vw, 1.5rem);
 }
 .view {
+  container-type: inline-size;
   position: relative;
   height: clamp(17rem, 30vw, 24rem);
   margin-bottom: 1rem;
@@ -998,17 +1004,15 @@ section {
 }
 .view .pill {
   top: 50%;
-  max-width: calc(100% - 2em);
   translate: -50% -50%;
+  /* The widest face is 23em; keep a margin around it on a small phone. */
+  font-size: min(1.125rem, calc((100cqw - 2rem) / 23.1));
 }
 .dawn {
   background-image: url("images/sea-dawn.svg");
 }
 .day {
   background-image: url("images/sea-day.svg");
-}
-[data-control] {
-  font-size: clamp(0.6875rem, 0.95vw, 0.8125rem);
 }
 .night {
   background-image: url("images/sea-night.svg");
@@ -1088,6 +1092,7 @@ section {
   background: linear-gradient(#cfe6e0 76%, #86b3ab 76%);
 }
 .monitor {
+  container-type: inline-size;
   position: absolute;
   bottom: 31%;
   border: 0.45em solid #141414;
@@ -1131,15 +1136,15 @@ section {
   top: 22%;
   width: 58%;
   height: 56%;
-  padding: 0.8em;
-  border-radius: 0.4em;
+  padding: 5cqw;
+  border-radius: 2.5cqw;
   background: #fdfdfd;
 }
 .tile i {
   display: block;
   width: 80%;
-  height: 0.5em;
-  margin-bottom: 0.6em;
+  height: 3.2cqw;
+  margin-bottom: 4cqw;
   border-radius: 1em;
   background: #dfe5e8;
 }
