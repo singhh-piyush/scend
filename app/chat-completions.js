@@ -498,6 +498,7 @@ class ChatCompletions {
             // question for the person passes through; anything else must pass
             // the done-checks first. One input without a contract doesn't: the
             // model has just seen its result, and a second look costs a request.
+            let checked;
             if (
               state &&
               !asks(message.content) &&
@@ -547,6 +548,7 @@ class ChatCompletions {
               }
               this.persist?.store?.event(state.id, "verify", { ok: true });
               state.status = "done";
+              checked = "Finished";
             } else if (state)
               state.status = asks(message.content) ? "awaiting_user" : "done";
             this.history = [
@@ -561,7 +563,7 @@ class ChatCompletions {
                 "The model sent steps as text, so nothing ran. Choose a model with tool calls.";
               answer += "\n\n" + (this.tr?.(hint) ?? hint);
             }
-            this.done(answer, true);
+            this.done(answer, true, checked);
             return;
           }
           const allCalls = message.tool_calls;

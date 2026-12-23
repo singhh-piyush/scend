@@ -8,6 +8,9 @@
 const MOVE = "cubic-bezier(0.16, 1, 0.3, 1)";
 const BASE = 17; // px, the normal text size; the padding scales with it
 const AUTO_WIDTH = 420; // the widest block at the normal size, when the model gives no width
+const WIDE = 560; // the same for an answer of more than TALL lines
+const TALL = 9;
+const MOST = 16; // lines an answer may have
 const MARGIN = 8; // from the screen's edges
 const CLEAR = 24; // from the cards' area
 const FLIGHT = 420; // ms for an answer to get from the bar to its spot
@@ -52,6 +55,7 @@ function wrap(text, max, measure) {
 // { segs, indent }, with the indent in px. Plain text breaks exactly where
 // wrap() breaks it.
 const MARK = 8; // a list item's marker
+const GAP = 20; // px between a table's columns
 // The class of a segment's span (app/narrate.css).
 function classOf(style) {
   return [
@@ -64,9 +68,20 @@ function classOf(style) {
     .map(([, name]) => name)
     .join(" ");
 }
+// A table's row is one line with its cells in columns: the first segment of
+// a cell has the space `before` it, in px. A table wider than `max` shows
+// each row as a normal paragraph.
 function wrapRich(paras, max, width) {
   const lines = [];
+  let grid = null;
   for (const p of paras) {
+    if (p.table) {
+      if (grid?.table !== p.table) grid = columns(p.table, width);
+      if (grid.width <= max) {
+        lines.push({ segs: rowSegs(p, grid, width), indent: 0 });
+        continue;
+      }
+    }
     const mark = p.marker ? [{ text: p.marker + " ", style: MARK }] : [];
     const nest = p.depth ? width([{ text: "• ", style: MARK }]) : 0;
     const hang = nest + (mark.length ? width(mark) : 0);
@@ -107,6 +122,28 @@ function wrapRich(paras, max, width) {
   }
   return lines;
 }
+function columns(table, width) {
+  const wide = table.right.map((_, c) =>
+    Math.max(...table.rows.map((cells) => width(cells[c]))),
+  );
+  const total = wide.reduce((sum, w) => sum + w, 0);
+  return { table, wide, width: total + GAP * (wide.length - 1) };
+}
+function rowSegs(p, grid, width) {
+  const segs = [];
+  let at = 0, // where the words so far end
+    left = 0; // where the column starts
+  p.cells.forEach((cell, c) => {
+    const own = width(cell);
+    if (cell.length) {
+      const start = left + (p.table.right[c] ? grid.wide[c] - own : 0);
+      segs.push({ ...cell[0], before: start - at }, ...cell.slice(1));
+      at = start + own;
+    }
+    left += grid.wide[c] + GAP;
+  });
+  return segs;
+}
 // Words with the space after them, as segments: a word can change style
 // in the middle ("**Pro**phase").
 function segWords(runs) {
@@ -144,7 +181,19 @@ function segTrim(segs) {
   }
   return out;
 }
-const lineWidth = (line, width) => line.indent + width(line.segs);
+const lineWidth = (line, width) =>
+  line.segs.reduce((sum, s) => sum + (s.before || 0), line.indent) +
+  width(line.segs);
+// The first lines, when there are more than fit. The last one says so, and
+// `more` tells where the rest is.
+function cutLines(lines, most, more) {
+  if (lines.length <= most) return lines;
+  const kept = lines.slice(0, Math.max(1, most - (more ? 1 : 0)));
+  const last = kept.pop();
+  kept.push({ ...last, segs: [...last.segs, { text: " …", style: 0 }] });
+  if (more) kept.push({ segs: [{ text: more, style: 2 }], indent: 0 });
+  return kept;
+}
 // The narrowest width that keeps the text on as few lines, as balance()
 // in app/drop.js does for plain text.
 function balanceRich(paras, max, width) {
@@ -153,6 +202,13 @@ function balanceRich(paras, max, width) {
   let low = 0,
     high = 0;
   for (const p of paras) {
+    if (p.table) {
+      const grid = columns(p.table, width);
+      if (grid.width <= max) {
+        low = Math.max(low, grid.width);
+        continue;
+      }
+    }
     const hang = wrapRich([{ ...p, runs: [] }], max, width)[0];
     const lead = hang.indent + width(hang.segs);
     for (const word of segWords(p.runs)) {
@@ -218,7 +274,7 @@ function clearOfCards(rect, screen, zone) {
 }
 
 if (typeof module !== "undefined")
-  module.exports = { wrap, wrapRich, balanceRich, place };
+  module.exports = { wrap, wrapRich, balanceRich, cutLines, lineWidth, place };
 else start();
 
 function start() {
@@ -337,25 +393,49 @@ function start() {
     const style = getComputedStyle(b.el);
     const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
     // The model's width is the most a block may take, not what it fills.
-    const max = m.w
+    const auto = (wide) => Math.min(wide * scale, innerWidth * 0.6) - pad;
+    let max = m.w
       ? Math.max(40, (m.w / 1000) * innerWidth - pad)
-      : Math.min(AUTO_WIDTH * scale, innerWidth * 0.6) - pad;
+      : auto(AUTO_WIDTH);
     const width = measurer(b.el);
-    const linesAt = (most) =>
-      balanceRich(paras, most, width).map((line) => ({
+    // Scend's answer shows whole up to MOST lines, or what fits on screen.
+    let usual = AUTO_WIDTH,
+      most = Infinity;
+    if (m.at) {
+      const room = m.at.above ? m.at.y : innerHeight - m.at.y;
+      const spare =
+        parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 60;
+      const line = parseFloat(style.lineHeight);
+      most = Math.max(2, Math.min(MOST, Math.floor((room - spare) / line)));
+      // A table that needs the wider box to keep its columns gets it.
+      const table = paras.some((p) => {
+        const wide = p.table && columns(p.table, width).width;
+        return wide > max && wide <= auto(WIDE);
+      });
+      if (!m.w && (table || wrapRich(paras, max, width).length > TALL)) {
+        usual = WIDE;
+        max = auto(WIDE);
+      }
+    }
+    const linesAt = (wide) => {
+      const all = balanceRich(paras, wide, width);
+      const lines = cutLines(all, most, m.more).map((line) => ({
         indent: line.indent,
         segs: line.segs.map((s) => ({
           text: s.text,
           cls: classOf(s.style),
           whole: Boolean(s.style & (markdown.CODE | MARK)),
+          ...(s.before && { before: s.before }),
         })),
       }));
+      return Object.assign(lines, { cut: all.length > most });
+    };
     let lines = linesAt(max);
     // A long answer comes with a picture of the screen: it may leave the bar
     // for an empty spot, before its first word shows.
     b.loose = null;
     if (m.at && m.picture) {
-      const found = spotFor(m, b, linesAt, pad, scale);
+      const found = spotFor(m, b, (wide) => linesAt(auto(wide)), usual);
       if (found) {
         lines = found.lines;
         b.loose = { x: found.x, y: found.y };
@@ -364,7 +444,10 @@ function start() {
     }
     // Only lines that changed are written again.
     const keys = lines.map((line) =>
-      JSON.stringify([line.indent, ...line.segs.map((s) => [s.cls, s.text])]),
+      JSON.stringify([
+        line.indent,
+        ...line.segs.map((s) => [s.cls, s.text, s.before]),
+      ]),
     );
     let from = changed ? keys.findIndex((l, i) => l !== b.lines[i]) : -1;
     if (from < 0) from = lines.length;
@@ -391,22 +474,27 @@ function start() {
       b.anims = drop(b.el, parts, { rtl, was, from });
   }
 
-  // Widths to try: the usual one, narrower, wider, narrowest.
-  const WIDTHS = [AUTO_WIDTH, 320, 560, 250];
-  function spotFor(m, b, linesAt, pad, scale) {
+  // Widths to try after the usual one: narrower, wider, narrowest. One that
+  // would hide a part of the answer is no option.
+  const WIDTHS = [AUTO_WIDTH, 320, WIDE, 250];
+  function spotFor(m, b, linesAt, usual) {
     const css = getComputedStyle(b.el);
     const tall = parseFloat(css.paddingTop) + parseFloat(css.paddingBottom);
-    const options = WIDTHS.map((w) => {
-      const lines = linesAt(Math.min(w * scale, innerWidth * 0.6) - pad);
-      // Measured in place, as it will be drawn.
-      layLines(b.el, lines);
-      const box = b.el.querySelector(".lines");
-      return {
-        lines,
-        width: Math.ceil(box.offsetWidth + pad),
-        height: Math.ceil(box.offsetHeight + tall),
-      };
-    });
+    const side = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
+    const widths = [usual, ...WIDTHS.filter((w) => w !== usual)];
+    const all = widths.map(linesAt);
+    const options = all
+      .filter((lines, i) => !i || !lines.cut)
+      .map((lines) => {
+        // Measured in place, as it will be drawn.
+        layLines(b.el, lines);
+        const box = b.el.querySelector(".lines");
+        return {
+          lines,
+          width: Math.ceil(box.offsetWidth + side),
+          height: Math.ceil(box.offsetHeight + tall),
+        };
+      });
     const map = quiet.look(m.picture, innerWidth);
     const spot = quiet.find(
       map,
@@ -506,8 +594,8 @@ function start() {
           y: b.at.above ? b.at.y - size.height : b.at.y,
         }
       : b.want;
-    // The answer sits by the bar, in the cards' area: no card is open
-    // while it shows (a new task clears it).
+    // The answer sits by the bar, in the cards' area: it goes when a card
+    // opens.
     const p = place(
       { ...want, ...size },
       { width: innerWidth, height: innerHeight },

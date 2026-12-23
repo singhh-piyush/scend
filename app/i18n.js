@@ -686,6 +686,8 @@ const korean = {
   Medium: "중간",
   Off: "끔",
   "Scend couldn’t check the result.": "Scend가 결과를 확인하지 못했습니다.",
+  "The full answer is in the Scend app, on Home.":
+    "전체 답변은 Scend 앱의 홈에 있습니다.",
   "Task logs": "작업 기록",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
     "최근 작업 500개의 요청과 동작입니다. 이 컴퓨터에만 저장되며 전송되지 않습니다.",
@@ -1638,6 +1640,8 @@ const simplifiedChinese = {
   Medium: "中",
   Off: "关闭",
   "Scend couldn’t check the result.": "Scend 未能检查结果。",
+  "The full answer is in the Scend app, on Home.":
+    "完整回答在 Scend 应用的主页上。",
   "Task logs": "任务日志",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
     "最近 500 个任务的请求和操作。只保存在这台电脑上，不会发送。",
@@ -2559,6 +2563,8 @@ const traditionalChinese = {
   Medium: "中",
   Off: "關閉",
   "Scend couldn’t check the result.": "Scend 未能檢查結果。",
+  "The full answer is in the Scend app, on Home.":
+    "完整回答在 Scend 應用程式的首頁。",
   "Task logs": "任務日誌",
   "Requests and actions of your last 500 tasks. Kept on this computer, never sent.":
     "最近 500 個任務的請求和操作。只儲存在這台電腦上，不會傳送。",

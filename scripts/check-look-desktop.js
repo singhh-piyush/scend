@@ -28,7 +28,8 @@ async function run() {
   };
 
   let shown = "nothing",
-    finalText = "Finished.";
+    finalText = "Finished.",
+    thinking = null; // while set, the model keeps Scend waiting
   const calls = [
     ["plan", { conditions: ["The list is on screen"], todo: ["Write it"] }],
     // Asks for a far wider block than the words need.
@@ -41,6 +42,7 @@ async function run() {
     // What Scend answered to the text it was asked to show.
     const told = body.messages?.findLast((m) => m.role === "tool")?.content;
     if (told) shown = JSON.stringify(told);
+    await thinking;
     let message = { role: "assistant", content: finalText };
     if (!body.tools)
       message.content = JSON.stringify({
@@ -341,6 +343,37 @@ async function run() {
       "a long answer stays at the bar when no spot is close",
       Boolean(kept) && Math.abs(centre(kept)) < 4,
       JSON.stringify({ kept, middle }),
+    );
+    // A new request may still be about the last answer, so it stays until
+    // the next one is there. Long answers show whole, tables as columns.
+    const texts = () =>
+      inLayer(
+        'JSON.stringify([...document.querySelectorAll(".block:not(.leaving)")].map((el) => [...el.querySelectorAll(".ln")].map((l) => l.textContent.trim()).join(" ")))',
+      ).then(JSON.parse);
+    let think;
+    thinking = new Promise((resolve) => (think = resolve));
+    const table =
+      "| Boat | Leaves |\n|---|---:|\n| First | 07:30 |\n| Last | 17:40 |";
+    const full = boats + " " + boats + " " + boats + "\n" + table;
+    const next = reply(full, "tell me more");
+    await wait(1500);
+    const during = await texts();
+    report(
+      "the last answer stays while Scend thinks",
+      during.length === 1 && during[0] === boats,
+      JSON.stringify(during),
+    );
+    think();
+    thinking = null;
+    await next;
+    await picture("long-answer-with-table");
+    const whole = await texts();
+    report(
+      "a long answer replaces it and shows whole",
+      whole.length === 1 &&
+        whole[0].startsWith([boats, boats, boats].join(" ")) &&
+        whole[0].endsWith("BoatLeaves First07:30 Last17:40"),
+      JSON.stringify(whole),
     );
     const short = await reply("At 07:30.", "and the first one?");
     await picture("short-answer-over-text");

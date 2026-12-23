@@ -54,7 +54,7 @@ const stepName = (step) =>
 const asks = (text) => /[?？]\s*$/.test(String(text).trim());
 const SPOKEN = "the spoken request";
 
-const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, together with your first action. Drawing or writing on the screen needs no plan. For a spoken request, also give goal: the request in the person's words. When you believe the task is complete, answer briefly: a separate reviewer checks the conditions against a fresh screenshot, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer. Never claim success you have not seen.`;
+const guide = `Finish what you start. For anything longer than one action, call plan with 1-6 checkable done-conditions and a short todo list, together with your first action. Drawing or writing on the screen needs no plan. For a spoken request, also give goal: the request in the person's words. When you believe the task is complete, answer in one short sentence: a separate reviewer checks the conditions against a fresh screenshot, and you will be sent back to work if anything is unmet. Once every condition is met, leave the work alone and answer. Never claim success you have not seen.`;
 
 class TaskRun {
   static start(client, goal) {
@@ -244,7 +244,7 @@ class TaskRun {
     });
     if (verdict.ok) {
       state.status = "done";
-      return { message: answer };
+      return { message: answer, outcome: "Finished" };
     }
     if (verdict.unavailable) {
       state.status = "awaiting_user";
