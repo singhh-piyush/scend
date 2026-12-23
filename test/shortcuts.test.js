@@ -337,6 +337,12 @@ test("type preserves spaces after the first separator, including at the end", ()
   assert.equal(local("  TYPE   Hello!  ").text, "  Hello!  ");
   assert.equal(local("type   "), undefined);
   assert.equal(local("label Hello!  ").text, "Hello!");
+  for (const request of [
+    "Label the three fields and the button on this page.",
+    "label it with some fun facts",
+    "label each part",
+  ])
+    assert.equal(local(request), undefined, request);
 });
 test("exact shortcuts accept whitespace after sentence-final punctuation", () => {
   const commands = new LocalCommands();

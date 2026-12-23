@@ -12,18 +12,18 @@ label Look here
 screenshot
 ```
 
-An exact match runs locally. With a connection configured, other phrases can go to the model. To try built-ins offline, use **Skip for now** during setup and leave the connection unset. End any live sharing session first.
+An exact match runs locally. `label the parts of this page` asks the model for labels, as does any other `label` followed by a word such as the, this, my, it or each. With a connection configured, other phrases can go to the model. To try built-ins offline, use **Skip for now** during setup and leave the connection unset. End any live sharing session first.
 
 ## Open and navigate
 
-| Task | Example |
-| --- | --- |
-| Open a known folder | `open downloads` or `open my pictures folder`. Desktop, Documents, and Videos also work. |
-| Open an installed app | `open notepad` or `open firefox`. App matching depends on the installed apps. |
-| Open a website | `visit example.com` or `visit https://example.com`. Use the site's public HTTPS homepage. |
-| Scroll | `scroll down`, `scroll up`, or `a little more` after a successful scroll. |
-| Use keys | `press space`, `press primary+a`, `page up`, or `switch apps`. |
-| Use the browser | `new tab`, `go back`, `go forward`, `zoom in`, or `close tab`. |
+| Task                  | Example                                                                                   |
+| --------------------- | ----------------------------------------------------------------------------------------- |
+| Open a known folder   | `open downloads` or `open my pictures folder`. Desktop, Documents, and Videos also work.  |
+| Open an installed app | `open notepad` or `open firefox`. App matching depends on the installed apps.             |
+| Open a website        | `visit example.com` or `visit https://example.com`. Use the site's public HTTPS homepage. |
+| Scroll                | `scroll down`, `scroll up`, or `a little more` after a successful scroll.                 |
+| Use keys              | `press space`, `press primary+a`, `page up`, or `switch apps`.                            |
+| Use the browser       | `new tab`, `go back`, `go forward`, `zoom in`, or `close tab`.                            |
 
 Check the active window before sending shortcuts or typing. A command can take effect immediately. During an active task, Esc pauses and a second press within about 1.5 seconds stops it. Mouse movement or a keystroke can also pause work. Use **Stop** in the bar or tray to end the session.
 

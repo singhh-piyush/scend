@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "Label the parts of this page" now labels them. Scend took it for its own small command and put your words on the screen instead. `label Look here` still does that.
 - Text longer than about 20 characters arrives whole in Notepad on Windows 11. Notepad couldn't follow keys sent all at once, so letters were repeated and lost. An empty document now gets the whole text at once, and otherwise Scend types there more slowly, about 50 characters a second.
 - A long task that repeats the same thing, such as 40 rounds of a game, no longer stops at 30 steps with "No progress" while it is going fine. The check between rounds now counts a round, page or counter that moved on.
 - With two screens, finished work is no longer called "Not done" because the check couldn't see the other screen, for example after closing an app.
