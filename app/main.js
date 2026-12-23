@@ -158,10 +158,11 @@ const {
   unasked,
   asks: approvalAsks,
   cuaRunsCommand,
+  pressed,
   stepLabel,
   reads: readTool,
 } = require("./approvals");
-const { pillStep, titled } = require("./pill-step");
+const { pillStep } = require("./pill-step");
 const { Numbers, numberCommand } = require("./controls/numbers");
 const { platformAccess } = require("./controls/platform");
 const { pointTarget } = require("./controls/map");
@@ -177,6 +178,7 @@ const {
   shortcutName,
 } = require("./controls/scope");
 const front = require("./controls/front");
+const targets = require("./controls/target");
 const { mayContinue } = require("./controls/new-window");
 const { launched } = require("./controls/early-launch");
 const { closeLabelWorker, readScreen } = require("./pointing");
@@ -492,14 +494,15 @@ function pillOf(entry, step, name) {
   if (!step || entry.state !== "Dispatching") return null;
   return pillStep(step, name, tr);
 }
-// The name of the app a step acts in, or "" if that isn't certain. The window
-// in front is only a guess for a call that names another one or none.
+// The app each driver call was bound to when it was checked (target.js).
+const boundTo = new WeakMap();
+// The name of the app a step acts in, or "" if that isn't certain.
 function actsIn(step) {
   try {
     let app;
     if (step.action === "cua") {
       if (readTool(toolName(step))) return "";
-      app = namedWindow(JSON.parse(step.text).arguments)?.app;
+      app = boundTo.get(step);
     } else if (!["open", "visit", "launch"].includes(step.action))
       app = stepWindow(step, working().bounds)?.app;
     // The taskbar and the desktop aren't apps, and neither is Scend's bar.
@@ -919,9 +922,7 @@ function toolKeys(tool, args = {}) {
     keys = "";
   for (const { tool: name, args: a } of steps) {
     if (["hotkey", "press_key"].includes(name)) {
-      const chord = [a.keys ?? a.key]
-        .flat()
-        .filter((k) => typeof k === "string");
+      const chord = pressed(a).filter((k) => typeof k === "string");
       // Alt+F4 closes the window in front (stayInTask), not the desktop.
       // A single Win+E that opens an app the task names is a launch.
       if (steps.length === 1) launch = launchKey(chord);
@@ -938,54 +939,7 @@ function toolKeys(tool, args = {}) {
 function runsNative({ tool, args } = {}) {
   return cuaRunsCommand(tool, args, (target) => toolWindow(target)?.app);
 }
-// A Cua tool names its window by id, process id or app name.
-function toolWindow(args = {}) {
-  // The window first: a Store app's pid is the frame's, not the app's.
-  if (Number.isSafeInteger(args.window_id)) {
-    const win = front.windowInfo(args.window_id);
-    if (win !== undefined) return win ?? { app: null };
-    const app = front.appOfWindow(args.window_id);
-    if (app !== undefined) return { app };
-  }
-  // By process or name: the app's front window, as the driver picks it.
-  const top = front.topWindows();
-  if (Number.isSafeInteger(args.pid)) {
-    const id = front.windowsOf(args.pid)[0];
-    if (id) return front.windowInfo(id) ?? { app: null };
-    const app = front.appOf(args.pid);
-    if (app !== undefined) return { app };
-  }
-  if (typeof args.app === "string" && args.app.trim()) {
-    const wanted = args.app
-      .trim()
-      .toLowerCase()
-      .replace(/\.exe$/, "");
-    for (const id of top || []) {
-      const win = front.windowInfo(id);
-      const app = win?.app;
-      if (
-        app &&
-        [app.id, app.name].some(
-          (n) =>
-            String(n)
-              .toLowerCase()
-              .replace(/\.exe$/, "") === wanted,
-        )
-      )
-        return win;
-    }
-    return { app: { id: args.app, name: args.app } };
-  }
-  return front.frontWindow() ?? { app: front.frontApp() };
-}
-// The window a Cua call names itself, also by its title. Null if it names none,
-// or if more than one app has a window with that title.
-function namedWindow(args = {}) {
-  if (args.window_id || args.pid || args.app) return toolWindow(args);
-  return titled(args.window, () =>
-    (front.topWindows() || []).map((id) => front.windowInfo(id)),
-  );
-}
+const toolWindow = (args) => targets.toolWindow(front, args);
 let simulation = false,
   recovery = new Recovery(),
   goal = "",
@@ -3976,9 +3930,11 @@ async function execute(steps, localOnly, resolveStep, batch) {
             s,
             signal,
             async (text, info) => {
+              const win = info.read ? null : toolWindow(info.args);
+              boundTo.set(s, win?.app);
               if (!localOnly && !resolveStep && !info.read) {
                 const keys = toolKeys(info.tool, info.args);
-                await stayInTask(s, toolWindow(info.args), {
+                await stayInTask(s, win, {
                   signal,
                   check: checkFocus,
                   ...keys,

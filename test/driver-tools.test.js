@@ -29,6 +29,7 @@ const tools = new Map([
 const click = { tool: "click", args: { name: "Continue", role: "button" } };
 const request = (args) => actions(definitions(tools), "run_steps", args)[0];
 const valid = { app: "Fixture", steps: [click, click] };
+const bound = { pid: 7, window_id: 9, steps: [click, click] };
 test("only installed and supported native schemas reach models", async () => {
   const advertised = await catalog({
     available: true,
@@ -99,7 +100,7 @@ test("Stop during approval prevents native dispatch", async () => {
   await assert.rejects(
     modelTool(
       { connect: async () => tools, call: assert.fail },
-      request(valid),
+      request(bound),
       c.signal,
       () => c.abort(),
     ),
@@ -134,7 +135,7 @@ test("a failed postcondition preserves the MCP report and never replays input", 
     };
     const output = await modelTool(
       driver,
-      request(valid),
+      request(bound),
       new AbortController().signal,
       async (text) => {
         assert.match(text, /Continue/);

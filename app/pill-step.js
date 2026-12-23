@@ -1,7 +1,7 @@
 // What the pill says while Scend acts, such as "Going to youtube.com", and the
 // sign beside it. It comes from the action itself, so it costs no tokens. It
 // never holds typed text: the pill can appear in screenshots and recordings.
-const { chord, keys, reads, site } = require("./approvals");
+const { chord, keys, pressed, reads, site } = require("./approvals");
 
 // Windows names a program by its file. These are the names people know.
 const programs = {
@@ -101,8 +101,7 @@ function pillStep(step, app, tr = (text) => text) {
       : say("app", "Opening an app");
   }
   if (["press", "press_key", "hotkey"].includes(action)) {
-    const text =
-      action === "press" ? String(args.text) : chord(args.keys ?? args.key);
+    const text = action === "press" ? String(args.text) : chord(pressed(args));
     return namedKeys(text)
       ? say("keys", "Pressing {keys}", { keys: keys(text) })
       : say("keys", "Pressing keys");
@@ -113,15 +112,4 @@ function pillStep(step, app, tr = (text) => text) {
   return name ? say(kind[2], kind[1], { app: name }) : say(kind[2], kind[0]);
 }
 
-// The window with this title, or a part of it. Null if windows of more than one
-// app have it: then it isn't certain which one is meant.
-function titled(title, windows) {
-  const wanted = typeof title === "string" ? title.trim().toLowerCase() : "";
-  if (!wanted) return null;
-  const found = windows().filter(
-    (win) => win?.app && win.title.toLowerCase().includes(wanted),
-  );
-  return new Set(found.map((win) => win.app.id)).size === 1 ? found[0] : null;
-}
-
-module.exports = { pillStep, titled };
+module.exports = { pillStep };
