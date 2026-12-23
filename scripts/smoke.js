@@ -686,7 +686,7 @@ app
         theme,
       );
     }
-    for (const accent of ["blue", "none", "pink"]) {
+    for (const accent of ["blue", "pink", "black"]) {
       await run(`$("accent").value="${accent}"; $("accent").onchange()`);
       assert.equal(
         await run('scend.invoke("settings").then(p=>p.cursorAccent)'),

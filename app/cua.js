@@ -333,7 +333,7 @@ class Cua {
           theme_id: theme,
         });
         await this.motion();
-        await this.lean(cuaTheme === "scend");
+        await this.look(cuaTheme === "scend");
       }
     } catch (e) {
       // A host without a graphical session can still inspect the catalog.
@@ -357,18 +357,20 @@ class Cua {
       await fs.promises.rm(dir, { recursive: true, force: true });
     }
   }
-  // Lean slightly while moving instead of turning to face the way it goes.
-  // The driver has no per-session option for this: it saves it for every
-  // cursor of this user. So only its default is replaced, and choosing Cua's
-  // own style puts the default back.
-  async lean(on) {
+  // Lean slightly while moving instead of turning to face the way it goes,
+  // and leave out the soft light the driver paints behind every arrow. The
+  // driver has no per-session option for these: it saves them for every
+  // cursor of this user. So only its defaults are replaced, and choosing
+  // Cua's own style puts the defaults back.
+  async look(own) {
     if (!this.tools.has("set_config") || !this.tools.has("get_config")) return;
     try {
       const { cursor } = await this.request("get_config", {});
-      if (cursor?.rotate !== (on ? "heading" : "lean")) return;
-      await this.request("set_config", {
-        "cursor.rotate": on ? "lean" : "default",
-      });
+      const change = {};
+      if (cursor?.rotate === (own ? "heading" : "lean"))
+        change["cursor.rotate"] = own ? "lean" : "default";
+      if (cursor?.halo === own) change["cursor.halo"] = own ? "off" : "default";
+      if (Object.keys(change).length) await this.request("set_config", change);
     } catch {
       // Only looks: the cursor works the same without it.
     }
@@ -384,7 +386,7 @@ class Cua {
       timing: "fixed",
       glide_duration_ms: Math.round(lands / landsAt),
       idle_hide_ms: this.holding ? holdMs : endMs,
-      // The accent glow is part of the theme; the driver adds none.
+      // The style's own glow while it moves would blur the arrow.
       effects: { ripple, glow: "off" },
     });
   }
