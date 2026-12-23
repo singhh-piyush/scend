@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The agent cursor looks sharp. It is now Cua Driver's arrow, black with a thin white outline and without a glow. Pick another colour, or your own, in Settings > Look > **Cursor colour**. A glow colour you picked before is now the colour of the arrow.
 - A click Windows doesn't let through no longer ends the task with "Windows could not confirm focus". While the taskbar had the keyboard focus, for example after Task View closed, Windows refused every click in another window before it was sent. Scend now brings that window to the front first, if it is still the one under the click and nobody is using the mouse. If that fails, the model hears that nothing was sent and can click again. Windows only.
 - Choose what turns your voice into text, in Settings > Voice > **Speech recognition**. New is Parakeet by NVIDIA, a 681 MB download that runs on your computer. On 72 spoken commands recorded away from the microphone it got 17 % of the words wrong, against 27 % for Whisper Small and 36 % for Whisper Base, and it was about four times as fast as Base. It knows English and 24 other European languages and uses about 1 GB of memory. You can change the model at any time; until now the choice was gone after the first download. The old model keeps working while the new one downloads, and stays if the new one doesn't start. Windows x64 only.
 - Scend no longer filters noise out of the microphone. The filter also took parts of a voice that is far from the microphone, and speech recognition then heard other words. Echo from the speakers is still removed.
@@ -19,7 +20,7 @@
 - Scend types a full path into an Open or Save window. The list of suggestions Windows opens there stopped it partway and ended the task. If typing does stop because another window came up, the model hears how much was typed and can go on.
 - An address typed in Chrome, Edge or another browser opens as it was typed. The browser could complete it with a page from its history, so www.youtube.com opened a video watched before. Scend now deletes what the browser added before it presses Enter. If the browser still ends up somewhere else, the model is told to check the page. Windows only.
 - The pill says what Scend is doing, such as "Going to youtube.com" or "Typing in Notepad", with a sign for each kind of step. It said "Thinking" most of the time. A step stays up while the model works out the next one, for up to 6 seconds. The words come from the action itself, so they use no tokens and the model waits for nothing. They never include typed text, and a website shows only its name.
-- The agent cursor is a little smaller and rounder, with a thicker border. Its travel time follows the distance, so short moves no longer look slow, and on Windows the ripple of a click shows when the arrow lands instead of before. Clicks still don't wait for the arrow. When Scend sends several clicks at once, their ripples can still be slightly early.
+- The travel time of the agent cursor follows the distance, so short moves no longer look slow, and on Windows the ripple of a click shows when the arrow lands instead of before. Clicks still don't wait for the arrow. When Scend sends several clicks at once, their ripples can still be slightly early.
 - Scend points at things without being told to. Ask where something goes in a form, or what a button does, and it marks the place while it answers. Plain chat, sums and written text get no marks.
 - Marks have a colour with a meaning, picked by Scend: blue points something out, red is wrong or missing, orange needs care, green is right. The label says the same in words.
 - A mark is lighter: a thin outline without a fill, and a short arrow that stops at the edge of an icon instead of on top of it. Labels keep off what is on the screen when there is room, and have no arrow when they are right beside the thing. "Point at…" uses the same arrow.
@@ -56,7 +57,6 @@
 - Settings > Control lists every access check with its own result and **Test** button, and says what to do when one fails. **Check all** runs them together.
 - Settings, Home and Apps and tools have more icons, and tooltips explain buttons and settings. An arrow marks what opens in another window.
 - Escape in an open menu closes only the menu. It used to go back to Home as well.
-- The agent cursor has a slight glow, pink by default. Pick another colour, your own, or none in Settings > Look.
 - Scend tells talking from other sounds with a small speech model on your computer. A fan or typing no longer counts as talking, and a quiet voice is heard. It adds 1.2 MB and no download.
 - Scend waits 0.7 seconds before it takes a sentence as finished, so a short pause no longer cuts you off. Choose a shorter or longer pause and the sensitivity in Settings > Voice. Commands such as "scroll down" still run sooner.
 - While you talk, the bar keeps showing the lines instead of "Thinking". They are faint and still until Scend hears a voice.

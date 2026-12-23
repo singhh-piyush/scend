@@ -677,45 +677,53 @@ test("the packaged cursor theme matches its generator", () => {
   );
 });
 
-test("a cursor accent is a hex colour or none, and picks its own theme", () => {
+test("a cursor colour is a named or a hex one, and picks its own theme", () => {
   const {
     cursorAccent,
     cursorLottie,
     defaultAccent,
     themeId,
   } = require("../app/cursor-theme");
-  for (const bad of [undefined, null, "", "teal", "#fff", "#12345g", 7])
+  for (const bad of [undefined, null, "", "none", "teal", "#fff", "#12345g", 7])
     assert.equal(cursorAccent(bad), defaultAccent);
   assert.equal(cursorAccent("#3B82F6"), "#3b82f6");
-  assert.equal(cursorAccent("none"), "none");
-  assert.equal(themeId("#3b82f6"), "app.scend.cursor3.3b82f6");
+  assert.equal(cursorAccent("pink"), "pink");
+  assert.equal(themeId("#3b82f6"), "app.scend.cursor4.3b82f6");
   assert.equal(themeId("blue"), themeId("#3b82f6"));
   assert.equal(themeId(), themeId(defaultAccent));
   // The first theme's id must not come back: it may still be installed.
   assert.notEqual(themeId(), "app.scend.cursor");
-  assert(!cursorLottie("#3b82f6").equals(cursorLottie("none")));
+  assert(!cursorLottie("#3b82f6").equals(cursorLottie("black")));
 });
 
-test("the cursor leans without replacing a turn the person chose", async () => {
+test("the cursor's look replaces only the driver's defaults", async () => {
   const { Cua } = require("../app/cua");
   const c = new Cua(".", undefined, () => ({}));
-  let rotate = "heading";
+  let cursor = { rotate: "heading", halo: true };
   const sent = [];
   c.tools = new Map(
     ["get_config", "set_config"].map((n) => [n, { inputSchema: {} }]),
   );
   c.request = async (name, args) => {
-    if (name === "get_config") return { cursor: { rotate } };
-    sent.push(args["cursor.rotate"]);
+    if (name === "get_config") return { cursor };
+    sent.push(args);
   };
-  await c.lean(true);
-  rotate = "off";
-  await c.lean(true);
-  await c.lean(false);
-  rotate = "lean";
-  await c.lean(true);
-  await c.lean(false);
-  assert.deepEqual(sent, ["lean", "default"]);
+  await c.look(true);
+  await c.look(false); // the driver's defaults are already there
+  cursor = { rotate: "off", halo: false }; // a turn the person chose
+  await c.look(true);
+  await c.look(false);
+  cursor = { rotate: "lean", halo: false };
+  await c.look(true);
+  await c.look(false);
+  cursor = { rotate: "lean" }; // a driver without the light
+  await c.look(false);
+  assert.deepEqual(sent, [
+    { "cursor.rotate": "lean", "cursor.halo": "off" },
+    { "cursor.halo": "default" },
+    { "cursor.rotate": "default", "cursor.halo": "default" },
+    { "cursor.rotate": "default" },
+  ]);
 });
 
 test("the agent cursor stays up through a task and fades after it", async () => {
