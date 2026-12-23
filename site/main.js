@@ -274,7 +274,7 @@
         tip.x - label.w * 0.9,
         scene.clientWidth - label.w - k,
       );
-      const y = tip.y + 5.5 * k;
+      const y = tip.y + (scene.clientWidth < 40 * k ? 4.2 : 5.5) * k;
       markLabel.style.left = x / (1.15 * k) + "em";
       markLabel.style.top = y / (1.15 * k) + "em";
       // The curve of app/annotate-shapes.js, tip on the edge of the control.
@@ -290,8 +290,6 @@
       const head = `M${wing(0.5)}L${tip.x} ${tip.y}L${wing(-0.5)}`;
       marks.setAttribute("class", "marks drawing");
       marks.innerHTML = [
-        [line, "#fff", 0.55, 0, 380],
-        [head, "#fff", 0.55, 340, 160],
         [line, "#2f7ff0", 0.32, 0, 380],
         [head, "#2f7ff0", 0.32, 340, 160],
       ]
@@ -467,7 +465,7 @@
           await pauseFor(2600);
           level.el.classList.add("allowed");
           await pauseFor(260);
-          level.step("thinking", "Working");
+          level.step("thinking", "Thinking");
           await pauseFor(1300);
         }
         if (!asks[name]) {

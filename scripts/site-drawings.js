@@ -3,6 +3,8 @@
 // The pictures are annotate steps, the same ones a model sends, and they pass
 // the same checks. Off screen: it shows no window and sends no input.
 //   npx electron scripts/site-drawings.js
+// The screen must be at least as large as the largest picture, or that one
+// shrinks. With Xvfb: xvfb-run -a -s "-screen 0 2000x1200x24" npx electron ...
 // Edit scripts/site-drawings.json, then run this again.
 const { app, BrowserWindow } = require("electron");
 const fs = require("node:fs");
@@ -46,6 +48,7 @@ function read({ width, height, area }) {
     "font-weight",
     "text-anchor",
     "dominant-baseline",
+    "paint-order",
   ];
   const attributes = (el) =>
     kept
