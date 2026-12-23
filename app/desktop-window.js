@@ -11,7 +11,8 @@ function desktopWindow(theme) {
     pending,
     quitting = false,
     fade,
-    opacity = 1;
+    opacity = 1,
+    clicked;
   const windows = process.platform === "win32";
   const ground = () => token("desktop-ground", theme());
   // The window buttons sit on the panel, so their strip stays clear.
@@ -98,6 +99,8 @@ function desktopWindow(theme) {
     });
     win.setMenu(null);
     if (windows) win.setContentProtection(true);
+    // WM_MOUSEACTIVATE: the person clicked on Home while it wasn't in front.
+    if (windows) win.hookWindowMessage(0x0021, () => clicked?.());
     win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     win.webContents.on("will-navigate", (e) => e.preventDefault());
     win.on("close", (e) => {
@@ -152,6 +155,9 @@ function desktopWindow(theme) {
         event.sender === win.webContents &&
         event.senderFrame === win.webContents.mainFrame
       );
+    },
+    onClick(callback) {
+      clicked = callback;
     },
     focused() {
       return !!win?.isFocused();

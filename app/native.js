@@ -38,8 +38,34 @@ function windows() {
   const attach = lib.func(
     "int AttachThreadInput(unsigned int, unsigned int, int)",
   );
+  const minimized = lib.func("int IsIconic(void *)");
+  const enabled = lib.func("int IsWindowEnabled(void *)");
+  const style = lib.func("intptr_t GetWindowLongPtrW(void *, int)");
+  const desktop = lib.func("void *GetShellWindow()");
   let ownThread;
   let dwm;
+  let attribute;
+  // A Store app that is closed or suspended keeps a window that Windows only
+  // hides from view ("cloaked"). IsWindowVisible still says yes.
+  const cloaked = (handle) => {
+    try {
+      attribute ??= ffi
+        .load("dwmapi.dll")
+        .func(
+          "long DwmGetWindowAttribute(void *, uint32_t, _Out_ int *, uint32_t)",
+        );
+      const value = [0];
+      return attribute(handle, 14, value, 4) === 0 && value[0] !== 0;
+    } catch {
+      return false;
+    }
+  };
+  const away = (handle) =>
+    !handle ||
+    !exists(handle) ||
+    !shown(handle) ||
+    !!minimized(handle) ||
+    cloaked(handle);
   return {
     active,
     focus,
@@ -69,7 +95,31 @@ function windows() {
       return Number(inFront()) === handle;
     },
     // A window closed or hidden since it was in front can't take focus back.
-    gone: (handle) => !handle || !exists(handle) || !shown(handle),
+    // Neither can one that is minimized, or a Store app that was closed.
+    away,
+    // The front-most window of another program that a person could switch to,
+    // or the desktop when there is none. Only reads.
+    nextWindow() {
+      const pid = [0];
+      const bounds = Buffer.alloc(16);
+      let next = top(0);
+      for (let i = 0; next && i < 2048; i++) {
+        const handle = BigInt(next);
+        next = below(next, 2); // GW_HWNDNEXT
+        if (away(handle) || !enabled(handle)) continue;
+        // WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT, WS_EX_NOACTIVATE: the
+        // taskbar, tooltips and overlays, such as the agent's cursor.
+        if (Number(style(handle, -20)) & 0x080000a0) continue;
+        if (!owner(handle, pid) || pid[0] === process.pid) continue;
+        if (!rect(handle, bounds)) continue;
+        if (
+          bounds.readInt32LE(8) > bounds.readInt32LE(0) &&
+          bounds.readInt32LE(12) > bounds.readInt32LE(4)
+        )
+          return handle;
+      }
+      return desktop();
+    },
     raiseReview(handle) {
       // HWND_TOPMOST, no move, resize, activation or owner reordering.
       return !!raise(handle, -1, 0, 0, 0, 0, 0x0013 | 0x0200);
