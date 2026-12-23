@@ -170,7 +170,9 @@ async function run() {
   for (const [state, set, want, name = state] of states) {
     // A task that ends in an answer skips the tick, so ask the bar for it.
     // Done leaves after a moment: hold it for the picture.
-    await inBar(`${set}clearTimeout(doneTimer);invoked=true;refresh()`);
+    await inBar(
+      `steady.clear();${set}clearTimeout(doneTimer);invoked=true;refresh()`,
+    );
     await wait(900);
     const [now, visible, shown] = JSON.parse(await sign());
     await picture("bar-" + name);
