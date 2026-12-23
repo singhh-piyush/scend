@@ -18,12 +18,7 @@ function barState({
   if (voice && hearing) return "listening";
   // Your last words stay a moment, so you can see what Scend understood.
   if (heard && !speaking) return "listening";
-  if (busy && progress)
-    return ["label", "line", "box", "numbers", "annotate"].includes(
-      progress.action,
-    )
-      ? "drawing"
-      : "working";
+  if (busy && progress) return draws(progress.action) ? "drawing" : "working";
   if (busy && !speaking) return "thinking";
   if (voice || speaking) return "listening";
   if (notice) return "notice";
@@ -46,12 +41,12 @@ function outcomeLabel(outcome) {
   }
 }
 
-// What the model is writing, from the tool it calls: the state to show while
-// its words arrive. Its own plan or a question for you is still thinking.
+const draws = (action) =>
+  ["label", "line", "box", "numbers", "annotate"].includes(action);
+// What the model is writing, from the tool it calls: Drawing shows while the
+// drawing arrives. Any other call is named once it runs (pill-step.js).
 function writingStep(tool) {
-  return typeof tool === "string" && tool && !["plan", "ask"].includes(tool)
-    ? { action: tool }
-    : null;
+  return draws(tool) ? { action: tool } : null;
 }
 // Scend waits for the model or looks again, so the last step is over.
 const waits = ["Thinking…", "Thinking locally…", "Looking…", "Checking…"];
@@ -59,37 +54,100 @@ function isWaiting(text, tr = (t) => t) {
   return waits.some((m) => text === m || text === tr(m));
 }
 
-// The step the pill names. An action is over in a moment, so its words stay
-// while the model works out the next one, until they would be old news. Quick
-// steps in a row don't flicker: the newest waits its turn.
+// The step the pill names. It stays while the step runs. After that its words
+// stay while the model works out the next one, until they would be old news.
 class StepLine {
-  static least = 700;
   static most = 6000;
   now = null;
   constructor(change) {
     this.change = change;
   }
   set(step) {
+    // Looking is no news while the pill still names something Scend did.
+    if (step.look && this.now && !this.now.look) return this.rest();
     clearTimeout(this.old);
-    clearTimeout(this.turn);
-    const wait = this.now ? this.since + StepLine.least - Date.now() : 0;
-    if (wait > 0 && step.text !== this.now.text)
-      this.turn = setTimeout(() => this.show(step), wait);
-    else this.show(step);
-  }
-  show(step) {
-    if (step.text !== this.now?.text) this.since = Date.now();
+    this.old = null;
     this.now = step;
+    this.change();
+  }
+  // The step is over, or another one runs that has no words.
+  rest() {
+    if (!this.now || this.old) return;
     this.old = setTimeout(() => {
-      this.now = null;
+      this.clear();
       this.change();
     }, StepLine.most);
-    this.change();
   }
   clear() {
     clearTimeout(this.old);
-    clearTimeout(this.turn);
-    this.now = null;
+    this.old = this.now = null;
+  }
+}
+
+// While a task runs, what the pill says stays long enough to read, however
+// quickly the work changes underneath. What is newest by then comes next.
+class SteadyView {
+  static least = 1200;
+  shown = null;
+  constructor(change) {
+    this.change = change;
+  }
+  // view: { state, text, sign }
+  show(view) {
+    clearTimeout(this.timer);
+    const { shown } = this;
+    if (shown?.state === view.state && shown.text === view.text) return shown;
+    const left = shown ? this.since + SteadyView.least - Date.now() : 0;
+    // The first word of a task may go at once, so a quick one still names its
+    // step. A countdown is never late.
+    if (left > 0 && !this.first && ![shown.sign, view.sign].includes("wait")) {
+      this.timer = setTimeout(this.change, left);
+      return shown;
+    }
+    this.first = !shown;
+    this.since = Date.now();
+    return (this.shown = view);
+  }
+  clear() {
+    clearTimeout(this.timer);
+    this.shown = null;
+  }
+}
+
+// How long the pill has said Thinking without a break, so a long wait doesn't
+// look stuck.
+class LongWait {
+  static long = 12000;
+  static minute = 60000;
+  since = null;
+  constructor(change) {
+    this.change = change;
+  }
+  start() {
+    if (this.since !== null) return;
+    this.since = Date.now();
+    this.next();
+  }
+  next() {
+    const past = Date.now() - this.since;
+    const { long, minute } = LongWait;
+    const at = past < long ? long : (Math.floor(past / minute) + 1) * minute;
+    this.timer = setTimeout(() => {
+      this.next();
+      this.change();
+    }, at - past);
+  }
+  stop() {
+    clearTimeout(this.timer);
+    this.since = null;
+  }
+  text(tr) {
+    const past = this.since === null ? 0 : Date.now() - this.since;
+    if (past < LongWait.long) return tr("Thinking");
+    const minutes = Math.floor(past / LongWait.minute);
+    return minutes
+      ? tr("Still thinking · {minutes} min").replace("{minutes}", minutes)
+      : tr("Still thinking");
   }
 }
 
@@ -167,7 +225,10 @@ if (typeof module !== "undefined")
     outcomeLabel,
     isProgress,
     isWaiting,
+    draws,
     writingStep,
     StepLine,
+    SteadyView,
+    LongWait,
     SpokenWords,
   };

@@ -417,7 +417,10 @@ function stepLabel(step, app, translate) {
   if (a === "ask") return tr("Waiting for you");
   if (a === "record") return tr("Record the screen");
   if (a === "copy_region") return tr("Copy part of the screen");
-  return where("Working", "Working in {app}");
+  // Nothing happens in the app: it only waits, or draws over it.
+  if (a === "wait") return tr("Looking at the screen");
+  if (["annotate", "label", "box", "line"].includes(a)) return tr("Drawing");
+  return tr("Working");
 }
 
 // The translator gets only the template; values are filled in here, once,

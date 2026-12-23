@@ -42,6 +42,7 @@ const point = ["Clicking", "Clicking in {app}", "point"];
 const drag = ["Dragging", "Dragging in {app}", "point"];
 const scroll = ["Scrolling", "Scrolling in {app}", "point"];
 const type = ["Typing", "Typing in {app}", "keys"];
+const record = ["Recording the screen", "Recording the screen", "app"];
 const work = ["Working", "Working in {app}", "app"];
 const kinds = {
   __proto__: null,
@@ -57,10 +58,16 @@ const kinds = {
   set_value: type,
   browser_type: type,
   run_steps: work,
+  record,
 };
 
+// Tools that only look at a window or the screen. Others that read, such as
+// the list of tools, don't look at anything.
+const looks = /^(?:get_window_state|get_browser_state|verify_state)$/;
+
 // app: the program the action goes to, if known. Null for a step that isn't
-// worth showing, such as reading the screen or waiting.
+// worth showing, such as waiting. Looking names no app: with a name it reads as
+// if Scend changed something there.
 function pillStep(step, app, tr = (text) => text) {
   let action = step?.action;
   let args = step || {};
@@ -72,7 +79,10 @@ function pillStep(step, app, tr = (text) => text) {
     } catch {
       return null;
     }
-    if (reads(action)) return null;
+    if (reads(action))
+      return looks.test(action)
+        ? { sign: "", text: tr("Looking at the screen"), look: true }
+        : null;
   }
   const say = (sign, text, values = {}) => ({
     sign,
@@ -103,4 +113,15 @@ function pillStep(step, app, tr = (text) => text) {
   return name ? say(kind[2], kind[1], { app: name }) : say(kind[2], kind[0]);
 }
 
-module.exports = { pillStep };
+// The window with this title, or a part of it. Null if windows of more than one
+// app have it: then it isn't certain which one is meant.
+function titled(title, windows) {
+  const wanted = typeof title === "string" ? title.trim().toLowerCase() : "";
+  if (!wanted) return null;
+  const found = windows().filter(
+    (win) => win?.app && win.title.toLowerCase().includes(wanted),
+  );
+  return new Set(found.map((win) => win.app.id)).size === 1 ? found[0] : null;
+}
+
+module.exports = { pillStep, titled };
