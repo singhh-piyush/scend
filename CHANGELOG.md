@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Scend asks before a terminal command however the model names the terminal. If the model gave only the window's title or an element in it, Scend judged the app in front instead, so a command could run in a terminal in the background without the question. The check that keeps a task in its own windows and Autopilot's countdown had the same gap. Scend now binds each call to one exact window first, and all of them look at that one. If no window or more than one fits, nothing is sent and the model has to say which one it means.
+- A task in several apps is no longer called "Not done" because its first steps are off the screen, for example a picture that was downloaded and then sent in a chat. The check now hears about up to 40 steps instead of 14, and takes a later result as proof of an earlier step. A message with one check mark counts as sent: whether the other person received it is not up to Scend. A message that is still sending, or failed, is still unfinished.
+- Asked to tell someone that it did something, Scend now plans that as a part of its own and says that it was Scend.
+- When Scend can't confirm the result, it says "Couldn’t confirm" with a short list, instead of "Not done" with run-together sentences. After **continue** it also knows what the last check saw, so it can tell what was already sent.
 - The pill's words are steadier. They no longer flip between "Thinking" and "Working" each time Scend waits or looks something up, and each one stays for at least 1.2 seconds. A step that takes long keeps its name until it is over.
 - After 12 seconds of thinking the pill says "Still thinking", and after a minute for how long, so a slow answer doesn't look stuck.
 - The pill names an app only when Scend does something in it, and then the right one. It could name the app in front, such as "Working in Claude" while Scend typed in Notepad. When Scend only reads a window, it says "Looking at the screen".
