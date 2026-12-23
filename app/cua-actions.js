@@ -779,11 +779,9 @@ async function modelTool(cua, step, signal, review, onBatch) {
     );
   }
   signal.throwIfAborted();
-  const at = { pid: args.pid, window_id: args.window_id };
-  for (const from of [data, data?.observation]) {
-    remember(signal, from?.elements);
-    learn(cua, from?.elements, from?.window_id ? { ...at, ...from } : at);
-  }
+  remember(signal, data?.elements);
+  remember(signal, data?.observation?.elements);
+  learn(cua, data, args);
   if (q.tool === "run_steps") {
     observations.delete(signal);
     // Status comes first even when the accessibility tree is large.

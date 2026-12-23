@@ -13,22 +13,36 @@ const word = (value) =>
   typeof value === "string" ? value.trim().toLowerCase() : "";
 
 // Snapshot ids of window reads, and the window each one shows. An element
-// token starts with its snapshot id, and the driver follows the token.
+// token is a snapshot id and a row, and the driver follows the token. A short
+// reply has no list of elements: the model puts the token together from
+// snapshot_id and the row it reads.
 const seen = new WeakMap();
 const snapshotOf = (token) => String(token).split(":")[0];
-function learn(cua, elements, at) {
-  if (!Array.isArray(elements) || !valid(at?.pid) || !valid(at.window_id))
-    return;
+function learn(cua, data, args = {}) {
   const known = seen.get(cua) || new Map();
   seen.set(cua, known);
-  for (const id of new Set(
-    elements
-      .filter((e) => typeof e?.element_token === "string")
-      .map((e) => snapshotOf(e.element_token)),
-  )) {
-    known.delete(id);
-    known.set(id, { pid: at.pid, window_id: at.window_id });
-  }
+  const visit = (part, at, depth) => {
+    if (!part || typeof part !== "object" || depth > 3) return;
+    // The reply says which window it is about. Its ids belong together.
+    if (valid(part.pid) && valid(part.window_id))
+      at = { pid: part.pid, window_id: part.window_id };
+    const ids = [
+      part.snapshot_id,
+      ...(Array.isArray(part.elements) ? part.elements : [])
+        .map((e) => e?.element_token)
+        .filter((t) => typeof t === "string")
+        .map(snapshotOf),
+    ];
+    if (valid(at.pid) && valid(at.window_id))
+      for (const id of new Set(ids)) {
+        if (typeof id !== "string" || !id) continue;
+        known.delete(id);
+        known.set(id, { pid: at.pid, window_id: at.window_id });
+      }
+    for (const [name, value] of Object.entries(part))
+      if (name !== "elements") visit(value, at, depth + 1);
+  };
+  visit(data, { pid: args.pid, window_id: args.window_id }, 0);
   while (known.size > 300) known.delete(known.keys().next().value);
 }
 

@@ -53,9 +53,14 @@ function driver() {
     async call(tool, args) {
       if (tool === "list_windows") return { windows };
       if (tool === "get_window_state")
-        return { ...args, elements: [{ element_token: "s0000002a:1" }] };
+        // As the driver answers a short read: rows, and no list of elements.
+        return { ...args, snapshot_id: "s0000002a", tree_markdown: "- [1] x" };
       sent.push([tool, args]);
-      return { executed: args.steps?.length, ok: true };
+      return {
+        executed: args.steps?.length,
+        ok: true,
+        observation: { snapshot_id: "s0000002b" },
+      };
     },
   };
 }
@@ -93,6 +98,8 @@ test("a terminal command asks, however the call names the terminal's window", as
     ["run_steps", { app: "powershell", window: "windows power", steps: dir }],
     ["press_key", { target: { kind: "window", ...SHELL }, key: "enter" }],
     ["press_key", { element_token, key: "enter" }],
+    // The read that came back with the first batch.
+    ["press_key", { element_token: "s0000002b:4", key: "enter" }],
     ["type_text", { element_token, text: "dir\n" }],
     ["press_key", { ...SHELL, key: "v", modifiers: ["ctrl"] }],
     ["click", { ...SHELL, x: 5, y: 5, button: "right" }],

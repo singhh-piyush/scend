@@ -13,19 +13,32 @@ const { cuaRunsCommand } = require("../app/approvals");
 const { toolWindow } = require("../app/controls/target");
 const front = require("../app/controls/front");
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
+const os = require("node:os");
 
 // A call that names a terminal by its title or by an element, with this
 // process's own window in front. Scend must see that it is a terminal, so that
 // it asks. Every call is refused at that point, so nothing is typed.
 async function checkTerminal(driver, win) {
   const name = "Scend terminal check " + process.pid;
-  const shells = [1, 2].map(() =>
+  // Each terminal closes by itself once its file is gone. Never end one by the
+  // process of its window: Windows Terminal shares it with every other terminal,
+  // the one this check runs in included.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "scend-terminal-"));
+  const files = [1, 2].map((n) => path.join(dir, String(n)));
+  for (const file of files) {
+    fs.writeFileSync(file, "");
     spawn(
       "cmd.exe",
-      ["/d", "/c", "start", '"' + name + '"', "/wait", "cmd.exe", "/d", "/k"],
+      [
+        "/d",
+        "/c",
+        `start "${name}" powershell.exe -NoProfile -Command "while (Test-Path '${file}') { Start-Sleep -Milliseconds 200 }"`,
+      ],
       { windowsVerbatimArguments: true, stdio: "ignore" },
-    ),
-  );
+    );
+    await wait(300);
+  }
   const listed = async () =>
     (await driver.call("list_windows", { on_screen_only: true })).windows;
   const titled = async () =>
@@ -39,10 +52,15 @@ async function checkTerminal(driver, win) {
     console.log("Terminals", JSON.stringify(found));
     assert.equal(found.length, 2);
     win.show();
-    win.focus();
+    await driver.call("bring_to_front", {
+      pid: process.pid,
+      window_id: Number(win.getNativeWindowHandle().readBigUInt64LE()),
+    });
     await wait(400);
-    // On a machine that doesn't let it, the app in front still isn't certain.
-    console.log("In front", front.frontWindow()?.app?.name);
+    // Judged by the app in front, the calls below wouldn't ask.
+    const ahead = front.frontWindow()?.app;
+    console.log("In front", ahead?.name);
+    assert.equal(ahead?.pid, process.pid);
     const refuse = async (tool, args) => {
       let app, asks, bound;
       await assert.rejects(
@@ -89,7 +107,14 @@ async function checkTerminal(driver, win) {
       ),
       { code: "CALL_REJECTED" },
     );
-    const [one, other] = found;
+    // Leave one of them open, and read that one.
+    fs.rmSync(files[1]);
+    for (let i = 0; i < 40 && found.length > 1; i++) {
+      await wait(250);
+      found = await titled();
+    }
+    assert.equal(found.length, 1);
+    const [one] = found;
     const state = await modelTool(
       driver,
       {
@@ -101,27 +126,19 @@ async function checkTerminal(driver, win) {
       AbortSignal.timeout(15000),
       () => {},
     );
-    const token = /s[0-9a-f]{8}:\d+/.exec(state)?.[0];
-    assert(token, state.slice(0, 600));
+    // As a model does: the snapshot and a row of it.
+    const id = /"snapshot_id":"(s[0-9a-f]{8})"/.exec(state)?.[1];
+    assert(id, state.slice(0, 600));
     const byToken = await refuse("press_key", {
-      element_token: token,
+      element_token: id + ":0",
       key: "enter",
     });
     assert.equal(byToken.window_id, one.window_id);
-    process.kill(other.pid);
-    for (let i = 0; i < 20 && (await titled()).length > 1; i++) await wait(250);
     const byTitle = await refuse("run_steps", { window: name, steps });
     assert.equal(byTitle.window_id, one.window_id);
     assert.equal(byTitle.pid, one.pid);
   } finally {
-    // Only the two started here, by their own title.
-    for (const { pid } of await titled())
-      try {
-        process.kill(pid);
-      } catch {
-        // Already closed.
-      }
-    for (const shell of shells) shell.kill();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 }
 async function run() {
