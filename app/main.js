@@ -67,6 +67,7 @@ const {
 const {
   line,
   paced,
+  forGoodNote,
   isEnter,
   stoppedNote,
   elsewhere,
@@ -4087,6 +4088,14 @@ async function execute(steps, localOnly, resolveStep, batch) {
         );
       }
       continue;
+    }
+    const forGood =
+      !localOnly && a === "press"
+        ? forGoodNote(s.text, front.frontWindow())
+        : "";
+    if (forGood) {
+      nothingRan = true;
+      return forGood;
     }
     const before = localOnly
       ? {}

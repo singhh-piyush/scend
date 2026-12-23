@@ -17,3 +17,12 @@ Terra selected the right file and pressed Shift+Delete. The "Delete File" questi
 - Delete alone works.
 
 So the keys are too short for File Explorer. Nothing is deleted by mistake.
+
+## Other ways tried
+
+- The four ways the driver has to send Shift+Delete all do nothing: to the desktop or to the window, as a shortcut or as a key with a modifier. It has no option to hold the keys longer.
+- Delete works, and pressing it again on the file in the Recycle Bin asks to delete it for good. Told to do this, Terra still used the terminal, 2 of 2 times.
+
+## After the fix
+
+Scend no longer sends Shift+Delete to File Explorer. It tells the model why, and to use a terminal command for that one file. Terra did so in 2 of 2 runs, in 31 and 54 seconds. The question before the command was answered with yes by the test.
