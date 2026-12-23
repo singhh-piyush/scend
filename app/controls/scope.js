@@ -449,6 +449,7 @@ module.exports = {
   noWindow,
   names,
   mentions,
+  key,
   appName,
   shortcutName,
 };
