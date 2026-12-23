@@ -83,6 +83,46 @@ class Visibility {
   }
 }
 
+// Keeps Scend's windows out of screen captures while Scend takes a picture
+// that would show them, for "Show Scend in recordings". `streaming` says that
+// a service gets the screen all the time: protection then lasts until
+// settle() finds that over.
+class Shield {
+  constructor({ recordable, streaming, windows, bar }) {
+    Object.assign(this, { recordable, streaming, windows, bar });
+    this.count = 0;
+  }
+  // Whether the windows have to stay protected now.
+  get held() {
+    return this.count > 0 || this.streaming();
+  }
+  // Returns whether it protected anything. If so, call off() after.
+  on() {
+    if (!this.recordable()) return false;
+    this.count++;
+    this.protect(true);
+    this.bar().beginCapture();
+    return true;
+  }
+  off() {
+    this.count = Math.max(0, this.count - 1);
+    this.settle();
+  }
+  // Shows the windows to other recorders again, unless they are still held.
+  settle() {
+    if (this.held || !this.recordable()) return;
+    this.protect(false);
+    this.bar().endCapture(true);
+  }
+  protect(on) {
+    for (const win of this.windows())
+      if (win && !win.isDestroyed())
+        try {
+          win.setContentProtection(on);
+        } catch {}
+  }
+}
+
 function watchActiveWindow(
   win,
   onActive,
@@ -126,6 +166,7 @@ function keepRaising(windows, raise, intervalMs = 10) {
 
 module.exports = {
   Visibility,
+  Shield,
   watchActiveWindow,
   keepAboveApps,
   keepRaising,
