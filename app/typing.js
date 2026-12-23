@@ -11,6 +11,21 @@
 // added part is deleted first.
 const PIECE = 16;
 
+// Notepad on Windows 11 can't follow keys that arrive all at once: after about
+// 20 characters it repeats some and loses others. The driver pauses between
+// keys only when it is given the window, not the desktop.
+const PACE = 15;
+const isNotepad = (app) => /^notepad(?:\.exe)?$/i.test(app?.id ?? "");
+const paced = (win) =>
+  win?.hwnd && win.app?.pid && isNotepad(win.app)
+    ? {
+        pid: win.app.pid,
+        window_id: Number(win.hwnd),
+        delivery_mode: "foreground",
+        delay_ms: PACE,
+      }
+    : null;
+
 // Never splits a character or a line break.
 function pieces(text) {
   const out = [];
@@ -50,7 +65,13 @@ async function dropCompletion(cua, text, signal, { between, completed }) {
 // { typed, total, completed? }.
 async function typeText(cua, args, signal, context) {
   const { text } = args;
+  if (context.slowly) {
+    const { scope, ...rest } = args;
+    args = { ...rest, ...context.slowly };
+  }
   const single = line(text);
+  // The driver fills an empty document in one go, so nothing can get lost.
+  const whole = context.slowly && (await context.blank?.()) === true;
   let typed = 0,
     result;
   const stopped = (more) => ({ typed, total: text.length, ...more });
@@ -66,7 +87,8 @@ async function typeText(cua, args, signal, context) {
     typed += piece.length;
     return true;
   };
-  for (const piece of pieces(single?.text ?? text)) {
+  const body = single?.text ?? text;
+  for (const piece of whole ? [body] : pieces(body)) {
     if (typed && !(await context.between())) return stopped();
     if (!(await send(piece))) return stopped();
   }
@@ -116,6 +138,7 @@ const elsewhereNote =
   "The browser is not at the address that was typed: it may have opened a page visited before, or the site redirected. Check that this is the page the user asked for. If not, open the right one, with https:// in front of the address.";
 
 module.exports = {
+  paced,
   pieces,
   line,
   isEnter,

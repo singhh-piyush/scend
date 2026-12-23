@@ -183,15 +183,17 @@ async function run() {
 
   // A longer text arrives whole, also across the pieces it is sent in.
   if (wanted("notepad")) {
-    const words =
-      "The quick brown fox jumps over the lazy dog. Été, 你好 and 🌊🌊🌊.\r\n".repeat(
-        6,
-      );
+    const line =
+      "The quick brown fox jumps over the lazy dog. Été, 你好 and 🌊🌊🌊.\r\n";
+    const words = line.repeat(6);
     const notepad = spawn("notepad.exe", { stdio: "ignore" });
     const editor = await inFront((w) => /^notepad$/i.test(w.app?.name || ""));
     await wait(800);
     const started = performance.now();
-    await task("write this in Notepad", desktop(type(words)));
+    // The second part lands in a document that already has text.
+    await task("write this in Notepad", desktop(type(line.repeat(4))));
+    await wait(1000);
+    await task("write more in Notepad", desktop(type(line.repeat(2))));
     const spent = Math.round(performance.now() - started);
     const koffi = require("koffi");
     const user = koffi.load("user32.dll");
@@ -204,13 +206,17 @@ async function run() {
       "uintptr_t",
       "void *",
     ]);
-    const field = child(editor.hwnd, 0, "Edit", null);
+    // Windows 11 nests the editor in its own Notepad.
+    const box = child(editor.hwnd, 0, "NotepadTextBox", null);
+    const field =
+      child(editor.hwnd, 0, "Edit", null) ||
+      (box && child(box, 0, "RichEditD2DPT", null));
     const buffer = Buffer.alloc(8192);
     const size = field ? Number(read(field, 0x000d, 4096, buffer)) : 0;
     const written = buffer.toString("utf16le", 0, size * 2);
     report(
       "a long text",
-      written.replace(/\r\n/g, "\n") === words.replace(/\r\n/g, "\n"),
+      written.replace(/\r\n?/g, "\n") === words.replace(/\r\n/g, "\n"),
       `${written.length} of ${words.length} characters, whole task ${spent} ms`,
     );
     notepad.kill();
