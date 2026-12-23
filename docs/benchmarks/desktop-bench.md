@@ -50,6 +50,10 @@ The summary gives the pass rate, the median time and steps over all tasks and ov
 
 Each task also leaves a local task log (App > More > Task logs) with its actions, states and stop reason.
 
+## Latest result
+
+23 December 2026, one run on a Windows 11 laptop with two screens, main at 39aec27, DeepSeek v4.1 Flash through Fireworks: **17 of 20 passed**, and no unfinished task was called done. zip-folder, create-todo and find-file failed because the model asked to run a terminal command, which the bench turns down. The [report](../failures/2026-12-23-terminal-after-the-work-deepseek.md) has the details. One run can't show how much results vary. This run was made before the last fixes for 0.2.0.
+
 ## Doctor
 
 ```

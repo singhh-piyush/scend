@@ -35,7 +35,7 @@ With [local Whisper](local.md#add-voice-with-whisper), Scend can test the transc
 
 Try `point to the Search button` in an app with a visible Search control. Scend can mark a locally verified match. A model can help locate a control when local matching fails and a connection is active.
 
-Try `show numbers`, then `click 2`. Check the name and preview on the approval card. **Allow once** applies to that action. Numbered selections work from a verified map, expire quickly, and always ask before input. The list clears on Stop or a change of target.
+Try `show numbers`, then `click 2`. Check the name and preview on the approval card. **Allow once** applies to that action. Numbered selections work from a verified map, expire quickly, and ask before input, except in **Autopilot**. The list clears on Stop or a change of target.
 
 ## How Scend checks a target
 
@@ -53,7 +53,7 @@ When a request can mean two things, Scend can ask before it goes on. Pick one of
 
 Use the bar to save a workflow of repeatable steps, list workflows, or delete one. Use letters, numbers, and hyphens in a name, starting with a letter. Names can be up to 48 characters. Replace a saved workflow by deleting it first and saving it again.
 
-Run a workflow by name and supply any requested values at replay. Use placeholders for private text. Scend saves names and step templates locally in `workflows.json`. Recognized typed or local Whisper workflow commands stay on your computer. Clicks, typing, most shortcuts, recording, and copying screen regions require review. If a check fails, remaining steps are skipped. Completed steps remain in effect.
+Run a workflow by name and supply any requested values at replay. Use placeholders for private text. Scend saves names and step templates locally in `workflows.json`. Recognized typed or local Whisper workflow commands stay on your computer. Clicks, typing, most shortcuts, recording, and copying screen regions require review, except in **Autopilot**. If a check fails, remaining steps are skipped. Completed steps remain in effect.
 
 ## Screen and pointer
 

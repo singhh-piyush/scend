@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Large drawings are readable. Words in a drawing are 12 to 32 pixels high, stay on the screen and stay over or beside their part. Where they have little room they get smaller together or go on more lines, and the drawing gets larger if the screen has space. Before, words grew with the drawing, ran off the screen or were scattered. Letters used as a part of a picture stay inside their shape, and outlines stay fine.
 - Flowcharts show all of a long step, up to 200 characters, and keep its heading on its own line. Text cut at 80 characters lost its end. A title on a drawing or flowchart is shown above it.
@@ -69,7 +69,6 @@
 - The app window has a new look. A sidebar holds Home, a search for any setting, and six short sections: Model, Voice, Control, Look, Instructions and App. Rarely used settings wait behind More, and most hints open when you click a name.
 - Settings apply as you change them. Only a new connection waits for a button, **Use this connection**, because it decides who gets your screenshots.
 - Home has slow black and white water, and screens move smoothly into each other. When you launch Scend from the app, its window closes and the pill pops up with a light that runs once round its edge. All of it follows the system's reduced motion setting.
-- Auto mode is marked with a red warning sign in the sidebar, on Home, next to Approvals and in setup.
 - Settings > Control lists every access check with its own result and **Test** button, and says what to do when one fails. **Check all** runs them together.
 - Settings, Home and Apps and tools have more icons, and tooltips explain buttons and settings. An arrow marks what opens in another window.
 - Escape in an open menu closes only the menu. It used to go back to Home as well.
@@ -87,7 +86,7 @@
 - Long replies, such as a detailed drawing, no longer end with "timed out" while they still arrive. Scend waits up to a minute for each new piece, and ten minutes in all. If the connection drops before a reply starts, Scend asks once more. The same goes for a request the service refuses in the middle of a task. The local task log keeps the service's reason.
 - Each state in the bar has its own sign: a pen that writes while Scend draws, a row of lines that follows your voice while it listens, and a circle and tick when it is done. A clear wave of light runs through the word while a task runs.
 - An approval opens without squashing its words: they fade, the empty pill widens and unrolls, and the new words come line by line.
-- The bar no longer shows an "Auto" tag. Auto mode is marked in the app window instead.
+- The bar no longer shows an "Auto" tag.
 - The agent cursor moves more smoothly: long moves take longer than short ones, and the arrow leans a little instead of spinning. Clicks don't wait for it. The word "Scend" and the "Click" and "Typing" labels beside it are gone.
 - Scend can draw on your screen: circles, arrows, highlights, a spotlight, coloured text and simple pictures. Ask "where is the export button?" or "draw a rocket". Marks land on the control or words they are about and follow that window. Text never covers other text or what it points at.
 - Drawings and labels stay on screen, also after your next message and after Stop. Hover one for its X, say "clear the drawings", or use **Clear drawings** in the tray menu. The X of a picture takes its labels along. A bare pointer still goes when Scend clicks or types.
@@ -112,6 +111,16 @@
 - The local task log says which rule refused an action as a repeat.
 - After an interruption, a new drag is refused only if both its start and its end match an earlier one. A click or key press can be sent again once there is a new screenshot and a later click, drag or checked step has worked. Typing, opening apps and sites, and recordings are still never repeated.
 - Scend now recognizes buttons such as "Unsubscribe", "Cancel subscription", "Cancel booking" and "Close my account" as risky and asks before clicking them, depending on your approval level. A plain "Cancel" still doesn't ask.
+
+### Known issues
+
+- **Show Scend in recordings** does not fully work in OBS.
+- Long drawings in Paint can stop before they are finished.
+- Detailed drawings can take minutes or stay unfinished with DeepSeek. Models sometimes type letters where they should draw a shape.
+- Explaining a whole page can take very long with some models, because they keep scrolling and reading it again.
+- Text Scend writes on the screen stays when you switch browser tabs.
+- DeepSeek sometimes asks to run a terminal command it doesn't need.
+- When Scend works in a browser tab behind another window, the terminal question goes by the window in front. It can come when it isn't needed.
 
 ## 0.1.0
 
