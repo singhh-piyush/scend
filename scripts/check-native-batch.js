@@ -9,6 +9,121 @@ const { confirmTarget, restricted } = require("../app/workspace");
 const { Recovery } = require("../app/tasks");
 const { actions, definitions } = require("../app/driver-tools");
 const { modelTool } = require("../app/cua-actions");
+const { cuaRunsCommand } = require("../app/approvals");
+const { toolWindow } = require("../app/controls/target");
+const front = require("../app/controls/front");
+const { spawn } = require("node:child_process");
+
+// A call that names a terminal by its title or by an element, with this
+// process's own window in front. Scend must see that it is a terminal, so that
+// it asks. Every call is refused at that point, so nothing is typed.
+async function checkTerminal(driver, win) {
+  const name = "Scend terminal check " + process.pid;
+  const shells = [1, 2].map(() =>
+    spawn(
+      "cmd.exe",
+      ["/d", "/c", "start", '"' + name + '"', "/wait", "cmd.exe", "/d", "/k"],
+      { windowsVerbatimArguments: true, stdio: "ignore" },
+    ),
+  );
+  const listed = async () =>
+    (await driver.call("list_windows", { on_screen_only: true })).windows;
+  const titled = async () =>
+    (await listed()).filter((w) => w.title?.includes(name));
+  let found = [];
+  for (let i = 0; i < 40 && found.length < 2; i++) {
+    await wait(250);
+    found = await titled();
+  }
+  try {
+    console.log("Terminals", JSON.stringify(found));
+    assert.equal(found.length, 2);
+    win.show();
+    win.focus();
+    await wait(400);
+    // On a machine that doesn't let it, the app in front still isn't certain.
+    console.log("In front", front.frontWindow()?.app?.name);
+    const refuse = async (tool, args) => {
+      let app, asks, bound;
+      await assert.rejects(
+        modelTool(
+          driver,
+          { text: JSON.stringify({ tool, arguments: args }) },
+          AbortSignal.timeout(15000),
+          (text, info) => {
+            bound = info.args;
+            app = toolWindow(front, info.args)?.app;
+            asks = cuaRunsCommand(
+              info.tool,
+              info.args,
+              (at) => toolWindow(front, at)?.app,
+            );
+            throw Error("Not allowed here");
+          },
+        ),
+        (error) => {
+          if (!bound) throw error;
+          return error.message === "Not allowed here";
+        },
+      );
+      console.log("Bound", tool, bound.window_id, app?.name, "asks", asks);
+      assert.equal(asks, true);
+      return bound;
+    };
+    const steps = [
+      { tool: "type_text", args: { text: "echo scend" } },
+      { tool: "press_key", args: { key: "enter" } },
+    ];
+    // Two windows with this title: it isn't clear which one is meant.
+    await assert.rejects(
+      modelTool(
+        driver,
+        {
+          text: JSON.stringify({
+            tool: "run_steps",
+            arguments: { window: name, steps },
+          }),
+        },
+        AbortSignal.timeout(15000),
+        assert.fail,
+      ),
+      { code: "CALL_REJECTED" },
+    );
+    const [one, other] = found;
+    const state = await modelTool(
+      driver,
+      {
+        text: JSON.stringify({
+          tool: "get_window_state",
+          arguments: { pid: one.pid, window_id: one.window_id },
+        }),
+      },
+      AbortSignal.timeout(15000),
+      () => {},
+    );
+    const token = /s[0-9a-f]{8}:\d+/.exec(state)?.[0];
+    assert(token, state.slice(0, 600));
+    const byToken = await refuse("press_key", {
+      element_token: token,
+      key: "enter",
+    });
+    assert.equal(byToken.window_id, one.window_id);
+    process.kill(other.pid);
+    for (let i = 0; i < 20 && (await titled()).length > 1; i++) await wait(250);
+    const byTitle = await refuse("run_steps", { window: name, steps });
+    assert.equal(byTitle.window_id, one.window_id);
+    assert.equal(byTitle.pid, one.pid);
+  } finally {
+    // Only the two started here, by their own title.
+    for (const { pid } of await titled())
+      try {
+        process.kill(pid);
+      } catch {
+        // Already closed.
+      }
+    for (const shell of shells) shell.kill();
+  }
+}
 async function run() {
   assert.equal(process.platform, "win32");
   app.setAccessibilitySupportEnabled(true);
@@ -122,6 +237,30 @@ async function run() {
         counts,
       );
     }
+    // The same fixture, named by its title only.
+    await win.loadURL("data:text/html," + encodeURIComponent(fixture));
+    await wait(320);
+    let sent;
+    await modelTool(
+      driver,
+      {
+        text: JSON.stringify({
+          tool: "run_steps",
+          arguments: {
+            window: "sample sequence",
+            steps: [
+              { tool: "click", args: { role: "button", name: "Prepare" } },
+            ],
+          },
+        }),
+      },
+      AbortSignal.timeout(15000),
+      (text, { args }) => (sent = args),
+      (complete) => assert(complete),
+    );
+    assert.equal(sent.window_id, target.window_id);
+    assert.equal(await win.webContents.executeJavaScript("window.first"), 1);
+    await checkTerminal(driver, win);
   } finally {
     await driver.close();
     win.destroy();

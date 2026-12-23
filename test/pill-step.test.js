@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { pillStep, titled } = require("../app/pill-step");
+const { pillStep } = require("../app/pill-step");
 const { StepLine } = require("../app/bar-state");
 const { translate } = require("../app/i18n");
 
@@ -37,24 +37,6 @@ test("the pill names the website, app or keys of a step", () => {
     says(cua("run_steps", { steps: [{}] }), "chrome"),
     "Working in Chrome",
   );
-});
-
-test("a window named by its title gives the app, unless two apps have it", () => {
-  const win = (id, title) => ({ app: { id, name: id }, title });
-  const windows = () => [
-    win("claude", "Claude"),
-    null,
-    { app: null, title: "Untitled - Notepad" },
-    win("notepad", "Untitled - Notepad"),
-    win("notepad", "horses - Notepad"),
-    win("chrome", "How to use Paint"),
-    win("mspaint", "Untitled - Paint"),
-  ];
-  assert.equal(titled("notepad", windows).app.id, "notepad");
-  assert.equal(titled("Paint", windows), null);
-  assert.equal(titled("Excel", windows), null);
-  for (const none of [undefined, " ", 3])
-    assert.equal(titled(none, windows), null);
 });
 
 test("the pill never shows typed text, also when it is typed key by key", () => {
