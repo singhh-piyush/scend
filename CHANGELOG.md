@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A long task that repeats the same thing, such as 40 rounds of a game, no longer stops at 30 steps with "No progress" while it is going fine. The check between rounds now counts a round, page or counter that moved on.
+- With two screens, finished work is no longer called "Not done" because the check couldn't see the other screen, for example after closing an app.
 - A click Windows doesn't let through no longer ends the task with "Windows could not confirm focus". While the taskbar had the keyboard focus, for example after Task View closed, Windows refused every click in another window before it was sent. Scend now brings that window to the front first, if it is still the one under the click and nobody is using the mouse. If that fails, the model hears that nothing was sent and can click again. Windows only.
 - Choose what turns your voice into text, in Settings > Voice > **Speech recognition**. New is Parakeet by NVIDIA, a 681 MB download that runs on your computer. On 72 spoken commands recorded away from the microphone it got 17 % of the words wrong, against 27 % for Whisper Small and 36 % for Whisper Base, and it was about four times as fast as Base. It knows English and 24 other European languages and uses about 1 GB of memory. You can change the model at any time; until now the choice was gone after the first download. The old model keeps working while the new one downloads, and stays if the new one doesn't start. Windows x64 only.
 - Scend no longer filters noise out of the microphone. The filter also took parts of a voice that is far from the microphone, and speech recognition then heard other words. Echo from the speakers is still removed.

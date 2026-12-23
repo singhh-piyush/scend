@@ -662,3 +662,27 @@ test("automatic stops at its total steps, its tokens, or without a clear check",
   assert.equal(chosen.acts.length, 3);
   assert.equal(chosen.seen.judge, 0);
 });
+
+test("reviewers accept a moving counter and don't ask for a screen they can't see", async () => {
+  const state = new p.TaskState("Play all 40 rounds");
+  let round = "";
+  await p.checkpoint(state, async (request) => {
+    round = request.system;
+    return "";
+  });
+  assert.match(round, /A counter, round, page or list that has moved on/);
+  for (const system of [round, p.judgeSystem]) {
+    assert.match(system, /A screen that is not shown is never a reason/);
+    assert.match(system, /closed or removed, it is met when a recorded step/);
+  }
+});
+
+test("an unmet condition's own full stop isn't doubled", () => {
+  const state = new p.TaskState("Close Chrome");
+  state.setPlan({ conditions: ["Chrome is closed."] });
+  assert.equal(
+    p.notDone(state),
+    "Not done: Chrome is closed. Say continue to keep going.",
+  );
+  assert.match(p.budget(state), /unmet: Chrome is closed\. Say continue/);
+});
