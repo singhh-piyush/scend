@@ -66,6 +66,7 @@ const {
 } = require("./cua-actions");
 const {
   line,
+  paced,
   isEnter,
   stoppedNote,
   elsewhere,
@@ -4242,6 +4243,8 @@ async function execute(steps, localOnly, resolveStep, batch) {
       process.platform === "win32" && ["type", "press"].includes(a)
         ? {
             last: earlier?.text,
+            slowly: a === "type" ? paced(front.frontWindow()) : null,
+            blank: () => guard.access.run("blank"),
             between: async () => {
               await check();
               return (
