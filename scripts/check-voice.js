@@ -1,6 +1,9 @@
 // Plays a recorded sentence into Scend's microphone and checks what the bar
 // shows and what Whisper gets. Whisper and the model are small servers here.
 // It uses no real microphone, sends no input and needs no key.
+// --recordings (Windows): the same with "Show Scend in recordings" on. It
+// checks whether other screen recorders can see Scend before, while and after
+// someone talks.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -15,6 +18,7 @@ const {
 } = require("electron");
 const { wave } = require("../app/speech");
 
+const recordings = process.argv.includes("--recordings");
 setTimeout(() => {
   console.error("Voice check timed out");
   process.exit(1);
@@ -83,7 +87,7 @@ require("../app/input-guard").pauseReason = () => null;
 // The first list of screens takes so long that the sentence starts before the
 // screen is shared. Speaking must not refuse the screen.
 const list = desktopCapturer.getSources.bind(desktopCapturer);
-let slow = 4500;
+let slow = recordings ? 0 : 4500;
 desktopCapturer.getSources = async (options) => {
   const late = slow;
   slow = 0;
@@ -128,6 +132,7 @@ globalShortcut.register = (keys, fn) => {
     speakReplies: false,
     holdToTalk: true,
     voicePause: "long",
+    captureBar: recordings,
   };
   fs.writeFileSync(path.join(dir, "preferences.json"), JSON.stringify(config));
   require("../app/main");
@@ -168,10 +173,98 @@ globalShortcut.register = (keys, fn) => {
     return seen.map(({ now }) => now);
   }
 
+  // Scend's windows that a screen recorder can't see now. Approval cards
+  // aren't open here, and the app window is always kept out.
+  const affinity =
+    recordings &&
+    require("koffi")
+      .load("user32.dll")
+      .func("int GetWindowDisplayAffinity(void *, _Out_ uint32_t *)");
+  const pages = ["bar", "narrate", "overlay", "click-ripple"];
+  const hidden = () => {
+    const found = [];
+    for (const win of BrowserWindow.getAllWindows()) {
+      const name = path.basename(win.webContents.getURL(), ".html");
+      if (!pages.includes(name)) continue;
+      const value = [0];
+      assert(affinity(win.getNativeWindowHandle().readBigUInt64LE(), value));
+      if (value[0]) found.push(name);
+    }
+    return found;
+  };
+  // Every window that was hidden at some point while `during` ran.
+  async function hiddenWhile(during) {
+    const all = new Set();
+    const timer = setInterval(() => hidden().forEach((n) => all.add(n)), 15);
+    await during();
+    clearInterval(timer);
+    return [...all];
+  }
+  const answered = () =>
+    BrowserWindow.getAllWindows().some((w) =>
+      w.webContents.getURL().endsWith("narrate.html"),
+    );
+  async function checkRecordings() {
+    const { CleanShot } = require("../app/clean-shot");
+    const grab = CleanShot.prototype.grab;
+    let pictures = 0;
+    CleanShot.prototype.grab = async function (...args) {
+      const shot = await grab.apply(this, args);
+      if (shot) pictures++;
+      return shot;
+    };
+    // One spoken request with its answer, then Stop.
+    const talk = async () => {
+      const before = requests.length;
+      await run("beginVoice(); 0");
+      for (let i = 0; i < 300 && !(requests.length > before); i++)
+        await wait(50);
+      assert(requests.length > before, "The sentence must be sent");
+      for (let i = 0; i < 100 && (await run("busy")); i++) await wait(50);
+      await wait(300);
+      assert(await run("voice"), "It must still listen");
+    };
+    const stop = async () => {
+      await run('scend.send("stop")');
+      await wait(400);
+      assert.equal(await run("!voice && !stream"), true);
+    };
+    assert.deepEqual(hidden(), []);
+    assert.deepEqual(await hiddenWhile(talk), [], "Talking must not hide it");
+    assert(pictures > 0, "The model must get a picture without Scend");
+    assert(answered(), "The answer must have a window");
+    await stop();
+    assert.deepEqual(hidden(), []);
+    console.log("Recorders see Scend while you talk and after");
+
+    // Without that kind of picture, Scend hides only for each screenshot.
+    CleanShot.prototype.grab = async () => null;
+    const names = await hiddenWhile(talk);
+    assert(names.includes("bar") && names.includes("narrate"), names.join());
+    assert.deepEqual(hidden(), [], "It must show again while it listens");
+    await stop();
+    assert.deepEqual(hidden(), []);
+    console.log("Hidden for a screenshot only, then visible again");
+
+    // A service that gets the screen all the time.
+    const { liveModels } = require("../app/providers");
+    liveModels.custom = ["test-model"];
+    await talk();
+    assert(hidden().includes("bar") && hidden().includes("narrate"));
+    await stop();
+    assert.deepEqual(hidden(), [], "Stop must show every window again");
+    delete liveModels.custom;
+    console.log("Hidden while a live service watches, visible after Stop");
+  }
+
   // A short press opens the bar and puts the app window away.
   press();
   for (let i = 0; i < 60 && !(await run("invoked")); i++) await wait(50);
   assert.equal(await run("invoked && !voice"), true);
+  if (recordings) {
+    await checkRecordings();
+    return app.quit();
+  }
   await run("beginVoice(); 0");
   const free = await watch(
     15000,

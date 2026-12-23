@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { setTimeout: delay } = require("node:timers/promises");
 const {
   Visibility,
+  Shield,
   watchActiveWindow,
   keepAboveApps,
 } = require("../app/visibility");
@@ -228,4 +229,66 @@ test("excluded bar remains visible for grabs but yields a covered pointer target
   assert.equal(win.hidden, undefined);
   assert.equal(v.park({ x: 10, y: 15 }), true);
   assert.ok(win.hidden);
+});
+
+function shielded() {
+  const make = () => {
+    const win = fakeWindow();
+    win.hidden = false;
+    win.setContentProtection = (on) => (win.hidden = on);
+    win.isContentProtected = () => win.hidden;
+    return win;
+  };
+  const bar = make();
+  const layers = [make(), make()];
+  const visibility = new Visibility(bar, false, undefined, (win) => {
+    win.setContentProtection(true);
+    return true;
+  });
+  const state = { recordable: true, streaming: false };
+  const shield = new Shield({
+    recordable: () => state.recordable,
+    streaming: () => state.streaming,
+    windows: () => [...layers, null],
+    bar: () => visibility,
+  });
+  const hidden = () => [bar, ...layers].map((win) => win.hidden);
+  return { shield, state, hidden, layers, make };
+}
+
+test("Scend is out of recordings only while it takes a picture", () => {
+  const { shield, hidden } = shielded();
+  assert(shield.on());
+  assert(shield.on());
+  assert.deepEqual(hidden(), [true, true, true]);
+  shield.off();
+  assert.deepEqual(hidden(), [true, true, true]);
+  shield.off();
+  assert.deepEqual(hidden(), [false, false, false]);
+});
+
+test("Scend is back in recordings when a live voice session ends", () => {
+  const { shield, state, hidden, layers, make } = shielded();
+  state.streaming = true;
+  shield.on();
+  shield.off();
+  // An answer on another screen opens a window that is protected at first.
+  const late = make();
+  late.hidden = true;
+  layers.push(late);
+  shield.settle();
+  assert(shield.held);
+  assert.deepEqual(hidden(), [true, true, true, true]);
+  state.streaming = false;
+  shield.settle();
+  assert.deepEqual(hidden(), [false, false, false, false]);
+});
+
+test("Scend stays out of recordings when the setting is off", () => {
+  const { shield, state, hidden, layers } = shielded();
+  state.recordable = false;
+  layers.forEach((win) => win.setContentProtection(true));
+  assert.equal(shield.on(), false);
+  shield.settle();
+  assert.deepEqual(hidden(), [false, true, true]);
 });

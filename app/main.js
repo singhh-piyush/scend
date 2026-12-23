@@ -145,6 +145,7 @@ const { BarHit, hitMethod, runsOnX11 } = require("./bar-hit");
 const { EventEmitter, once } = require("node:events");
 const {
   Visibility,
+  Shield,
   watchActiveWindow,
   keepAboveApps,
   keepRaising,
@@ -417,6 +418,7 @@ const ui = (name, data) => {
   // Both renderer messages stop the shared display stream.
   if (name === "release" || name === "reset")
     visibility?.endCapture(config.captureBar === true);
+  if (name === "release" || name === "reset") shield.settle();
   if (name === "busy") trayBusy = Boolean(data);
   // The agent cursor stays up while a task runs (cua.js).
   if (name === "busy" || name === "reset")
@@ -2362,9 +2364,13 @@ function stop(message = "") {
   if (working && message && message !== tr("Stopped"))
     showReply(message, true).catch(() => {});
 }
+// These services get the screen all the time while you talk to them. The
+// others get a screenshot when there is something to do.
+const streams = () =>
+  Boolean(liveModels[provider()]) || provider() === "minicpm";
 function listeningTip() {
   if (targetWindow) return "Scend · Microphone and reviewed window controls";
-  return liveModels[provider()] || provider() === "minicpm"
+  return streams()
     ? tr("Scend · Sharing screen and microphone")
     : tr("Scend · Listening");
 }
@@ -2415,6 +2421,8 @@ function finish(message, replyProvider, outcome) {
   tray?.setToolTip(voice ? listeningTip() : "Scend");
   disarm();
   busy = false;
+  // Listening goes on, so nothing else ends the capture.
+  if (voice) shield.settle();
   status(message);
   lastAnswerGoes();
   showReply(message).catch(() => {});
@@ -2596,14 +2604,14 @@ async function mediaNow(kind, arg) {
   // An approval card that is still closing must not appear in a capture.
   await reviewSettled();
   if (token !== epoch) throw Error("Cancelled");
-  if (recordable() && !voice && !shields && kind !== "record") {
+  if (recordable() && !shield.held && kind !== "record") {
     const shot = await withoutScend();
     if (token !== epoch) throw Error("Cancelled");
     if (shot) return encodeShot(shot, kind, arg);
   }
   visibility?.beginCapture();
   const veiled = kind !== "record" && (await veil(true));
-  const shielded = shield(true);
+  const shielded = shield.on();
   try {
     const parked =
       kind !== "record" && !voice && !reviewing() && visibility?.park();
@@ -2616,34 +2624,25 @@ async function mediaNow(kind, arg) {
       (shielded || veiled) && kind === "frame" ? "shielded" : arg,
     );
   } finally {
-    if (shielded) shield(false);
+    if (shielded) shield.off();
     if (veiled) veil(false);
   }
 }
 // "Show Scend in recordings" (Windows, the captureBar option): the bar,
 // narration and screen marks show in other screen recorders and are kept
 // out of capture only while Scend takes its own screenshot. The approval
-// card is never part of this: it stays protected. Returns whether it
-// protected anything. A voice session streams the screen, so its windows
-// stay protected until it ends.
-let shields = 0;
+// card is never part of this: it stays protected. While a voice service gets
+// the screen all the time, the windows stay protected until voice ends.
 const recordable = () =>
   process.platform === "win32" &&
   config.captureBar === true &&
   Boolean(visibility?.protect);
-function shield(on) {
-  if (!recordable()) return false;
-  shields = Math.max(0, shields + (on ? 1 : -1));
-  if (!on && (shields || voice)) return false;
-  for (const win of [...layerWindows(), overlay, clickRipple?.win])
-    if (win && !win.isDestroyed())
-      try {
-        win.setContentProtection(on);
-      } catch {}
-  if (on) visibility.beginCapture();
-  else visibility.endCapture(true);
-  return true;
-}
+const shield = new Shield({
+  recordable,
+  streaming: () => voice && streams(),
+  windows: () => [...layerWindows(), overlay, clickRipple?.win],
+  bar: () => visibility,
+});
 // The whole display without Scend's windows, or null (clean-shot.js). Their
 // capture protection isn't touched, so other recorders keep showing them.
 // Windows that are always protected, like the approval card, stay so.
@@ -3016,7 +3015,7 @@ async function layerOn(display) {
       ),
     };
     layers.set(display.id, layer);
-    if (layer.hidden && recordable() && !shields && !voice)
+    if (layer.hidden && recordable() && !shield.held)
       win.setContentProtection(false);
   }
   await layer.ready;
@@ -5095,7 +5094,9 @@ ipcMain.handle("voice", async (event) => {
     return;
   }
   if (requested !== epoch) return;
-  if (!targetWindow && !compositor) visibility.beginCapture();
+  // Without a stream, each screenshot leaves Scend out by itself.
+  const capture = !targetWindow && !compositor && (streams() || !recordable());
+  if (capture) visibility.beginCapture();
   const { pause, sensitivity } = listening(config);
   ears = new Ears(client.rate || 24000, sensitivity);
   hearing = new Hearing(pauses[pause]);
@@ -5111,7 +5112,7 @@ ipcMain.handle("voice", async (event) => {
   watchEscape();
   status(tr("Listening…"));
   return {
-    capture: !targetWindow && !compositor,
+    capture,
     rate: client.rate || 24000,
   };
 });

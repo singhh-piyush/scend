@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- With **Show Scend in recordings** on, Scend no longer disappears from a recording for good once you use voice. Its bar, text and drawings now stay visible while you talk. Gemini Live and MiniCPM Live get the screen all the time, so with those Scend is hidden until voice ends, and then shows again. Windows only.
 - Scend's answers are no longer cut off in the middle of a word. A long one shows whole, in a wider box if it needs it. One of more than 16 lines ends with "…" and says that the full answer is in the app, on Home.
 - Your last answer stays while Scend thinks about the next request, so you can keep reading or ask about it. It goes when Scend starts to click, type or open something, when it asks you something, or when the new answer is there.
 - Answers are shorter. After a task Scend says in a sentence that it is done and what you still need to know. Ask for more and you get more. "Part of the plan was skipped" no longer shows when the final check found the work done.
