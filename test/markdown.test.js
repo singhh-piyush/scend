@@ -6,7 +6,13 @@ const vm = require("node:vm");
 const { marked } = require("marked");
 const markdown = require("../app/markdown");
 const { BOLD, ITALIC, CODE, inline, parse, plain, settle } = markdown;
-const { wrap, wrapRich, balanceRich } = require("../app/narrate-view");
+const {
+  wrap,
+  wrapRich,
+  balanceRich,
+  cutLines,
+  lineWidth,
+} = require("../app/narrate-view");
 const { balance } = require("../app/drop");
 
 // A small DOM that only knows what the views use. Setting innerHTML fails
@@ -305,6 +311,59 @@ test("a list item's later lines start under its words", () => {
   // Bold words take their own width: the same words in plain fit one line.
   assert.equal(wrapRich(parse("**abcdefghij**"), 100, width).length, 2);
   assert.equal(wrapRich(parse("abcdefghij"), 100, width).length, 1);
+});
+
+const table =
+  "Seven prompts:\n| Prompt | My answer | Points |\n|---|---|---:|\n| Christmas song | **Gaudete** | 60 |\n| Fish | | 5 |\nDone";
+
+test("a table shows its cells, never its bars and dashes", () => {
+  assert.equal(
+    plain(table),
+    "Seven prompts:\nPrompt · My answer · Points\nChristmas song · Gaudete · 60\nFish · 5\nDone",
+  );
+  assert.equal(plain("|a|b|\n|-|-|\n|`x|y`|c\\|d|"), "a · b\nx|y · c|d");
+  // The dashes haven't got a cell for each heading, or there are none.
+  for (const text of ["a | b\nc | d", "|a|b|\n|---|\n|c|d|", "a\n---\nb | c"])
+    assert.ok(!parse(text).some((p) => p.table), text);
+});
+
+test("a table keeps its columns where they fit", () => {
+  const lines = balanceRich(parse(table), 400, width);
+  const starts = (line) => {
+    let at = 0;
+    return line.segs.map((s) => {
+      const left = at + (s.before || 0);
+      at = left + width([s]);
+      return [s.text, left];
+    });
+  };
+  const [, head, song, fish] = lines;
+  const column = width([{ text: "Christmas song", style: 0 }]) + 20;
+  assert.deepEqual(starts(head)[0], ["Prompt", 0]);
+  assert.equal(starts(head)[1][1], column);
+  assert.equal(starts(song)[1][1], column);
+  // Numbers end at the same place.
+  const ends = [head, song, fish].map((line) => lineWidth(line, width));
+  assert.equal(new Set(ends).size, 1, String(ends));
+  // Too narrow for columns: every cell is still there, in order.
+  const narrow = wrapRich(parse(table), 150, width);
+  assert.ok(narrow.every((line) => line.segs.every((s) => !s.before)));
+  assert.equal(
+    narrow.map((l) => l.segs.map((s) => s.text).join("")).join(" "),
+    plain(table).replaceAll("\n", " "),
+  );
+});
+
+test("an answer that is too tall says where the rest is", () => {
+  const lines = wrapRich(parse("a\nb\nc\nd"), 100, width);
+  const words = (list) => list.map((l) => l.segs.map((s) => s.text).join(""));
+  assert.equal(cutLines(lines, 4, "More on Home"), lines);
+  assert.deepEqual(words(cutLines(lines, 3, "More on Home")), [
+    "a",
+    "b …",
+    "More on Home",
+  ]);
+  assert.deepEqual(words(cutLines(lines, 2)), ["a", "b …"]);
 });
 
 test("narration lines are built from text nodes only", () => {

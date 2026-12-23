@@ -364,7 +364,10 @@ const narrateTool = {
         type: "string",
         description: "Short name for the block, such as note or step-1.",
       },
-      text: { type: "string", description: "The words, up to 240 characters." },
+      text: {
+        type: "string",
+        description: "The words, up to 240 characters. Keep it short.",
+      },
       x: { ...number, description: "Left edge of the block." },
       y: { ...number, description: "Top edge of the block." },
       w: {

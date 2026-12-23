@@ -99,7 +99,8 @@ function pieces(line) {
 // Fill `el` with its background and lines. Text is always set as text.
 // A line is a string, or styled segments from narrate-view.js:
 // { indent, segs: [{ text, cls, whole }] }. A segment's words rise one by
-// one, unless it is `whole` (a list marker, a piece of code).
+// one, unless it is `whole` (a list marker, a piece of code). `before` is
+// the space in front of a table's cell, in px.
 function layLines(el, lines) {
   const ink = document.createElement("i");
   ink.className = "ink";
@@ -124,10 +125,14 @@ function layLines(el, lines) {
           : [{ text: "" }];
     if (line.indent) row.style.paddingInlineStart = line.indent + "px";
     for (const seg of segs)
-      for (const piece of seg.whole ? [seg.text] : pieces(seg.text || " ")) {
+      for (const [i, piece] of (seg.whole
+        ? [seg.text]
+        : pieces(seg.text || " ")
+      ).entries()) {
         const word = document.createElement("span");
         word.textContent = piece;
         if (seg.cls) word.className = seg.cls;
+        if (seg.before && !i) word.style.marginInlineStart = seg.before + "px";
         row.append(word);
       }
     box.append(row);

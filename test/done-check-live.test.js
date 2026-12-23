@@ -313,7 +313,7 @@ for (const [name, connect] of Object.entries({ gemini, realtime, chatgpt })) {
       assert.deepEqual(c.log.errors, []);
       assert.equal(c.log.acts.length, 2);
       assert.deepEqual(c.log.done, [
-        { message: "Added the rays.", outcome: undefined },
+        { message: "Added the rays.", outcome: "Finished" },
       ]);
       assert.equal(c.log.store.resumable(), null);
     },

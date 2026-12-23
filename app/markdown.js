@@ -5,8 +5,8 @@
 // from model text, and links show only their words.
 //
 // Supported: **bold**, __bold__, *italic*, _italic_, `code`, # headings,
-// - * + bullets and 1. numbered items, [links](url), <https://autolinks>
-// and backslash escapes. Anything else stays as written.
+// - * + bullets and 1. numbered items, | tables |, [links](url),
+// <https://autolinks> and backslash escapes. Anything else stays as written.
 //
 // The text is finished: a marker nothing closes stays as written, as in
 // CommonMark, so "Delete all *.tmp files" and "C:\" keep every character.
@@ -182,13 +182,68 @@
     return out;
   }
 
+  // A table row's cells. A bar in code or after a backslash is text.
+  function cellsOf(line) {
+    const cells = [""];
+    const bare = line.trim().replace(/^\|/, "");
+    for (const part of bare.match(/\\[^]|(`+)[^]*?\1|[^]/g) || [])
+      if (part === "|") cells.push("");
+      else cells[cells.length - 1] += part === "\\|" ? "|" : part;
+    if (cells.length > 1 && !cells.at(-1).trim()) cells.pop();
+    return cells.map((cell) => cell.trim());
+  }
+  const RULE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
+  // The table that starts at a line, as its rows, or null. As in GitHub's
+  // Markdown, the line of dashes has a cell for each heading. Each row is a
+  // paragraph too, "a · b · c", for where the columns don't fit.
+  function tableAt(lines, i) {
+    if (!lines[i].includes("|") || !lines[i + 1]?.includes("|")) return null;
+    if (!RULE.test(lines[i + 1])) return null;
+    const head = cellsOf(lines[i]),
+      rule = cellsOf(lines[i + 1]);
+    if (head.length !== rule.length) return null;
+    let end = i + 2;
+    while (end < lines.length && lines[end].includes("|")) end++;
+    const table = {
+      right: rule.map((cell) => /[^:]:$/.test(cell)),
+      rows: [head, ...lines.slice(i + 2, end).map(cellsOf)].map((row, n) =>
+        head.map((_, c) =>
+          inline(row[c] || "").map((r) =>
+            n ? r : { ...r, style: r.style | BOLD },
+          ),
+        ),
+      ),
+    };
+    const paras = table.rows.map((cells) => ({
+      runs: cells
+        .filter((cell) => cell.length)
+        .flatMap((cell, c) =>
+          c ? [{ text: " · ", style: 0 }, ...cell] : cell,
+        ),
+      marker: "",
+      depth: 0,
+      cells,
+      table,
+    }));
+    return { paras, end };
+  }
+
   // Each line as a paragraph: { runs, marker, depth, heading }. `marker` is
   // "•" for a bullet, the number as written ("3.") for a numbered item, and
   // "" otherwise. A heading's words are bold. A lone "-" or "##" is an
-  // empty item or heading, as in CommonMark.
+  // empty item or heading, as in CommonMark. A table's row also has its
+  // `cells` and its `table`.
   function parse(text) {
     const out = [];
-    for (const raw of String(text ?? "").split("\n")) {
+    const lines = String(text ?? "").split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const table = tableAt(lines, i);
+      if (table) {
+        out.push(...table.paras);
+        i = table.end - 1;
+        continue;
+      }
+      const raw = lines[i];
       const indent = /^[ \t]*/.exec(raw)[0].length;
       const line = raw.slice(indent);
       const depth = indent ? 1 : 0;
