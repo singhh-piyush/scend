@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const p = require("../app/persistence");
+const { TaskRun } = require("../app/task-run");
 const { CustomGateway } = require("../app/vercel");
 const { memoryCommand } = require("../app/session-memory");
 
@@ -347,7 +348,7 @@ test("after the retry budget the task ends as not done and can be continued", as
   await f.client.ask("Draw a sun in Paint");
   assert.equal(f.done.length, 1);
   assert.equal(f.done[0].outcome, "Not done");
-  assert.match(f.done[0].message, /^Not done: A sun with rays/);
+  assert.match(f.done[0].message, /^Couldn’t confirm: A sun with rays\./);
   assert.equal(f.seen.judge, 3);
   const found = store.resumable();
   assert.equal(found.status, "failed");
@@ -661,4 +662,126 @@ test("automatic stops at its total steps, its tokens, or without a clear check",
   const chosen = await go([], { maxSteps: undefined, maxTokens: undefined });
   assert.equal(chosen.acts.length, 3);
   assert.equal(chosen.seen.judge, 0);
+});
+
+test("reviewers accept a moving counter and don't ask for a screen they can't see", async () => {
+  const state = new p.TaskState("Play all 40 rounds");
+  let round = "";
+  await p.checkpoint(state, async (request) => {
+    round = request.system;
+    return "";
+  });
+  assert.match(round, /A counter, round, page or list that has moved on/);
+  for (const system of [round, p.judgeSystem]) {
+    assert.match(system, /A screen that is not shown is never a reason/);
+    assert.match(system, /closed or removed, it is met when a recorded step/);
+  }
+});
+
+test("an unmet condition's own full stop isn't doubled", () => {
+  const state = new p.TaskState("Close Chrome");
+  state.setPlan({ conditions: ["Chrome is closed."] });
+  assert.equal(
+    p.notDone(state),
+    "Couldn’t confirm: Chrome is closed. Say continue to keep going.",
+  );
+  assert.match(p.budget(state), /unmet: Chrome is closed\. Say continue/);
+});
+
+test("several unmet conditions are a list, without doubled marks", () => {
+  const state = new p.TaskState("Send the meme");
+  state.setPlan({
+    conditions: ["A meme is downloaded.", "The meme is sent to Robin."],
+  });
+  assert.equal(
+    p.notDone(state),
+    "Couldn’t confirm:\n- A meme is downloaded\n- The meme is sent to Robin\n\nSay continue to keep going.",
+  );
+  assert.match(
+    p.budget(state),
+    /unmet: A meme is downloaded; The meme is sent to Robin\. Say continue/,
+  );
+});
+
+test("the reviewer hears about early steps, and never about waiting", () => {
+  const state = new p.TaskState("Send the meme");
+  state.note('type (typed "meme.png")', "");
+  for (let i = 0; i < 30; i++) {
+    state.note("click", "");
+    state.note("wait", "");
+    state.note("wait x2", "");
+  }
+  const prompt = p.judgePrompt(state, "Sent.");
+  assert.match(prompt, /1\. type \(typed "meme\.png"\)/);
+  assert.doesNotMatch(prompt, /wait/);
+  for (let i = 0; i < 60; i++) state.note("click", "");
+  assert.equal(state.ledger.length, 40);
+});
+
+test("a check between rounds still hears only the latest steps", async () => {
+  const state = new p.TaskState("Play");
+  for (let i = 0; i < 30; i++) state.note("step" + i, "");
+  let prompt;
+  await p.checkpoint(state, async (q) => ((prompt = q.prompt), ""));
+  assert.match(prompt, /step16; .*step29/);
+  assert.doesNotMatch(prompt, /step15/);
+});
+
+test("a finished earlier step and a message with one check mark can be met", () => {
+  assert.match(p.judgeSystem, /with one check mark, is sent and delivered/);
+  assert.match(p.judgeSystem, /Without such a result, .* it is unmet/);
+  const plan = p.planTool.description;
+  assert.match(plan, /Cover every part of the request/);
+  assert.match(plan, /a message is sent, not delivered or read/);
+  assert.match(plan, /you are Scend: name Scend/);
+});
+
+test("the reviewer learns what was typed, and the log doesn't", (t) => {
+  const native = (tool, args) => ({
+    action: "cua",
+    text: JSON.stringify({ tool, arguments: args }),
+  });
+  const typed = [
+    { action: "type", text: "Robin" },
+    native("type_text", { text: "at\nnine" }),
+    native("run_steps", {
+      steps: [{ tool: "set_value", args: { value: "blue" } }, null],
+    }),
+  ];
+  assert.equal(p.typedIn(typed), ' (typed "Robin | at\\nnine | blue")');
+  assert.equal(p.typedIn([{ action: "cua", text: "{" }, drag]), "");
+  const dir = tmp(t);
+  const run = new TaskRun({ persist: { store: new p.TaskStore(dir) } }, "Send");
+  run.intent([typed[0]], "");
+  assert.match(p.judgePrompt(run.state, "Sent."), /1\. type \(typed "Robin"\)/);
+  run.store.save(run.state);
+  for (const file of fs.readdirSync(dir))
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(dir, file), "utf8"),
+      /Robin/,
+      file,
+    );
+});
+
+test("nothing is sent a second time for a check or a continue", () => {
+  assert.match(p.judgeSystem, /a confirmation from the app in the image/);
+  assert.match(
+    p.sendBack({ critique: "- x: y" }),
+    /Never send, submit, post, pay or order anything a second time/,
+  );
+  assert.match(
+    p.resumeRequest({ goal: "Send it", status: "failed" }),
+    /If it may have, ask the person instead of doing it again/,
+  );
+  // What the last check saw helps to tell what already went out.
+  assert.match(
+    p.resumeRequest({
+      goal: "Send it",
+      status: "failed",
+      contract: [
+        { text: "It is sent", met: false, evidence: "one check mark" },
+      ],
+    }),
+    /\[ \] It is sent \(last check: one check mark\)/,
+  );
 });

@@ -66,6 +66,8 @@ const {
 } = require("./cua-actions");
 const {
   line,
+  paced,
+  forGoodNote,
   isEnter,
   stoppedNote,
   elsewhere,
@@ -156,6 +158,7 @@ const {
   unasked,
   asks: approvalAsks,
   cuaRunsCommand,
+  pressed,
   stepLabel,
   reads: readTool,
 } = require("./approvals");
@@ -175,6 +178,7 @@ const {
   shortcutName,
 } = require("./controls/scope");
 const front = require("./controls/front");
+const targets = require("./controls/target");
 const { mayContinue } = require("./controls/new-window");
 const { launched } = require("./controls/early-launch");
 const { closeLabelWorker, readScreen } = require("./pointing");
@@ -488,13 +492,26 @@ function targetName() {
 // one that waits for approval or is refused was never done.
 function pillOf(entry, step, name) {
   if (!step || entry.state !== "Dispatching") return null;
-  if (step.action === "cua" && !name && !readTool(toolName(step)))
-    try {
-      name = toolWindow(JSON.parse(step.text).arguments)?.app?.name;
-    } catch {
-      // The words then leave the app out.
-    }
   return pillStep(step, name, tr);
+}
+// The app each driver call was bound to when it was checked (target.js).
+const boundTo = new WeakMap();
+// The name of the app a step acts in, or "" if that isn't certain.
+function actsIn(step) {
+  try {
+    let app;
+    if (step.action === "cua") {
+      if (readTool(toolName(step))) return "";
+      app = boundTo.get(step);
+    } else if (!["open", "visit", "launch"].includes(step.action))
+      app = stepWindow(step, working().bounds)?.app;
+    // The taskbar and the desktop aren't apps, and neither is Scend's bar.
+    return !app || ["taskbar", "desktop"].includes(app.id) || ownMark(app).self
+      ? ""
+      : app.name || "";
+  } catch {
+    return "";
+  }
 }
 // Home shows the current step in full.
 const stepOf = new WeakMap();
@@ -508,12 +525,7 @@ function showStep(entry) {
     });
     return;
   }
-  const name =
-    targetName() ||
-    (!["cua", "open", "visit", "launch"].includes(entry.action)
-      ? require("./controls/front").frontApp()?.name
-      : "") ||
-    "";
+  const name = targetName() || (step ? actsIn(step) : "");
   ui("progress", {
     name,
     index: journal.active.steps.length,
@@ -910,9 +922,7 @@ function toolKeys(tool, args = {}) {
     keys = "";
   for (const { tool: name, args: a } of steps) {
     if (["hotkey", "press_key"].includes(name)) {
-      const chord = [a.keys ?? a.key]
-        .flat()
-        .filter((k) => typeof k === "string");
+      const chord = pressed(a).filter((k) => typeof k === "string");
       // Alt+F4 closes the window in front (stayInTask), not the desktop.
       // A single Win+E that opens an app the task names is a launch.
       if (steps.length === 1) launch = launchKey(chord);
@@ -929,46 +939,7 @@ function toolKeys(tool, args = {}) {
 function runsNative({ tool, args } = {}) {
   return cuaRunsCommand(tool, args, (target) => toolWindow(target)?.app);
 }
-// A Cua tool names its window by id, process id or app name.
-function toolWindow(args = {}) {
-  // The window first: a Store app's pid is the frame's, not the app's.
-  if (Number.isSafeInteger(args.window_id)) {
-    const win = front.windowInfo(args.window_id);
-    if (win !== undefined) return win ?? { app: null };
-    const app = front.appOfWindow(args.window_id);
-    if (app !== undefined) return { app };
-  }
-  // By process or name: the app's front window, as the driver picks it.
-  const top = front.topWindows();
-  if (Number.isSafeInteger(args.pid)) {
-    const id = front.windowsOf(args.pid)[0];
-    if (id) return front.windowInfo(id) ?? { app: null };
-    const app = front.appOf(args.pid);
-    if (app !== undefined) return { app };
-  }
-  if (typeof args.app === "string" && args.app.trim()) {
-    const wanted = args.app
-      .trim()
-      .toLowerCase()
-      .replace(/\.exe$/, "");
-    for (const id of top || []) {
-      const win = front.windowInfo(id);
-      const app = win?.app;
-      if (
-        app &&
-        [app.id, app.name].some(
-          (n) =>
-            String(n)
-              .toLowerCase()
-              .replace(/\.exe$/, "") === wanted,
-        )
-      )
-        return win;
-    }
-    return { app: { id: args.app, name: args.app } };
-  }
-  return front.frontWindow() ?? { app: front.frontApp() };
-}
+const toolWindow = (args) => targets.toolWindow(front, args);
 let simulation = false,
   recovery = new Recovery(),
   goal = "",
@@ -3600,6 +3571,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
   } finally {
     if (journal.active === task) {
       journal.finishStep(batch.entry);
+      ui("stepDone");
       if (!localOnly && !resolveStep) journal.checkpoint(task, start, steps);
     }
     if (executing === token) executing = undefined;
@@ -3958,9 +3930,11 @@ async function execute(steps, localOnly, resolveStep, batch) {
             s,
             signal,
             async (text, info) => {
+              const win = info.read ? null : toolWindow(info.args);
+              boundTo.set(s, win?.app);
               if (!localOnly && !resolveStep && !info.read) {
                 const keys = toolKeys(info.tool, info.args);
-                await stayInTask(s, toolWindow(info.args), {
+                await stayInTask(s, win, {
                   signal,
                   check: checkFocus,
                   ...keys,
@@ -4086,6 +4060,14 @@ async function execute(steps, localOnly, resolveStep, batch) {
         );
       }
       continue;
+    }
+    const forGood =
+      !localOnly && a === "press"
+        ? forGoodNote(s.text, front.frontWindow())
+        : "";
+    if (forGood) {
+      nothingRan = true;
+      return forGood;
     }
     const before = localOnly
       ? {}
@@ -4242,6 +4224,8 @@ async function execute(steps, localOnly, resolveStep, batch) {
       process.platform === "win32" && ["type", "press"].includes(a)
         ? {
             last: earlier?.text,
+            slowly: a === "type" ? paced(front.frontWindow()) : null,
+            blank: () => guard.access.run("blank"),
             between: async () => {
               await check();
               return (

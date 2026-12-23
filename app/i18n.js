@@ -54,10 +54,10 @@ const korean = {
   "The voice that reads replies.": "답변을 읽는 음성입니다.",
   "Apps and tools ↗": "앱 및 도구 ↗",
   "For the app, the bar and approvals.": "앱, 명령 바 및 승인 창에 적용됩니다.",
-  "Scend’s own arrow, or the one from Cua Driver.":
-    "Scend 고유의 화살표 또는 Cua Driver의 화살표입니다.",
-  "A soft colour around the agent’s arrow, so you can tell it from yours.":
-    "에이전트 화살표 주위의 은은한 색으로 내 커서와 구분합니다.",
+  "Scend’s arrow in your colour, or Cua Driver’s own.":
+    "선택한 색의 Scend 화살표 또는 Cua Driver의 화살표입니다.",
+  "The colour of the agent’s arrow, so you can tell it from yours.":
+    "에이전트 화살표의 색상입니다. 내 커서와 구분하는 데 도움이 됩니다.",
   "Lets you switch to the bar like any other window.":
     "다른 창처럼 명령 바로 전환할 수 있습니다.",
   "Added to every request you send to this provider.":
@@ -613,8 +613,9 @@ const korean = {
   "Shows where Scend clicks and types.":
     "Scend가 클릭하고 입력하는 위치를 보여 줍니다.",
   "Cursor style": "커서 스타일",
-  "Cursor glow": "커서 빛",
-  "Cursor glow colour": "커서 빛 색상",
+  "Cursor colour": "커서 색상",
+  "Your cursor colour": "내 커서 색상",
+  Black: "검정",
   Pink: "분홍",
   Red: "빨강",
   Orange: "주황",
@@ -624,7 +625,6 @@ const korean = {
   Blue: "파랑",
   Violet: "보라",
   "Your colour": "직접 선택",
-  "No glow": "빛 없음",
   "Slow cursor": "느린 커서",
   "Easier to follow. Doesn’t slow the task.":
     "따라 보기 쉽습니다. 작업은 느려지지 않습니다.",
@@ -859,6 +859,10 @@ const korean = {
   Scroll: "스크롤",
   "Scroll in {app}": "{app}에서 스크롤",
   "Drag in {app}": "{app}에서 드래그",
+  "Looking at the screen": "화면 보는 중",
+  "Recording the screen": "화면 녹화 중",
+  "Still thinking": "아직 생각 중",
+  "Still thinking · {minutes} min": "아직 생각 중 · {minutes}분",
   "Working in {app}": "{app}에서 작업 중",
   "Going to {site}": "{site}(으)로 이동 중",
   "Opening a website": "웹사이트 여는 중",
@@ -954,10 +958,10 @@ const simplifiedChinese = {
   "The voice that reads replies.": "朗读回复的声音。",
   "Apps and tools ↗": "应用和工具 ↗",
   "For the app, the bar and approvals.": "用于应用、命令栏和审批窗口。",
-  "Scend’s own arrow, or the one from Cua Driver.":
-    "Scend 自己的箭头，或 Cua Driver 的箭头。",
-  "A soft colour around the agent’s arrow, so you can tell it from yours.":
-    "代理箭头周围的柔和颜色，便于与你的光标区分。",
+  "Scend’s arrow in your colour, or Cua Driver’s own.":
+    "你所选颜色的 Scend 箭头，或 Cua Driver 自己的箭头。",
+  "The colour of the agent’s arrow, so you can tell it from yours.":
+    "代理箭头的颜色，便于与你的光标区分。",
   "Lets you switch to the bar like any other window.":
     "可以像其他窗口一样切换到命令栏。",
   "Added to every request you send to this provider.":
@@ -1563,8 +1567,9 @@ const simplifiedChinese = {
   "Show agent cursor": "显示代理光标",
   "Shows where Scend clicks and types.": "显示 Scend 点击和输入的位置。",
   "Cursor style": "光标样式",
-  "Cursor glow": "光标光晕",
-  "Cursor glow colour": "光标光晕颜色",
+  "Cursor colour": "光标颜色",
+  "Your cursor colour": "你的光标颜色",
+  Black: "黑色",
   Pink: "粉色",
   Red: "红色",
   Orange: "橙色",
@@ -1574,7 +1579,6 @@ const simplifiedChinese = {
   Blue: "蓝色",
   Violet: "紫色",
   "Your colour": "自选颜色",
-  "No glow": "无光晕",
   "Slow cursor": "慢速光标",
   "Easier to follow. Doesn’t slow the task.": "更容易跟随。不会拖慢任务。",
   "Show in taskbar and Alt+Tab": "在任务栏和 Alt+Tab 中显示",
@@ -1776,6 +1780,10 @@ const simplifiedChinese = {
   Scroll: "滚动",
   "Scroll in {app}": "在 {app} 中滚动",
   "Drag in {app}": "在 {app} 中拖动",
+  "Looking at the screen": "正在查看屏幕",
+  "Recording the screen": "正在录制屏幕",
+  "Still thinking": "仍在思考",
+  "Still thinking · {minutes} min": "仍在思考 · {minutes} 分钟",
   "Working in {app}": "正在 {app} 中操作",
   "Going to {site}": "正在前往 {site}",
   "Opening a website": "正在打开网站",
@@ -1869,10 +1877,10 @@ const traditionalChinese = {
   "The voice that reads replies.": "朗讀回覆的聲音。",
   "Apps and tools ↗": "應用程式與工具 ↗",
   "For the app, the bar and approvals.": "用於應用程式、命令列與核准視窗。",
-  "Scend’s own arrow, or the one from Cua Driver.":
-    "Scend 自己的箭頭，或 Cua Driver 的箭頭。",
-  "A soft colour around the agent’s arrow, so you can tell it from yours.":
-    "代理箭頭周圍的柔和顏色，方便與你的游標區分。",
+  "Scend’s arrow in your colour, or Cua Driver’s own.":
+    "你所選顏色的 Scend 箭頭，或 Cua Driver 自己的箭頭。",
+  "The colour of the agent’s arrow, so you can tell it from yours.":
+    "代理箭頭的顏色，方便與你的游標區分。",
   "Lets you switch to the bar like any other window.":
     "可以像其他視窗一樣切換到命令列。",
   "Added to every request you send to this provider.":
@@ -2480,8 +2488,9 @@ const traditionalChinese = {
   "Show agent cursor": "顯示代理游標",
   "Shows where Scend clicks and types.": "顯示 Scend 點擊和輸入的位置。",
   "Cursor style": "游標樣式",
-  "Cursor glow": "游標光暈",
-  "Cursor glow colour": "游標光暈顏色",
+  "Cursor colour": "游標顏色",
+  "Your cursor colour": "你的游標顏色",
+  Black: "黑色",
   Pink: "粉紅色",
   Red: "紅色",
   Orange: "橙色",
@@ -2491,7 +2500,6 @@ const traditionalChinese = {
   Blue: "藍色",
   Violet: "紫色",
   "Your colour": "自選顏色",
-  "No glow": "無光暈",
   "Slow cursor": "慢速游標",
   "Easier to follow. Doesn’t slow the task.": "更容易跟隨。不會拖慢任務。",
   "Show in taskbar and Alt+Tab": "在工作列和 Alt+Tab 中顯示",
@@ -2694,6 +2702,10 @@ const traditionalChinese = {
   Scroll: "捲動",
   "Scroll in {app}": "在 {app} 中捲動",
   "Drag in {app}": "在 {app} 中拖曳",
+  "Looking at the screen": "正在查看螢幕",
+  "Recording the screen": "正在錄製螢幕",
+  "Still thinking": "仍在思考",
+  "Still thinking · {minutes} min": "仍在思考 · {minutes} 分鐘",
   "Working in {app}": "正在 {app} 中操作",
   "Going to {site}": "正在前往 {site}",
   "Opening a website": "正在開啟網站",

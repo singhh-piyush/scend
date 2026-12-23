@@ -3,6 +3,7 @@ const { beforeInput } = require("./tasks");
 const { reads, cuaKind, cuaPauseKind, describeCua } = require("./approvals");
 const { unclaim, unclaimAll } = require("./approval-claims");
 const { typeText, dropCompletion, isEnter } = require("./typing");
+const { learn, pin } = require("./controls/target");
 const studioOnly = new Set([
   "run_script",
   "install_extension",
@@ -731,6 +732,13 @@ async function modelTool(cua, step, signal, review, onBatch) {
     );
   if (q.tool === "run_steps") batchOptions(args, tools);
   browserOptions(q.tool, args);
+  // From here on the call names its window by id, and every check reads that.
+  const title = reads(q.tool)
+    ? ""
+    : await pin(cua, q.tool, args, {
+        signal,
+        order: () => require("./controls/front").topWindows(),
+      });
   if (["verify_state", "get_window_state"].includes(q.tool))
     args.include_screenshot = false;
   const key = compactRead(q.tool, args, tools.get(q.tool), signal);
@@ -738,7 +746,8 @@ async function modelTool(cua, step, signal, review, onBatch) {
   // Reads never ask. Other calls carry a plain description and a reason,
   // and the caller asks according to the approval level.
   const label = (token) => labels.get(signal)?.get(token);
-  await review(q.tool + "\n" + JSON.stringify(args, null, 2), {
+  const shown = title ? { window: title, ...args } : args;
+  await review(q.tool + "\n" + JSON.stringify(shown, null, 2), {
     tool: q.tool,
     args,
     read: reads(q.tool),
@@ -772,6 +781,7 @@ async function modelTool(cua, step, signal, review, onBatch) {
   signal.throwIfAborted();
   remember(signal, data?.elements);
   remember(signal, data?.observation?.elements);
+  learn(cua, data, args);
   if (q.tool === "run_steps") {
     observations.delete(signal);
     // Status comes first even when the accessibility tree is large.

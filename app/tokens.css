@@ -94,10 +94,17 @@
   --mark-green: light-dark(#22a652, #22a652);
   --mark-blue: light-dark(#2f7ff0, #2f7ff0);
   --mark-purple: light-dark(#8a54e8, #8a54e8);
+  --mark-teal: light-dark(#0d9488, #0d9488);
+  --mark-cyan: light-dark(#22b8cf, #22b8cf);
+  --mark-pink: light-dark(#ec4899, #ec4899);
+  --mark-brown: light-dark(#92602f, #92602f);
+  --mark-gray: light-dark(#8a8f98, #8a8f98);
+  --mark-grey: light-dark(#8a8f98, #8a8f98);
   --mark-white: light-dark(#ffffff, #ffffff);
   --mark-black: light-dark(#0a0a0a, #0a0a0a);
   --mark-dim: light-dark(#00000080, #00000080);
-  /* The agent cursor's glow (app/cursor-theme.js). The same in both themes. */
+  /* The agent cursor (app/cursor-theme.js). The same in both themes. */
+  --cursor-black: light-dark(#0a0a0a, #0a0a0a);
   --cursor-pink: light-dark(#ec4899, #ec4899);
   --cursor-red: light-dark(#ef4444, #ef4444);
   --cursor-orange: light-dark(#f97316, #f97316);

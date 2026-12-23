@@ -11,6 +11,21 @@
 // added part is deleted first.
 const PIECE = 16;
 
+// Notepad on Windows 11 can't follow keys that arrive all at once: after about
+// 20 characters it repeats some and loses others. The driver pauses between
+// keys only when it is given the window, not the desktop.
+const PACE = 15;
+const isNotepad = (app) => /^notepad(?:\.exe)?$/i.test(app?.id ?? "");
+const paced = (win) =>
+  win?.hwnd && win.app?.pid && isNotepad(win.app)
+    ? {
+        pid: win.app.pid,
+        window_id: Number(win.hwnd),
+        delivery_mode: "foreground",
+        delay_ms: PACE,
+      }
+    : null;
+
 // Never splits a character or a line break.
 function pieces(text) {
   const out = [];
@@ -50,7 +65,13 @@ async function dropCompletion(cua, text, signal, { between, completed }) {
 // { typed, total, completed? }.
 async function typeText(cua, args, signal, context) {
   const { text } = args;
+  if (context.slowly) {
+    const { scope, ...rest } = args;
+    args = { ...rest, ...context.slowly };
+  }
   const single = line(text);
+  // The driver fills an empty document in one go, so nothing can get lost.
+  const whole = context.slowly && (await context.blank?.()) === true;
   let typed = 0,
     result;
   const stopped = (more) => ({ typed, total: text.length, ...more });
@@ -66,7 +87,8 @@ async function typeText(cua, args, signal, context) {
     typed += piece.length;
     return true;
   };
-  for (const piece of pieces(single?.text ?? text)) {
+  const body = single?.text ?? text;
+  for (const piece of whole ? [body] : pieces(body)) {
     if (typed && !(await context.between())) return stopped();
     if (!(await send(piece))) return stopped();
   }
@@ -115,7 +137,19 @@ function elsewhere(typed, shown) {
 const elsewhereNote =
   "The browser is not at the address that was typed: it may have opened a page visited before, or the site redirected. Check that this is the page the user asked for. If not, open the right one, with https:// in front of the address.";
 
+// File Explorer reads Shift after the driver has let go of it, so Shift+Delete
+// does nothing there. Without this the model tries other keys first. A terminal
+// command does it, and always asks the person.
+const forGoodNote = (keys, win, platform = process.platform) =>
+  platform === "win32" &&
+  /^shift\+del(?:ete)?$/i.test(String(keys).replace(/\s+/g, "")) &&
+  /^explorer(?:\.exe)?$/i.test(win?.app?.id ?? "")
+    ? "Nothing ran: File Explorer ignores Shift+Delete from Scend. To delete this for good, open PowerShell and remove exactly this one item by its full path; Scend asks the user before the command runs. If the Recycle Bin is good enough for the request, press delete instead."
+    : "";
+
 module.exports = {
+  forGoodNote,
+  paced,
   pieces,
   line,
   isEnter,

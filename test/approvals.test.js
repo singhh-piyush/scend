@@ -259,6 +259,9 @@ test("the bar’s step line is plain and never shows typed text", () => {
     "Type in Firefox",
   );
   assert.equal(stepLabel({ action: "click", x: 1, y: 2 }, ""), "Click");
+  // Only an action in the app names it.
+  for (const action of ["wait", "annotate", "narrate", "screen"])
+    assert.doesNotMatch(stepLabel({ action }, "claude"), /claude/i, action);
   assert.equal(
     stepLabel({ action: "visit", text: "https://news.example.org/x" }, ""),
     "Open news.example.org",

@@ -299,7 +299,8 @@ test("only an actual downgrade announces that Auto has ended", () => {
   assert.match(read("notice"), /Model changed.*risky actions/);
 });
 test("review covers the same task surface and bars input through the handoff", async () => {
-  const { elements, ui } = loadBar({ prefs: { reviewMode: "auto" } });
+  const { elements, ui, read } = loadBar({ prefs: { reviewMode: "auto" } });
+  read("SteadyView.least = 0");
   const bar = elements.get("bar");
   await ui("busy", true);
   for (const action of ["click", "label", "box", "line"]) {
@@ -508,7 +509,8 @@ test("progress keeps the compact state and clears on the next turn", async () =>
   assert.equal(read("message"), "");
 });
 test("Drawing leaves the bar once Scend waits for the model again", async () => {
-  const { elements, ui } = loadBar();
+  const { elements, ui, read } = loadBar();
+  read("SteadyView.least = 0");
   const word = () => elements.get("state").textContent;
   await ui("busy", true);
   await ui("status", "Thinking…");
@@ -522,7 +524,8 @@ test("Drawing leaves the bar once Scend waits for the model again", async () => 
   assert.equal(word(), "Thinking");
 });
 test("a step stays on the bar while the model works out the next one", async () => {
-  const { elements, ui } = loadBar();
+  const { elements, ui, read } = loadBar();
+  read("SteadyView.least = 0");
   const word = () => elements.get("state").textContent;
   const sign = () => elements.get("bar").dataset.step;
   await ui("busy", true);
@@ -548,6 +551,27 @@ test("a step stays on the bar while the model works out the next one", async () 
   await ui("busy", false);
   await ui("busy", true);
   assert.equal(word(), "Thinking");
+});
+test("the bar never flips to a bare Working between steps of a model", async () => {
+  const { elements, ui, read } = loadBar();
+  read("SteadyView.least = 0");
+  const word = () => elements.get("state").textContent;
+  await ui("busy", true);
+  await ui("status", "Thinking…");
+  for (const action of ["wait", "list_windows", "click"]) {
+    await ui("writing", "desktop");
+    assert.equal(word(), "Thinking");
+    await ui("progress", { action, pill: null });
+    assert.equal(word(), "Thinking", action);
+    await ui("stepDone");
+    await ui("status", "Checking…");
+    assert.equal(word(), "Thinking");
+  }
+  // A built-in command asks no model.
+  await ui("busy", false);
+  await ui("busy", true);
+  await ui("progress", { action: "launch", pill: null });
+  assert.equal(word(), "Working");
 });
 test("Auto mode shows nothing on the bar", async () => {
   const { elements, ui } = loadBar({ prefs: { reviewMode: "auto" } });

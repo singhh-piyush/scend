@@ -119,6 +119,9 @@ const chord = (keys) =>
       k.toLowerCase().replace(/^(?:cmd|command|ctrl|control)$/, "primary"),
     )
     .join("+");
+// The keys of a press_key or hotkey call. press_key can hold modifiers too.
+const pressed = (args = {}) =>
+  [args.modifiers, args.keys ?? args.key].flat().filter(Boolean);
 // `app`: the app the keys go to, where known. Enter sends in a messenger.
 function cuaStepKind(tool, args = {}, label, app = null) {
   if (reads(tool)) return null;
@@ -144,7 +147,7 @@ function cuaStepKind(tool, args = {}, label, app = null) {
     }
     case "press_key":
     case "hotkey": {
-      const text = chord(args.keys ?? args.key);
+      const text = chord(pressed(args));
       return text ? cost({ action: "press", text }, { app }) : "unknown";
     }
     case "browser_select":
@@ -216,9 +219,9 @@ function cuaRunsCommand(tool, args = {}, appOf) {
   const step = ["type_text", "set_value"].includes(tool)
     ? { action: "type", text: String(args.text ?? args.value ?? "") }
     : ["press_key", "hotkey"].includes(tool)
-      ? { action: "press", text: chord(args.keys ?? args.key) }
+      ? { action: "press", text: chord(pressed(args)) }
       : ["click", "double_click", "right_click"].includes(tool)
-        ? { action: tool }
+        ? { action: args.button === "right" ? "right_click" : tool }
         : null;
   return !!step && runsCommand(step, appOf(args));
 }
@@ -332,7 +335,7 @@ function describeCuaStep(tool, args = {}, label, tr) {
       return tr("Type {text}", { text: quote(args.text) });
     case "press_key":
     case "hotkey":
-      return tr("Press {keys}", { keys: keys(chord(args.keys ?? args.key)) });
+      return tr("Press {keys}", { keys: keys(chord(pressed(args))) });
     case "scroll":
       return args.direction === "up" ? tr("Scroll up") : tr("Scroll down");
     case "drag":
@@ -417,7 +420,10 @@ function stepLabel(step, app, translate) {
   if (a === "ask") return tr("Waiting for you");
   if (a === "record") return tr("Record the screen");
   if (a === "copy_region") return tr("Copy part of the screen");
-  return where("Working", "Working in {app}");
+  // Nothing happens in the app: it only waits, or draws over it.
+  if (a === "wait") return tr("Looking at the screen");
+  if (["annotate", "label", "box", "line"].includes(a)) return tr("Drawing");
+  return tr("Working");
 }
 
 // The translator gets only the template; values are filled in here, once,
@@ -450,6 +456,7 @@ module.exports = {
   describeCua,
   stepLabel,
   chord,
+  pressed,
   keys,
   site,
 };

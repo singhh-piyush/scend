@@ -4,6 +4,8 @@ const { nativeStep } = require("../app/cua-actions");
 const {
   pieces,
   line,
+  paced,
+  typeText,
   isEnter,
   stoppedNote,
   elsewhere,
@@ -139,4 +141,49 @@ test("only another address counts as the wrong page", () => {
     ["mail.example.com", "example.com"],
   ])
     assert.equal(elsewhere(typed, shown), true, typed + " " + shown);
+});
+
+test("Notepad gets its keys one by one, and an empty one the whole text at once", async () => {
+  const win = (id) => ({ hwnd: 7, app: { id, pid: 42 } });
+  assert.equal(paced(win("chrome.exe")), null);
+  assert.equal(paced(null), null);
+  const slowly = paced(win("Notepad.exe"));
+  assert.equal(slowly.window_id, 7);
+  assert.equal(slowly.delivery_mode, "foreground");
+  const text = "The library opens at nine on weekdays.";
+  const send = async (blank) => {
+    const calls = [];
+    const cua = { call: async (_, args) => calls.push(args) };
+    await typeText(cua, { scope: "desktop", text }, undefined, {
+      slowly,
+      blank: async () => blank,
+      between: async () => true,
+      completed: async () => false,
+    });
+    return calls;
+  };
+  const whole = await send(true);
+  assert.deepEqual(whole, [{ ...slowly, text }]);
+  // Without a clear answer the text goes in pieces, with a check in between.
+  const parts = await send(null);
+  assert(parts.length > 1);
+  assert.equal(parts.map((p) => p.text).join(""), text);
+  assert(parts.every((p) => p.delay_ms > 0 && p.pid === 42 && !p.scope));
+});
+
+test("Shift+Delete in File Explorer isn't sent, and the model hears why", () => {
+  const { forGoodNote } = require("../app/typing");
+  const explorer = { app: { id: "explorer.exe" } };
+  assert.match(
+    forGoodNote("shift+delete", explorer, "win32"),
+    /^Nothing ran: .* exactly this one item by its full path/,
+  );
+  assert.ok(forGoodNote("Shift + Del", explorer, "win32"));
+  assert.equal(forGoodNote("delete", explorer, "win32"), "");
+  assert.equal(
+    forGoodNote("shift+delete", { app: { id: "notepad" } }, "win32"),
+    "",
+  );
+  assert.equal(forGoodNote("shift+delete", null, "win32"), "");
+  assert.equal(forGoodNote("shift+delete", explorer, "linux"), "");
 });

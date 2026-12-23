@@ -47,6 +47,8 @@ Close Scend first. Use a disposable desktop with sample files for Electron tests
 | `npm run test:voice` | Recorded speech played into the microphone, from the bar to the request |
 | `npm run test:driver` | The [bundled driver](docs/cua-driver.md) |
 
+To look into a drawing that came out wrong, start Scend with `SCEND_DRAWINGS` set to a local file. Every drawing is then kept there as the model sent it, including its words, one JSON line each.
+
 For a virtual X11 display on Linux, prefix each Electron command with `xvfb-run -a`.
 
 The [Windows desktop benchmark](docs/benchmarks/desktop-bench.md) controls real apps through your saved connection and may incur charges. Preview tasks with `npm run bench:desktop -- --list`. Run `npm run bench:desktop` only in an isolated session. Keep raw logs and screenshots local. Add `/captures/`, `/docs/benchmarks/*.json`, `/docs/benchmarks/*.jsonl` and `/demo/results/` to `.git/info/exclude` before collecting results.

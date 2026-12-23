@@ -183,7 +183,10 @@ class TaskRun {
       if (steps[0]?.action !== "ask") this.last = steps;
       state.steps++;
     }
-    state.note(persistence.describe(steps, stepName), note);
+    state.note(
+      persistence.describe(steps, stepName) + persistence.typedIn(steps),
+      note,
+    );
     return persistence.logIntent(this.store, state, steps, {
       tool: stepName(steps[0]),
       read,

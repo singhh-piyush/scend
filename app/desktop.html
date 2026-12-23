@@ -989,7 +989,8 @@
                     ><span class="text"
                       ><b>Cursor style</b
                       ><small class="tip"
-                        >Scend’s own arrow, or the one from Cua Driver.</small
+                        >Scend’s arrow in your colour, or Cua Driver’s
+                        own.</small
                       ></span
                     ><select id="cuaTheme">
                       <option value="scend">Scend</option>
@@ -998,17 +999,18 @@
                   >
                   <div class="row" id="accentRow" data-icon="glow">
                     <span class="text"
-                      ><b id="accentName">Cursor glow</b
+                      ><b id="accentName">Cursor colour</b
                       ><small class="tip"
-                        >A soft colour around the agent’s arrow, so you can tell
-                        it from yours.</small
+                        >The colour of the agent’s arrow, so you can tell it
+                        from yours.</small
                       ></span
                     ><input
                       type="color"
                       id="accentColor"
-                      aria-label="Cursor glow colour"
+                      aria-label="Your cursor colour"
                       hidden
                     /><select id="accent" aria-labelledby="accentName">
+                      <option value="black">Black</option>
                       <option value="pink">Pink</option>
                       <option value="red">Red</option>
                       <option value="orange">Orange</option>
@@ -1018,7 +1020,6 @@
                       <option value="blue">Blue</option>
                       <option value="violet">Violet</option>
                       <option value="custom">Your colour</option>
-                      <option value="none">No glow</option>
                     </select>
                   </div>
                   <label class="row" for="slow" data-icon="clock"
