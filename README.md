@@ -116,7 +116,7 @@ Exact built-in commands run locally. A hosted model can receive your request, sc
 ## Known issues
 
 - **Show Scend in recordings** does not fully work in OBS.
-- Long drawings in Paint can stop before they are finished.
+- Long drawings in Paint can stop before they are finished. Detailed drawings can take minutes with some models.
 - Explaining a whole page can take very long with some models.
 
 The [known failures](docs/failures/) describe real tasks that went wrong, what caused them and what is still open.

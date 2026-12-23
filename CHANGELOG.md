@@ -106,9 +106,11 @@
 
 - **Show Scend in recordings** does not fully work in OBS.
 - Long drawings in Paint can stop before they are finished.
+- Detailed drawings can take minutes or stay unfinished with DeepSeek. Models sometimes type letters where they should draw a shape.
 - Explaining a whole page can take very long with some models, because they keep scrolling and reading it again.
 - Text Scend writes on the screen stays when you switch browser tabs.
 - DeepSeek sometimes asks to run a terminal command it doesn't need.
+- When Scend works in a browser tab behind another window, the terminal question goes by the window in front. It can come when it isn't needed.
 
 ## 0.1.0
 
