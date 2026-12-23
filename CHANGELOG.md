@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A task in several apps is no longer called "Not done" because its first steps are off the screen, for example a picture that was downloaded and then sent in a chat. The check now hears about up to 40 steps instead of 14, and takes a later result as proof of an earlier step. A message with one check mark counts as sent: whether the other person received it is not up to Scend. A message that is still sending, or failed, is still unfinished.
+- Asked to tell someone that it did something, Scend now plans that as a part of its own and says that it was Scend.
+- When Scend can't confirm the result, it says "Couldn’t confirm" with a short list, instead of "Not done" with run-together sentences. After **continue** it also knows what the last check saw, so it can tell what was already sent.
 - Asked to delete a file for good, Scend no longer tries Shift+Delete in File Explorer again and again, where it does nothing. It uses a terminal command that names the one file, and asks you before it runs, on Autopilot too.
 - A form or message that was sent is no longer called "Not done" because the app stopped showing what was in it. The check now knows what Scend typed, and takes the app's own confirmation as proof. Scend also never sends, posts, pays or orders a second time to pass the check, and asks you before it does so after **continue**.
 - The agent cursor looks sharp. It is now Cua Driver's arrow, black with a thin white outline and without a glow. Pick another colour, or your own, in Settings > Look > **Cursor colour**. A glow colour you picked before is now the colour of the arrow.
