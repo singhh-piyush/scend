@@ -105,10 +105,10 @@
 
         <div class="stage rise" data-stage>
           <p class="sr-only" id="stage-desc">
-            An animation of Scend at work. A command is typed into Scend’s bar,
-            which turns into a small status pill while Scend opens Downloads,
+            An animation of Scend at work. A request is typed or spoken into
+            Scend’s bar, which shows each step while Scend opens Downloads,
             types a list in Notepad, exports overdue invoices after you allow
-            it, and works out a sum in Calculator.
+            it, and draws a rocket.
           </p>
           <div class="scene" aria-hidden="true">
             <div class="desk">
@@ -158,7 +158,7 @@
                 </div>
               </div>
 
-              <!-- Ledger (the app from the demo video) -->
+              <!-- Ledger, a made-up app -->
               <div class="win" data-win="ledger">
                 <div class="win-bar">
                   <i class="app-ico led"></i><span>Ledger</span
@@ -187,70 +187,179 @@
                   </ul>
                 </div>
               </div>
-
-              <!-- Calculator -->
-              <div class="win" data-win="calc">
-                <div class="win-bar">
-                  <i class="app-ico calc"></i><span>Calculator</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body cc">
-                  <div class="cc-show">
-                    <small data-calc-expr>&nbsp;</small><b data-calc-out>0</b>
-                  </div>
-                  <div class="cc-keys">
-                    <i>%</i><i>CE</i><i>C</i><i>÷</i> <i>7</i><i>8</i><i>9</i
-                    ><i>×</i> <i>4</i><i>5</i><i>6</i><i>−</i> <i>1</i><i>2</i
-                    ><i>3</i><i>+</i> <i>±</i><i>0</i><i>.</i
-                    ><i class="eq" data-hit="equals">=</i>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Browser, for depth -->
-              <div class="win" data-win="web">
-                <div class="win-bar">
-                  <i class="app-ico web"></i><span>Weekend trains</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body wb">
-                  <div class="wb-url">rail.example.com</div>
-                  <div class="wb-hero"></div>
-                  <div class="wb-lines"><i></i><i></i><i></i></div>
-                </div>
-              </div>
             </div>
 
-            <!-- The agent pointer, from docs/design Cursor.dc.html -->
+            <!-- The agent cursor (app/cursor-theme.js). The arrow is Cua Driver's,
+                 https://github.com/trycua/cua, MIT License,
+                 Copyright (c) 2025 Cua AI, Inc. -->
             <div class="agent">
-              <span class="ripple"></span>
-              <svg viewBox="0 0 26 28">
+              <span class="ripple"><i></i><i></i></span>
+              <svg viewBox="0 0 128 128">
                 <path
-                  d="M4.2 3.1c-.5-.9.4-1.9 1.4-1.5l17.1 7.3c1 .4.9 1.8-.1 2.1l-6.9 2c-.4.1-.7.4-.9.8l-3 6.6c-.4 1-1.8 1-2.2 0L4.2 3.1z"
+                  d="M55,30C49.11,25.73 41.76,28.37 39.96,36.23L40.2,96.98C40.28,105.52 45.92,107.57 52.07,102.36L67.37,86.65C70.62,83.58 74.47,81.78 78.91,81.27L93.52,79.14C101.47,77.78 102.57,71.79 97.02,66.58Z"
                 />
               </svg>
-              <span class="agent-tag"><i></i><b data-agent-text></b></span>
             </div>
 
-            <!-- Narration, as app/narrate.css draws it -->
-            <div class="narr"><span data-narr></span></div>
+            <!-- What Scend draws on the screen -->
+            <svg class="drawing" viewBox="190 0 800 830">
+              <path
+                style="--i: 0; --f: #dce8f4"
+                pathLength="1"
+                stroke="#fff"
+                stroke-width="16"
+                d="M478 288L552 165L626 288L634 400L632 500L590 545H512L470 500L468 400Z"
+              />
+              <path
+                style="--i: 1; --f: #f25252"
+                pathLength="1"
+                stroke="#ff8585"
+                stroke-width="16"
+                d="M552 165L617 280H486Z"
+              />
+              <path
+                style="--i: 2; --f: #f25252"
+                pathLength="1"
+                stroke="#ff8585"
+                stroke-width="16"
+                d="M460 404L468 517L396 576L388 518Z"
+              />
+              <path
+                style="--i: 3; --f: #f25252"
+                pathLength="1"
+                stroke="#ff8585"
+                stroke-width="16"
+                d="M642 404L634 517L707 576L715 518Z"
+              />
+              <path
+                style="--i: 4; --f: #49c8f7"
+                pathLength="1"
+                stroke="#fff"
+                stroke-width="16"
+                d="M551 313a41 41 0 1 0 .1 0Z"
+              />
+              <path
+                style="--i: 5; --f: #fff"
+                pathLength="1"
+                stroke="#fff"
+                stroke-width="1"
+                d="M539 320a22 22 0 1 0 .1 0Z"
+              />
+              <path
+                style="--i: 6; --f: #ff6b22"
+                pathLength="1"
+                stroke="#ff9a33"
+                stroke-width="17"
+                d="M494 552H609L625 640L551 772L478 640Z"
+              />
+              <path
+                style="--i: 7; --f: #ffd24d"
+                pathLength="1"
+                stroke="#ffee99"
+                stroke-width="16"
+                d="M518 568H585L592 640L551 724L510 640Z"
+              />
+              <path
+                style="--i: 8; --f: #9d6ede"
+                pathLength="1"
+                stroke="#d9b8ff"
+                stroke-width="16"
+                d="M272 444a66 66 0 1 0 .1 0Z"
+              />
+              <path
+                style="--i: 9; --f: #4aa9d4"
+                pathLength="1"
+                stroke="#a0e8ff"
+                stroke-width="16"
+                d="M822 560a49 49 0 1 0 .1 0Z"
+              />
+              <path
+                style="--i: 10; --f: #f7ad58"
+                pathLength="1"
+                stroke="#ffe0a0"
+                stroke-width="16"
+                d="M826 84a70 70 0 1 0 .1 0Z"
+              />
+              <path
+                style="--i: 11; --f: none"
+                pathLength="1"
+                stroke="#ffe0a0"
+                stroke-width="17"
+                d="M826 124a110 33 0 1 0 .1 0Z"
+              />
+              <path
+                style="--i: 12; --f: #fff"
+                pathLength="1"
+                stroke="#fff"
+                stroke-width="1"
+                d="M289 8Q310 63 365 84Q310 105 289 160Q268 105 213 84Q268 63 289 8Z"
+              />
+              <path
+                style="--i: 13; --f: #fff"
+                pathLength="1"
+                stroke="#fff"
+                stroke-width="1"
+                d="M683 9Q699 51 741 67Q699 83 683 125Q667 83 625 67Q667 51 683 9Z"
+              />
+              <path
+                style="--i: 14; --f: #fff"
+                pathLength="1"
+                stroke="#fff"
+                stroke-width="1"
+                d="M330 616Q348 665 397 683Q348 701 330 750Q312 701 263 683Q312 665 330 616Z"
+              />
+              <path
+                style="--i: 15; --f: none"
+                pathLength="1"
+                stroke="#fff"
+                stroke-width="16"
+                d="M904 254Q920 298 964 314Q920 330 904 374Q888 330 844 314Q888 298 904 254Z"
+              />
+              <path
+                style="--i: 16; --f: none"
+                pathLength="1"
+                stroke="#ffe8a0"
+                stroke-width="14"
+                d="M420 128Q432 162 466 174Q432 186 420 220Q408 186 374 174Q408 162 420 128Z"
+              />
+              <path
+                style="--i: 17; --f: none"
+                pathLength="1"
+                stroke="#ffe8a0"
+                stroke-width="14"
+                d="M699 697Q713 735 751 749Q713 763 699 801Q685 763 647 749Q685 735 699 697Z"
+              />
+              <path
+                style="--i: 18; --f: none"
+                pathLength="1"
+                stroke="#75d9ff"
+                stroke-width="16"
+                d="M264 247H330M240 288H354M748 371H888M781 412H913"
+              />
+            </svg>
 
-            <!-- The approval card, as the app shows it -->
+            <!-- The reply under the bar, as app/narrate.css draws it -->
+            <div class="reply"></div>
+
+            <!-- The approval card, as app/controls/review.css draws it -->
             <div class="review">
-              <div class="rv-head"><i></i>Waiting for you<b></b></div>
-              <small>Scend wants to</small>
-              <strong>Click “Export CSV”</strong>
-              <div class="rv-preview">
-                <span
-                  ><svg viewBox="0 0 24 24">
-                    <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg
-                  >Export CSV</span
-                >
-              </div>
-              <u>Details</u>
-              <div class="rv-foot">
-                <small>Ctrl Shift Enter</small><span class="rv-deny">Deny</span
-                ><span class="rv-allow">Allow once</span>
+              <div class="rv-in">
+                <div class="rv-row"><i></i>Waiting for you<b></b></div>
+                <small>Scend wants to</small>
+                <strong>Click “Export CSV”</strong>
+                <div class="rv-preview">
+                  <span
+                    ><svg viewBox="0 0 24 24">
+                      <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg
+                    >Export CSV</span
+                  >
+                </div>
+                <u>Details</u>
+                <div class="rv-foot">
+                  <small>Ctrl Shift Enter</small
+                  ><span class="rv-deny">Deny</span
+                  ><span class="rv-allow">Allow once</span>
+                </div>
               </div>
             </div>
 
@@ -282,13 +391,45 @@
                     </g>
                     <circle class="ring" cx="160" cy="64" r="60.5" />
                   </svg>
+                  <svg class="pen" viewBox="0 0 22 22">
+                    <path
+                      d="M1.5 17.6C3 12.6 5 12 4.9 15.2 4.8 18.6 7 17.6 8 15.2 8.8 13.4 10.2 13.8 9.9 15.8 9.7 17.6 11.4 17.8 13.4 16.6"
+                    />
+                    <path
+                      d="M0 0 1.1-3.7 7-9.6a1.75 1.75 0 0 1 2.5 2.5L3.7-1.1Z"
+                    />
+                  </svg>
+                  <svg class="step app" viewBox="0 0 22 22">
+                    <rect x="2.5" y="3.5" width="17" height="15" rx="2.6" />
+                    <path d="M2.5 8h17" />
+                  </svg>
+                  <svg class="step point" viewBox="0 0 22 22">
+                    <path d="M5 3.5l12.5 7.2-5.7 1.5-2.9 5.3Z" />
+                  </svg>
+                  <svg class="step keys" viewBox="0 0 22 22">
+                    <rect x="1.8" y="5" width="18.4" height="12" rx="2.6" />
+                    <path
+                      d="M5.5 9h.01M9.2 9h.01M12.9 9h.01M16.6 9h.01M7.5 13.2h7"
+                    />
+                  </svg>
+                  <svg class="hears" viewBox="0 0 24 24">
+                    <rect x="9" y="3" width="6" height="12" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                  </svg>
                   <svg class="tick" viewBox="0 0 22 22">
                     <circle cx="11" cy="11" r="9" pathLength="1" />
                     <path d="M7.4 11.3l2.5 2.5 4.8-5" pathLength="1" />
                   </svg>
                 </span>
-                <span class="sbar-state" data-state-word>Thinking</span>
+                <span class="sbar-middle"
+                  ><span class="sbar-state">Thinking</span
+                  ><span class="said"></span><span class="lines"></span
+                ></span>
                 <span class="sbar-stop"><i></i></span>
+                <span class="sbar-home"
+                  ><svg viewBox="0 0 24 24">
+                    <path d="M5 19L19 5M6 5h13v13" /></svg
+                ></span>
               </div>
             </div>
           </div>
@@ -299,61 +440,51 @@
             <button type="button" data-play="0">Open Downloads</button>
             <button type="button" data-play="1">Add to a list</button>
             <button type="button" data-play="2">Export invoices</button>
-            <button type="button" data-play="3">Do the maths</button>
+            <button type="button" data-play="3">Draw a rocket</button>
           </div>
-        </div>
-      </section>
-
-      <section class="watch" aria-label="Demo video">
-        <div class="wrap">
-          <figure class="demo">
-            <div class="frame tilt-in">
-              <video
-                autoplay
-                muted
-                loop
-                playsinline
-                preload="metadata"
-                poster="images/demo-poster.jpg"
-                width="1280"
-                height="720"
-                aria-label="Scend is asked to export overdue invoices as CSV. It filters the list to Overdue, asks before clicking Export CSV, then saves the file and reports three overdue invoices totalling $2,450."
-              >
-                <source src="images/demo.mp4" type="video/mp4" />
-              </video>
-            </div>
-            <figcaption class="reveal">
-              The real app exports overdue invoices, with one approval on the
-              way.
-            </figcaption>
-          </figure>
         </div>
       </section>
 
       <section id="features" aria-labelledby="features-title">
         <div class="wrap">
-          <h2 id="features-title" class="reveal">One bar for every app.</h2>
+          <h2 id="features-title" class="reveal">Features</h2>
           <div class="bento">
             <article class="tile t-voice reveal">
               <div class="viz">
-                <div class="mini-bar listening">
-                  <span class="lv"><i></i><i></i><i></i><i></i></span
-                  ><span>Listening</span><span class="mini-stop"><i></i></span>
+                <div
+                  class="sbar still"
+                  data-state="listening"
+                  aria-hidden="true"
+                >
+                  <div class="sbar-run">
+                    <span class="water"
+                      ><svg class="hears" viewBox="0 0 24 24">
+                        <rect x="9" y="3" width="6" height="12" rx="3" />
+                        <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
+                    ></span>
+                    <span class="sbar-middle"
+                      ><span class="said">Find the photo of the lighthouse</span
+                      ><span class="lines"></span
+                    ></span>
+                    <span class="sbar-stop"><i></i></span>
+                  </div>
                 </div>
                 <div class="keys"><kbd>Ctrl</kbd><kbd>Space</kbd></div>
               </div>
               <h3>Speak or type</h3>
-              <p>From any app, without switching windows.</p>
+              <p>From any app. The bar shows what it hears.</p>
             </article>
 
             <article class="tile t-review reveal">
               <div class="viz">
-                <div class="mini-review">
-                  <div class="rv-head"><i></i>Waiting for you<b></b></div>
+                <div class="review still" aria-hidden="true">
+                  <div class="rv-row"><i></i>Waiting for you<b></b></div>
                   <small>Scend wants to</small>
                   <strong>Click “Send”</strong>
+                  <small>Looks like it sends something</small>
                   <div class="rv-foot">
-                    <span class="rv-deny">Deny</span
+                    <small>Ctrl Shift Enter</small
+                    ><span class="rv-deny">Deny</span
                     ><span class="rv-allow">Allow once</span>
                   </div>
                 </div>
@@ -376,7 +507,7 @@
                 </div>
               </div>
               <h3>Show numbers, click 2</h3>
-              <p>Label what’s on screen, then pick by number.</p>
+              <p>Pick anything on screen by its number.</p>
             </article>
 
             <article class="tile t-models reveal">
@@ -386,17 +517,15 @@
                   <li>Ollama</li>
                   <li>OpenRouter</li>
                   <li>Gemini Live</li>
-                  <li>OpenAI Realtime</li>
                   <li>ChatGPT via Codex</li>
                   <li>DeepSeek</li>
-                  <li>Whisper</li>
-                  <li>Vercel AI Gateway</li>
+                  <li>Parakeet</li>
                 </ul>
               </div>
-              <h3>Your model, or none</h3>
+              <h3>Models</h3>
               <p>
-                Exact commands run offline. Connect a local or hosted model for
-                voice and questions.
+                Exact commands run offline. Add a local or hosted model for the
+                rest.
                 <a
                   href="https://github.com/singhh-piyush/scend/blob/main/docs/local.md"
                   >Local setup</a
@@ -436,12 +565,7 @@
               </div>
               <h3>Open source</h3>
               <p>
-                Read it, build it, run the
-                <a
-                  href="https://github.com/singhh-piyush/scend/blob/main/docs/benchmarks/desktop-bench.md"
-                  >desktop bench</a
-                >
-                on your PC. Coding agents can plug in through the
+                Coding agents can use Scend through its
                 <a
                   href="https://github.com/singhh-piyush/scend/blob/main/docs/mcp.md"
                   >MCP server</a
@@ -452,20 +576,87 @@
         </div>
       </section>
 
+      <section id="drawing" aria-labelledby="drawing-title">
+        <div class="wrap">
+          <h2 id="drawing-title" class="reveal">Drawing</h2>
+          <p class="sub reveal">
+            Ask for a picture or a diagram. Scend draws it on your screen.
+          </p>
+          <div class="drawn">
+            <figure class="reveal">
+              <img
+                src="images/drawn-rocket.webp"
+                alt="A red and white rocket flying past three planets and some stars"
+                width="1180"
+                height="830"
+                loading="lazy"
+              />
+              <figcaption>Rocket, drawn by GPT-6.1 Terra</figcaption>
+            </figure>
+            <figure class="reveal">
+              <img
+                src="images/drawn-plant-cell.webp"
+                alt="A plant cell with its nucleus, nucleolus, cell wall, membrane, mitochondrion, chloroplast, vacuole and cytoplasm labelled"
+                width="1180"
+                height="830"
+                loading="lazy"
+              />
+              <figcaption>Plant cell, drawn by GPT-6.1 Terra</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="new" aria-labelledby="new-title">
+        <div class="wrap">
+          <h2 id="new-title" class="reveal">New in 0.2.0</h2>
+          <ul class="news reveal">
+            <li>
+              <h3>Reads answers aloud</h3>
+              <p>A natural voice that runs on your PC. English only.</p>
+              <div class="hear" role="group" aria-label="Hear a voice">
+                <button type="button" data-audio="everly">Everly</button
+                ><button type="button" data-audio="preston">Preston</button>
+              </div>
+            </li>
+            <li>
+              <h3>Autopilot</h3>
+              <p>
+                Does the whole task, and only asks before terminal commands.
+              </p>
+            </li>
+            <li>
+              <h3>Points things out</h3>
+              <p>Ask where something is and Scend marks it on your screen.</p>
+            </li>
+            <li>
+              <h3>All your screens</h3>
+              <p>Works on every screen, or only the one you choose.</p>
+            </li>
+          </ul>
+          <p class="note reveal">
+            <a
+              href="https://github.com/singhh-piyush/scend/blob/main/CHANGELOG.md"
+              >All changes</a
+            >
+          </p>
+        </div>
+      </section>
+
       <section id="privacy" aria-labelledby="privacy-title">
         <div class="wrap">
-          <h2 id="privacy-title" class="reveal">You choose what leaves.</h2>
+          <h2 id="privacy-title" class="reveal">Privacy</h2>
           <div class="lanes reveal">
             <div class="lane">
               <h3>Stays on your PC</h3>
               <ul class="chips">
                 <li>Built-in commands</li>
-                <li>Local Whisper speech</li>
+                <li>Local speech recognition</li>
                 <li>Settings and workflows</li>
                 <li>Encrypted API keys</li>
               </ul>
             </div>
-            <div class="lane-line" aria-hidden="true"><i></i></div>
+            <div class="lane-line" aria-hidden="true"></div>
             <div class="lane">
               <h3>Goes to a hosted model, if you connect one</h3>
               <ul class="chips">
@@ -544,10 +735,10 @@
             <a href="https://github.com/singhh-piyush/scend#download"
               >check its hash</a
             >
-            against <code>SHA256SUMS</code> first. KDE Plasma on Wayland is
+            against <code>SHA256SUMS</code> first. Windows only for now,
             <a
               href="https://github.com/singhh-piyush/scend/blob/main/docs/linux.md"
-              >in development</a
+              >Linux on hold</a
             >.
           </p>
           <details class="src">
@@ -562,8 +753,7 @@ npm run driver
 npm start</code></pre>
             <p>
               Known issues: <b>Show Scend in recordings</b> doesn’t fully work
-              in OBS, and Scend’s windows can disappear while the agent drags an
-              item.
+              in OBS.
             </p>
           </details>
         </div>
