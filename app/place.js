@@ -20,6 +20,11 @@
     r.y >= MARGIN &&
     r.x + r.width <= screen.width - MARGIN &&
     r.y + r.height <= screen.height - MARGIN;
+  const onScreen = (r, screen) =>
+    r.x >= 0 &&
+    r.y >= 0 &&
+    r.x + r.width <= screen.width &&
+    r.y + r.height <= screen.height;
   const clamp = (r, screen) => ({
     ...r,
     x: Math.max(MARGIN, Math.min(r.x, screen.width - r.width - MARGIN)),
@@ -72,7 +77,8 @@
   function room(rect, obstacles, screen, least = 0.5) {
     const near = obstacles.filter(Boolean);
     const clear = (r, gap) => !near.some((o) => overlap(r, o, gap));
-    if (clear(rect, 0)) return { ...rect, k: 1, free: true };
+    if (clear(rect, 0) && onScreen(rect, screen))
+      return { ...rect, k: 1, free: true };
     let r;
     for (const k of [1, 0.85, 0.7, 0.6, 0.5, least]) {
       if (k < least) continue;
@@ -106,11 +112,17 @@
       t.height <= s.height * 1.25 &&
       Math.abs(t.x + t.width / 2 - s.x - s.width / 2) <= s.width / 2 &&
       Math.abs(t.y + t.height / 2 - s.y - s.height / 2) <= s.height / 2;
+    // Words across the edge of a shape about their size are hard to read. A
+    // much larger one is what the picture stands on.
+    const halfOn = (t, s) => {
+      const part = shared(t, s) / (size(t) || 1);
+      return size(s) < 12 * size(t) && part > 0.1 && part < 0.9;
+    };
     // A thin shape is a line under the words, not something they hide.
     const hides = (t, s) =>
       !holds(s, t) &&
       s.height > t.height * 0.4 &&
-      shared(t, s) > size(s) * 0.25;
+      (shared(t, s) > size(s) * 0.25 || halfOn(t, s));
     const out = texts.slice();
     const settled = [];
     const order = texts.map((t, i) => ({ t, i, over: false }));
@@ -157,6 +169,30 @@
       settled.push(out[i]);
     }
     return out;
+  }
+
+  // Letters drawn as a part of a shape, such as an X in a cell, moved so that
+  // they don't stick out of the smallest shape they are mostly on.
+  function within(box, shapes) {
+    const size = (b) => b.width * b.height;
+    const home = shapes
+      .filter(
+        (s) =>
+          shared(box, s) > size(box) / 2 &&
+          box.width <= s.width * 0.76 &&
+          box.height <= s.height * 0.9,
+      )
+      .sort((a, b) => size(a) - size(b))[0];
+    if (!home) return box;
+    // Round shapes are narrower than their box above and below the middle.
+    const dx = home.width * 0.12,
+      dy = home.height * 0.05;
+    const hold = (v, from, to) => Math.max(from, Math.min(v, to));
+    return {
+      ...box,
+      x: hold(box.x, home.x + dx, home.x + home.width - dx - box.width),
+      y: hold(box.y, home.y + dy, home.y + home.height - dy - box.height),
+    };
   }
 
   const SIDES = ["right", "left", "below", "above"];
@@ -299,12 +335,15 @@
     MARGIN,
     GAP,
     overlap,
+    shared,
     inside,
+    onScreen,
     clamp,
     distance,
     nearestFree,
     room,
     apart,
+    within,
     beside,
     edgeToward,
   };

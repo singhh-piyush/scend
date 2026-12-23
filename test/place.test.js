@@ -6,6 +6,7 @@ const {
   edgeToward,
   room,
   apart,
+  within,
   overlap,
   MARGIN,
   GAP,
@@ -270,4 +271,31 @@ test("a label without an arrow lines up with its own target", () => {
   });
   assert.equal(spot.x + spot.width, field.x + field.width);
   assert.equal(spot.y, field.y + field.height + 10);
+});
+
+test("letters that stand for a part of a shape stay inside it", () => {
+  const cell = { x: 100, y: 100, width: 250, height: 120 };
+  const x = { x: 95, y: 130, width: 120, height: 50 };
+  assert.deepEqual(within(x, [cell]), { ...x, x: 130 });
+  const middle = { ...x, x: 165 };
+  assert.deepEqual(within(middle, [cell]), middle);
+  // Beside it, or too wide for it: left alone.
+  const beside = { ...x, x: 20 };
+  assert.equal(within(beside, [cell]), beside);
+  const wide = { ...x, width: 240 };
+  assert.equal(within(wide, [cell]), wide);
+});
+
+test("words across the edge of a shape go beside it, words on a backdrop stay", () => {
+  const cell = { x: 100, y: 100, width: 250, height: 120 };
+  const words = { text: "Prophase", x: 320, y: 150, width: 240, height: 20 };
+  const [moved] = apart([words], [cell]);
+  assert.ok(moved.x >= 350 && moved.y === words.y);
+  const backdrop = { x: 0, y: 0, width: 400, height: 600 };
+  assert.equal(apart([words], [backdrop])[0], words);
+});
+
+test("a picture that runs off the screen is moved onto it", () => {
+  const spot = room({ x: 500, y: 100, width: 500, height: 300 }, [], screen);
+  assert.ok(spot.x + spot.width <= screen.width && spot.free);
 });

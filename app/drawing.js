@@ -618,6 +618,7 @@ class Drawing {
         here ? this.desktop.grid() : null,
         this.toModel(rect),
         part,
+        part && this.marks.marks.get(part),
       ),
     };
     if (m.points)

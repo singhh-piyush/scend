@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
+const os = require("node:os");
+const fs = require("node:fs");
 const {
   Annotations,
   asksToClear,
@@ -353,4 +356,94 @@ test("Scend points in blue unless the mark means something else", () => {
   assert.equal(paint({ ...arrow, color: "red" }, null, at).ink, ink("red"));
   // On a picture Scend drew, the name of a part keeps the plain ink.
   assert.notEqual(paint(arrow, null, at, "house").ink, ink("blue"));
+});
+
+test("a line gets an edge only where the screen would hide it, never a pale one", () => {
+  const screen = (...luma) => ({ width: luma.length, height: 1, luma });
+  const at = { x: 0, y: 0, w: 1000, h: 1000 };
+  const [light, dark] = [ink("accent", "light"), ink("accent", "dark")];
+  const arrow = { kind: "arrow" };
+  for (const luma of [250, 15])
+    assert.equal(paint(arrow, screen(luma), at).edge, null);
+  assert.equal(paint(arrow, screen(125), at).edge, dark);
+  assert.equal(paint(arrow, null, at).edge, dark);
+  // A flowchart over a grey and dark wallpaper is white, without an edge.
+  const flow = (...luma) =>
+    paint({ kind: "diagram", nodes: [{}] }, screen(...luma), at);
+  assert.deepEqual(
+    [flow(145, 140, 15).ink, flow(145, 140, 15).edge],
+    [light, null],
+  );
+  // Over white and dark no colour does without one.
+  const both = flow(250, 240, 15);
+  assert.deepEqual([both.ink, both.edge], [light, dark]);
+  // On a picture: a black arrow into something black.
+  const picture = {
+    place: at,
+    strokes: [{ shape: "ellipse", x: 50, y: 50, rx: 9, ry: 9, fill: "black" }],
+  };
+  const into = (x) =>
+    paint(arrow, screen(250), { x, y: 500, w: 0, h: 0 }, "cell", picture).edge;
+  assert.equal(into(500), light);
+  assert.equal(into(100), null);
+});
+
+test("SCEND_DRAWINGS keeps a drawing as the model sent it", (t) => {
+  const file = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), "drawings-")),
+    "kept.jsonl",
+  );
+  process.env.SCEND_DRAWINGS = file;
+  t.after(() => {
+    delete process.env.SCEND_DRAWINGS;
+    fs.rmSync(path.dirname(file), { recursive: true, force: true });
+  });
+  const marks = [
+    { kind: "sketch", strokes: [{ shape: "text", text: "X X", x: 1, y: 2 }] },
+  ];
+  const step = { action: "annotate", marks: structuredClone(marks) };
+  check(step);
+  check(step);
+  const lines = fs.readFileSync(file, "utf8").trim().split("\n");
+  assert.deepEqual(
+    lines.map((l) => JSON.parse(l)),
+    [marks],
+  );
+});
+
+test("a drawing is taken with what models get slightly wrong", () => {
+  const [flow] = checked([
+    {
+      kind: "diagram",
+      title: "Mitosis: one cell becomes two",
+      nodes: [
+        { id: "a", text: "Prophase\n" + "Chromatin condenses. ".repeat(5) },
+        { id: "b", text: "word ".repeat(100), color: "teal" },
+      ],
+    },
+  ]);
+  // A heading is shown, long steps are whole, and a cut ends at a word.
+  assert.equal(flow.label, "Mitosis: one cell becomes two");
+  assert.equal(flow.side, "above");
+  assert.match(flow.nodes[0].text, /^Prophase\n.*condenses\.$/);
+  assert.ok(flow.nodes[1].text.length <= MAX.step);
+  assert.match(flow.nodes[1].text, /word…$/);
+  // A fine line is drawn as fine as it goes.
+  const [cell] = checked([
+    {
+      kind: "sketch",
+      strokes: [
+        {
+          shape: "line",
+          points: [
+            [0, 0],
+            [9, 9],
+          ],
+          width: 0.3,
+          color: "grey",
+        },
+      ],
+    },
+  ]);
+  assert.equal(cell.strokes[0].width, 0.5);
 });

@@ -14,10 +14,12 @@ const COLORS = [
   "white",
   "black",
 ];
+// Also taken, though not offered: models use these names anyway.
+const MORE = ["teal", "cyan", "pink", "brown", "gray", "grey"];
 function color(value) {
   if (value == null || value === "") return undefined;
   const name = String(value).trim().toLowerCase();
-  if (COLORS.includes(name)) return name;
+  if (COLORS.includes(name) || MORE.includes(name)) return name;
   const hex = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/.exec(name)?.[1];
   if (!hex)
     throw Error(
@@ -48,10 +50,31 @@ function ink(name, shade) {
 }
 // What goes on or around a colour: light where that is easy to read.
 const against = (hex) => (contrast(hex, LIGHT) >= 2.9 ? LIGHT : DARK);
+// The outline a line needs where it would be lost: solid, dark around any
+// colour that isn't dark itself. null when it stands out from everything in
+// `behind` (colours), which is most of the time. Nothing known: outlined.
+function outline(hex, behind) {
+  if (behind?.length && behind.every((b) => contrast(hex, b) >= 2)) return null;
+  return contrast(hex, DARK) >= 2 ? DARK : LIGHT;
+}
+// Two colours so close that a line of one is lost on the other.
+const alike = (a, b) => {
+  const [x, y] = [rgb(a), rgb(b)];
+  return Math.hypot(...x.map((v, i) => v - y[i])) < 60;
+};
 // Coloured text keeps the tone of its box unless it would be hard to read.
 function textTone(hex, shade) {
   if (contrast(hex, shadeOf(shade)) >= 3) return shade;
   return against(hex) === DARK ? "dark" : "light";
 }
 
-module.exports = { COLORS, color, ink, against, contrast, textTone };
+module.exports = {
+  COLORS,
+  color,
+  ink,
+  against,
+  contrast,
+  outline,
+  alike,
+  textTone,
+};
