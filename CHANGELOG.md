@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- Closing a window in the middle of a task, such as "close Chrome, then open Word and write a short essay", no longer pauses it with "Switch to the right window". When a window closes or is minimized, Windows often gives the keyboard focus to Scend's bar, because the bar stays on top. Scend took that for you switching to it. It now puts the next app in front, or the desktop, and looks at the screen again before it goes on. If you clicked on Scend or opened it yourself, it keeps the focus and the task waits as before. Windows only.
 - Large drawings are readable. Words in a drawing are 12 to 32 pixels high, stay on the screen and stay over or beside their part. Where they have little room they get smaller together or go on more lines, and the drawing gets larger if the screen has space. Before, words grew with the drawing, ran off the screen or were scattered. Letters used as a part of a picture stay inside their shape, and outlines stay fine.
 - Flowcharts show all of a long step, up to 200 characters, and keep its heading on its own line. Text cut at 80 characters lost its end. A title on a drawing or flowchart is shown above it.
 - Arrows and other marks no longer have a blurry pale outline. They have none where they stand out from the screen, and a crisp one, nearly always dark, where they would be hard to see.

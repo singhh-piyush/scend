@@ -178,6 +178,7 @@ const {
   shortcutName,
 } = require("./controls/scope");
 const front = require("./controls/front");
+const { HandBack } = require("./hand-back");
 const targets = require("./controls/target");
 const { mayContinue } = require("./controls/new-window");
 const { launched } = require("./controls/early-launch");
@@ -270,9 +271,35 @@ const desktop = require("./desktop-window").desktopWindow(() =>
 // The normal app can gain focus independently of the bar. A task
 // must pause before dispatching input into Home or a settings field.
 function pauseReason(...args) {
-  return desktop.focused()
+  return homeInFront()
     ? "Paused · Switch to the right window and try again."
     : inputPauseReason(...args);
+}
+// Electron's flag can stay set after Home has lost the foreground, as the
+// bar's can (barFocused in input-guard.js).
+function homeInFront() {
+  if (!desktop.focused()) return false;
+  const active = desktop.handle() && driver.active?.();
+  return !active || active === desktop.handle();
+}
+// Windows only (hand-back.js).
+const handBack =
+  process.platform === "win32"
+    ? new HandBack({
+        driver,
+        scend: (handle) =>
+          handle === desktop.handle() ||
+          (!!bar &&
+            !bar.isDestroyed() &&
+            handle === bar.getNativeWindowHandle().readBigUInt64LE()),
+        last: () => previous,
+      })
+    : null;
+// For a task that is about to look at the screen or wait for the model. Not
+// for one that is about to send an input: that one was meant for the window
+// that closed, so it needs a new look first.
+function leaveScend() {
+  if (!targetWindow && !reviewing()) handBack?.give();
 }
 function setupHandler(name, fn) {
   if (!waylandOnly)
@@ -1869,6 +1896,7 @@ function settleDrag() {
 function openDesktop(view = "resume") {
   if (waylandOnly || mcpMode) return show();
   if (reviewing()) return;
+  handBack?.chosen();
   desktop.open(view);
 }
 function isScendWindow(handle) {
@@ -1903,6 +1931,7 @@ async function show() {
     pill = null;
     position();
   }
+  handBack?.chosen();
   bar.show();
   bar.focus();
   ui("focus");
@@ -2091,11 +2120,12 @@ async function release(forVoice = false, needsTarget = true, workflow = false) {
   if (process.platform === "win32") {
     // The window in front before the bar opened may have closed since.
     // Then any window but Scend's own can take the input.
-    const target = previous && !driver.gone?.(previous) ? previous : undefined,
+    const target = previous && !driver.gone(previous) ? previous : undefined,
       token = epoch;
     releaseBar(bar, driver, target);
     await delay(70);
     if (token !== epoch || bar.isDestroyed()) return;
+    if (!target && (barFocused(bar, driver) || homeInFront())) handBack.next();
     // The workflow guard permits labels while focused and refuses mixed input.
     const focused = barFocused(bar, driver);
     if (workflow && focused) return;
@@ -2512,8 +2542,10 @@ function arm() {
       }
       // Any mode: moving the mouse while the model decides pauses the task
       // (Settings: "How much you can move the mouse before Scend pauses.").
-      const reason = pauseReason(moved(current), driver, bar, true);
-      if (reason && goal && bar.isFocused() && !reviewing()) {
+      const shifted = moved(current);
+      if (!shifted) leaveScend();
+      const reason = pauseReason(shifted, driver, bar, true);
+      if (reason && goal && barFocused(bar, driver) && !reviewing()) {
         // The user can explicitly revise a request from the command bar.
         // No desktop action can pass check() while the bar owns focus.
         return;
@@ -3560,6 +3592,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
       sample: cursor,
       active: driver.active && (() => driver.active()),
       check() {
+        leaveScend();
         const reason = pauseReason(false, driver, bar, true);
         if (reason) throw new InputPause(reason);
       },
@@ -3754,6 +3787,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (!QUIET.has(s.action) && !nativeRead) {
         drawing.acting(scrolls(s));
         typedLine = null;
+        handBack?.sent();
       }
       batch.inputs.push(s);
       journal.dispatch(entry);
@@ -4531,6 +4565,7 @@ function connect() {
       const token = epoch;
       if (token !== epoch || reviewing()) return "";
       const count = reviewCount();
+      if (background !== true && journal.active) leaveScend();
       // A picture for the next step shows where the work is. The live stream
       // follows only between tasks: during one, the model's positions belong
       // to the screen it saw last.
@@ -5226,6 +5261,7 @@ async function submit(event, input) {
   clearTimeout(idleTimer);
   const token = epoch;
   busy = true;
+  handBack?.submitted();
   // Describe a known local action before showing the task, so a fast
   // label command goes directly from input to Drawing.
   if (step) ui("progress", { action: step.action, index: 1 });
@@ -5677,6 +5713,7 @@ else
     if (process.platform === "win32") {
       const self = bar.getNativeWindowHandle().readBigUInt64LE();
       const remember = () => {
+        handBack.look();
         const active = driver.active();
         if (
           active &&
@@ -5688,10 +5725,18 @@ else
       };
       // WM_MOUSEACTIVATE arrives before the bar takes focus. Sampling alone
       // can miss the app the user just selected between two timer ticks.
-      bar.hookWindowMessage(0x0021, remember);
+      bar.hookWindowMessage(0x0021, () => {
+        remember();
+        handBack.chosen();
+      });
+      desktop.onClick(() => handBack.chosen());
       remember();
-      stopActiveWatch = watchActiveWindow(bar, remember, undefined, () =>
-        barFocused(bar, driver),
+      // Also while the bar is in front, for handBack.look().
+      stopActiveWatch = watchActiveWindow(
+        bar,
+        remember,
+        undefined,
+        () => false,
       );
     }
     // While a task runs, the shortcut stops it and brings the bar back.
