@@ -170,3 +170,20 @@ test("Notepad gets its keys one by one, and an empty one the whole text at once"
   assert.equal(parts.map((p) => p.text).join(""), text);
   assert(parts.every((p) => p.delay_ms > 0 && p.pid === 42 && !p.scope));
 });
+
+test("Shift+Delete in File Explorer isn't sent, and the model hears why", () => {
+  const { forGoodNote } = require("../app/typing");
+  const explorer = { app: { id: "explorer.exe" } };
+  assert.match(
+    forGoodNote("shift+delete", explorer, "win32"),
+    /^Nothing ran: .* exactly this one item by its full path/,
+  );
+  assert.ok(forGoodNote("Shift + Del", explorer, "win32"));
+  assert.equal(forGoodNote("delete", explorer, "win32"), "");
+  assert.equal(
+    forGoodNote("shift+delete", { app: { id: "notepad" } }, "win32"),
+    "",
+  );
+  assert.equal(forGoodNote("shift+delete", null, "win32"), "");
+  assert.equal(forGoodNote("shift+delete", explorer, "linux"), "");
+});

@@ -137,7 +137,18 @@ function elsewhere(typed, shown) {
 const elsewhereNote =
   "The browser is not at the address that was typed: it may have opened a page visited before, or the site redirected. Check that this is the page the user asked for. If not, open the right one, with https:// in front of the address.";
 
+// File Explorer reads Shift after the driver has let go of it, so Shift+Delete
+// does nothing there. Without this the model tries other keys first. A terminal
+// command does it, and always asks the person.
+const forGoodNote = (keys, win, platform = process.platform) =>
+  platform === "win32" &&
+  /^shift\+del(?:ete)?$/i.test(String(keys).replace(/\s+/g, "")) &&
+  /^explorer(?:\.exe)?$/i.test(win?.app?.id ?? "")
+    ? "Nothing ran: File Explorer ignores Shift+Delete from Scend. To delete this for good, open PowerShell and remove exactly this one item by its full path; Scend asks the user before the command runs. If the Recycle Bin is good enough for the request, press delete instead."
+    : "";
+
 module.exports = {
+  forGoodNote,
   paced,
   pieces,
   line,
