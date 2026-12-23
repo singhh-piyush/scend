@@ -59,11 +59,11 @@ Windows only for now, Linux on hold. The [Linux notes](docs/linux.md) say what w
 
 - **Control apps.** Open Notepad, switch windows, press a shortcut or take a screenshot. [Built-in commands](docs/commands.md)
 - **Point and draw.** Ask `where is the export button?`, `circle the export button` or `draw a rocket on my screen`. You can also ask for a flowchart or a mock-up. Drawings sit on top of your apps and never change your files. They stay until you close them with their X or ask Scend to clear them. Labels on an app go once Scend scrolls or works on your next request. The local connections can't draw yet.
-- **Use all your screens.** Scend works on every screen, one at a time, and can look at another when the task needs it. To keep it to one, use **Settings → Control → More → Work area**.
+- **Use all your screens.** Scend works on every screen, one at a time, and can look at another when the task needs it. A hosted model can receive pictures of any of them. To keep it to one, use **Settings → Control → More → Work area**.
 - **Talk and listen.** Speech recognition can run on your computer with **Parakeet** (25 European languages) or **Whisper** (about 100). Both downloads need Windows x64. **Phonon** reads English answers in a natural voice, also on your computer. Download them in **Settings → Voice**. [Compare the speech models](docs/local.md#add-voice-with-whisper)
 - **Pick a target.** Type `show numbers`, then `click 2`. Check the highlighted control before choosing **Allow once**. Autopilot clicks it without asking.
 - **Choose when it asks.** In **Settings → Control**, choose **Ask for everything**, **Ask for risky actions** (default) or, on Windows, **Autopilot**. Terminal commands and requests from other apps over MCP ask at every level. Scend blocks agent input while an approval card is open. [Approval rules](SECURITY.md)
-- **Autopilot.** Scend does the whole task without approval cards or questions. Before a step it recognizes as paying, sending, deleting, installing or allowing something, it counts down for 4 seconds. Esc, **Stop** or moving the mouse prevents the step. Otherwise it goes ahead. It can't recognize a button without a readable name, so use Autopilot only where a mistake would be acceptable.
+- **Autopilot.** Scend does the whole task without approval cards or questions. Before a step it recognizes as paying, sending, submitting a form, deleting, installing or allowing something, or turning the computer off, it counts down for 4 seconds. Esc, **Stop** or moving the mouse prevents the step. Otherwise it goes ahead. It can't recognize a button without a readable name, so use Autopilot only where a mistake would be acceptable.
 - **Preview a task.** Turn on **Simulate actions** in **Settings → App → More** to see the first proposed steps before Scend acts.
 - **Repeat a task.** Save a [workflow](docs/commands.md#save-and-replay-a-workflow) and supply new values when you run it again.
 - **Connect a coding agent.** The local [MCP server](docs/mcp.md) asks before each screen observation and desktop action.
@@ -117,6 +117,8 @@ Exact built-in commands run locally. A hosted model can receive your request, sc
 
 - **Show Scend in recordings** does not fully work in OBS.
 - Long drawings in Paint can stop early or lose a stroke.
+- Longer text typed into the newest Windows 11 Notepad can come out garbled.
+- Long tasks can stop too early, take very long, or end as "Not done" although they are finished.
 
 The [known failures](docs/failures/) describe real tasks that went wrong, what caused them and what is still open.
 
