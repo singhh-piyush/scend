@@ -132,8 +132,8 @@ function strokeShows(a, b, step, display) {
   return points > 0 && drawn >= points * DRAWN;
 }
 
-// More of a whole screenshot changed than the arrow, its glow and its click
-// ring can cover where they were and where they are now: a menu or a dialog
+// More of a whole screenshot changed than the arrow and its click ring can
+// cover where they were and where they are now: a menu or a dialog
 // away from the target, so the click did something.
 const ARROW = 6000;
 const changedElsewhere = (first, second) => differs(first, second, ARROW);

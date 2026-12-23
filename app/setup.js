@@ -1611,7 +1611,7 @@ $("showCursor").onchange = async () => {
     toggle.disabled = false;
   }
 };
-// The glow colour: a named one, none, or the person's own from the picker.
+// The arrow's colour: a named one or the person's own from the picker.
 function showAccent() {
   const accent = prefs.cursorAccent;
   const named = [...$("accent").options].some((o) => o.value === accent);
