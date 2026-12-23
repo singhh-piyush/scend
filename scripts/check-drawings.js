@@ -623,6 +623,7 @@ async function run() {
   report("layouts remove after fade", kept === 0, kept + " elements remain");
   await labelled(wc, page, send);
   await crowded(wc, page);
+  await oversized(wc, page);
   win.destroy();
 }
 
@@ -869,6 +870,79 @@ async function crowded(wc, page) {
   );
   fs.writeFileSync(
     path.join(output, "crowded-" + scale + "x.png"),
+    (await wc.capturePage(undefined, { stayHidden: true })).toPNG({
+      scaleFactor: scale,
+    }),
+  );
+  drawing.clear();
+  await page(settle);
+  stop();
+}
+
+// "Add some images to help me understand it": a large sketch near the right
+// edge, with no sizes or widths, and words whose x is their start.
+async function oversized(wc, page) {
+  const { drawing, stop } = surface(wc);
+  const cell = { shape: "ellipse", x: 5, w: 36, h: 17, color: "white" };
+  const names = [
+    "Prophase: DNA condenses",
+    "Metaphase: chromosomes line up at the equator",
+    "Anaphase: pulled apart to the poles",
+  ];
+  await drawing.apply({
+    action: "annotate",
+    marks: [
+      {
+        kind: "sketch",
+        id: "stages",
+        target: { x: 560, y: 100, w: 420, h: 800 },
+        strokes: [
+          { shape: "text", text: "Mitosis, pictured", x: 5, y: 3 },
+          ...names.flatMap((text, i) => [
+            { ...cell, y: 10 + i * 24, fill: "#dceeff" },
+            { shape: "text", text: "X  X", x: 12, y: 18 + i * 24 },
+            { shape: "text", text, x: 45, y: 18 + i * 24 },
+          ]),
+        ],
+      },
+    ],
+  });
+  await page(settle);
+  const bad = await page(() => {
+    const found = [];
+    const cells = [...document.querySelectorAll("#marks path[fill^='#']")].map(
+      (el) => el.getBoundingClientRect(),
+    );
+    const words = [...document.querySelectorAll("#marks text")];
+    if (cells.length !== 3 || words.length !== 7) found.push("parts missing");
+    for (const el of words) {
+      const r = el.getBoundingClientRect();
+      const size = parseFloat(el.getAttribute("font-size"));
+      const name = el.textContent;
+      if (
+        r.left < 0 ||
+        r.top < 0 ||
+        r.right > innerWidth ||
+        r.bottom > innerHeight
+      )
+        found.push(name + " outside");
+      const letters = name.startsWith("X");
+      if (!letters && (size < 12 || size > 32)) found.push(name + " " + size);
+      const on = cells.some(
+        (c) =>
+          r.left < c.right &&
+          r.right > c.left &&
+          r.top < c.bottom &&
+          r.bottom > c.top,
+      );
+      const within = cells.some((c) => r.left >= c.left && r.right <= c.right);
+      if (letters ? !within : on) found.push(name + " misplaced");
+    }
+    return found;
+  });
+  report("a large sketch is readable", !bad.length, bad.join(", "));
+  fs.writeFileSync(
+    path.join(output, "large-" + scale + "x.png"),
     (await wc.capturePage(undefined, { stayHidden: true })).toPNG({
       scaleFactor: scale,
     }),

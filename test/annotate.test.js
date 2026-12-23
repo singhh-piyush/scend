@@ -354,3 +354,33 @@ test("Scend points in blue unless the mark means something else", () => {
   // On a picture Scend drew, the name of a part keeps the plain ink.
   assert.notEqual(paint(arrow, null, at, "house").ink, ink("blue"));
 });
+
+test("a line gets an edge only where the screen would hide it, never a pale one", () => {
+  const screen = (...luma) => ({ width: luma.length, height: 1, luma });
+  const at = { x: 0, y: 0, w: 1000, h: 1000 };
+  const [light, dark] = [ink("accent", "light"), ink("accent", "dark")];
+  const arrow = { kind: "arrow" };
+  for (const luma of [250, 15])
+    assert.equal(paint(arrow, screen(luma), at).edge, null);
+  assert.equal(paint(arrow, screen(125), at).edge, dark);
+  assert.equal(paint(arrow, null, at).edge, dark);
+  // A flowchart over a grey and dark wallpaper is white, without an edge.
+  const flow = (...luma) =>
+    paint({ kind: "diagram", nodes: [{}] }, screen(...luma), at);
+  assert.deepEqual(
+    [flow(145, 140, 15).ink, flow(145, 140, 15).edge],
+    [light, null],
+  );
+  // Over white and dark no colour does without one.
+  const both = flow(250, 240, 15);
+  assert.deepEqual([both.ink, both.edge], [light, dark]);
+  // On a picture: a black arrow into something black.
+  const picture = {
+    place: at,
+    strokes: [{ shape: "ellipse", x: 50, y: 50, rx: 9, ry: 9, fill: "black" }],
+  };
+  const into = (x) =>
+    paint(arrow, screen(250), { x, y: 500, w: 0, h: 0 }, "cell", picture).edge;
+  assert.equal(into(500), light);
+  assert.equal(into(100), null);
+});

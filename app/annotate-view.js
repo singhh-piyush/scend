@@ -25,14 +25,9 @@
     parent?.append(el);
     return el;
   }
-  // One stroke: its edge in the opposite tone, then the colour. It is drawn
-  // from start to end over `ms`. `clear` widens the edge, so a thin line
-  // stays readable over text.
-  function stroke(
-    group,
-    d,
-    { color, edge, width, fill, clear, delay = 0, ms = 400 },
-  ) {
+  // One stroke: its edge if it needs one (app/ink.js), then the colour. It is
+  // drawn from start to end over `ms`.
+  function stroke(group, d, { color, edge, width, fill, delay = 0, ms = 400 }) {
     const anims = [];
     if (fill) {
       const el = element("path", { d, fill, stroke: "none" }, group);
@@ -46,7 +41,7 @@
         );
     }
     for (const [paint, extra] of [
-      [edge, clear ? 6 : 3],
+      [edge, 3],
       [color, 0],
     ]) {
       if (!paint) continue;
@@ -59,7 +54,6 @@
           "stroke-width": width + extra,
           "stroke-linecap": "round",
           "stroke-linejoin": "round",
-          ...(extra && { "stroke-opacity": clear ? 0.9 : 0.55 }),
         },
         group,
       );
@@ -83,61 +77,125 @@
     return anims;
   }
 
-  // One line of words in a picture, made smaller when it has no room.
+  // The font of #marks text (narrate.css). The page itself has another one.
+  const fontFamily = () =>
+    getComputedStyle(document.documentElement).getPropertyValue("--font-sans");
+  const pencil = document.createElement("canvas").getContext("2d");
+  function measure(text, size) {
+    pencil.font = `600 100px ${fontFamily()}`;
+    return (pencil.measureText(text).width * size) / 100;
+  }
+  // Words in a picture. s.x is their middle, or their start with s.left.
   function lettering(group, s, delay) {
+    const lines = s.lines || [s.text];
     const el = element(
       "text",
       {
-        x: s.x,
-        y: s.y,
         fill: s.words || s.color,
         "font-size": s.size,
         "text-anchor": s.left ? "start" : "middle",
         "dominant-baseline": "central",
+        // On the bare screen words may need an edge, like lines.
+        ...(!s.under &&
+          s.edge && {
+            stroke: s.edge,
+            "stroke-width": 3,
+            "stroke-linejoin": "round",
+            "paint-order": "stroke",
+          }),
       },
       group,
     );
-    el.textContent = s.text;
-    const wide = el.getComputedTextLength();
-    if (s.room > 0 && wide > s.room)
-      el.setAttribute("font-size", (s.size * s.room) / wide);
+    lines.forEach((line, i) => {
+      const span = element(
+        "tspan",
+        { x: s.x, y: s.y + (i - (lines.length - 1) / 2) * s.size * 1.2 },
+        el,
+      );
+      span.textContent = line;
+    });
     return fade(el, delay);
   }
   // The strokes of a picture, with its loose words clear of each other and of
   // the shapes, and the area all of it takes.
   function tidy(group, m, frame) {
     const list = shapes.sketch(m.paint.strokes, frame, m.aspect);
+    const drawn = list.map((s) => s.box).filter(Boolean);
     const loose = list.filter((s) => !s.d);
-    const boxes = loose.map((s) => {
-      const el = element("text", { "font-size": s.size }, group);
-      el.textContent = s.text;
-      let width = el.getComputedTextLength();
-      el.remove();
-      let height = s.size;
-      if (s.room > 0 && width > s.room) {
-        height *= s.room / width;
-        width = s.room;
+    // Words and letters that stand for a thing are each read their own way.
+    for (const says of [true, false]) {
+      const free = loose.filter(
+        (s) => !s.align && shapes.wordy(s.text) === says,
+      );
+      const read = free.map((s) => ({
+        x: s.x,
+        y: s.y,
+        width: measure(s.text, s.size),
+        height: s.size,
+      }));
+      if (!shapes.startAtX(read, drawn, frame)) continue;
+      for (const s of free) {
+        s.left = true;
+        s.room = frame.x + frame.width - s.x;
       }
-      return {
+    }
+    for (const s of list) {
+      if (!s.d || !s.text) continue;
+      // In a field or a button: smaller still, if nothing else fits.
+      const fit = shapes.fitWords(
+        s.text,
+        s.size,
+        s.room,
+        s.box.height * 0.9,
+        measure,
+      );
+      const k = Math.min(
+        1,
+        s.room / fit.width,
+        (s.box.height * 0.9) / fit.height,
+      );
+      Object.assign(s, { lines: fit.lines, size: fit.size * k });
+    }
+    const boxes = loose.map((s) => {
+      const says = shapes.wordy(s.text);
+      // Near an edge words may move over instead of getting tiny.
+      const room =
+        says && !s.within ? Math.max(s.room, frame.width * 0.4) : s.room;
+      let fit = { size: s.size, width: measure(s.text, s.size) };
+      if (says) fit = shapes.fitWords(s.text, s.size, room, 1e6, measure);
+      else if (room > 0 && fit.width > room)
+        fit = { size: (s.size * room) / fit.width, width: room };
+      Object.assign(s, { size: fit.size, lines: fit.lines });
+      const height = fit.height ?? fit.size;
+      const x = s.left ? s.x : s.x - fit.width / 2;
+      const inFrame = Math.max(
+        frame.x,
+        Math.min(x, frame.x + frame.width - fit.width),
+      );
+      const at = says && !s.within ? inFrame : x;
+      const box = {
         text: s.text,
-        x: s.left ? s.x : s.x - width / 2,
+        x: at,
         y: s.y - height / 2,
-        width,
+        width: fit.width,
         height,
       };
+      const home = says ? box : placement.within(box, drawn);
+      s.x += home.x - x;
+      s.y += home.y - box.y;
+      return home;
     });
     let area = frame;
-    placement
-      .apart(boxes, list.map((s) => s.box).filter(Boolean))
-      .forEach((box, i) => {
-        if (box === boxes[i]) return;
-        const s = loose[i];
-        s.x += box.x - boxes[i].x;
-        s.y += box.y - boxes[i].y;
-        // Off the shape, so in its own colour.
-        s.words = s.color;
-        area = union(area, box);
-      });
+    placement.apart(boxes, drawn).forEach((box, i) => {
+      area = union(area, box);
+      if (box === boxes[i]) return;
+      const s = loose[i];
+      s.x += box.x - boxes[i].x;
+      s.y += box.y - boxes[i].y;
+      // Off the shape, so in its own colour.
+      s.words = s.color;
+      s.under = false;
+    });
     return { list, area };
   }
   function fade(el, delay, duration = 220) {
@@ -154,11 +212,11 @@
   // --- Flowcharts (app/diagram.js places the parts) ---
   const FONT = 15,
     LINE = 20,
-    WRAP = 150;
+    WRAP = 160;
   const pen = document.createElement("canvas").getContext("2d");
   // Text in lines of at most WRAP px, and the room it takes.
   function wrapStep(text, size, weight) {
-    pen.font = `${weight} ${size}px ${getComputedStyle(document.body).fontFamily}`;
+    pen.font = `${weight} ${size}px ${fontFamily()}`;
     const wide = (t) => pen.measureText(t).width;
     const lines = [""];
     // Text without spaces, such as Chinese, breaks between characters.
@@ -187,7 +245,7 @@
       const side = Math.max(64, Math.hypot(w, h) + 18);
       return { width: side, height: side };
     }
-    return { width: Math.max(84, w + 32), height: h + 22 };
+    return { width: Math.max(84, w + 24), height: h + 22 };
   }
   function outline(kind, b) {
     if (kind === "diamond") {
@@ -253,7 +311,7 @@
       });
       return el;
     };
-    const { ink, edge } = m.paint;
+    const { ink, edge, chip: tag } = m.paint;
     const pace = Math.min(90, 900 / m.nodes.length);
     // Lines first, so the boxes sit on top of their ends.
     plan.lines.forEach((l, i) => {
@@ -277,14 +335,12 @@
           ...stroke(group, diagram.route(points, plan.side), {
             ...look,
             width: 2.5,
-            clear: true,
             delay,
             ms: 320,
           }),
           ...stroke(group, tip, {
             ...look,
             width: 2.5,
-            clear: true,
             delay: delay + 280,
             ms: 100,
           }),
@@ -302,7 +358,7 @@
             { x: c.x - size.width / 2, y: c.y - size.height / 2, ...size },
             6,
           ),
-          fill: edge,
+          fill: tag,
         },
         group,
       );
@@ -423,7 +479,13 @@
     for (const b of globalThis.layerBlocks?.() ?? []) busy.push(b);
     if (state.zone) busy.push(state.zone.pill || state.zone);
     const spot = m.still
-      ? { ...at, k: 1, free: true }
+      ? {
+          ...(placement.onScreen(at, screen)
+            ? at
+            : placement.clamp(at, screen)),
+          k: 1,
+          free: true,
+        }
       : placement.room(at, busy, screen, Math.min(1, least));
     const hit = (r) => [
       ...new Set(
@@ -721,6 +783,13 @@
           height: asked.height * at.k,
         };
         ({ list, area } = tidy(group, m, own.frame));
+        // Words don't shrink with the picture, so it may be wider than planned.
+        if (!placement.onScreen(area, screen)) {
+          const to = placement.clamp(area, screen);
+          own.frame.x += to.x - area.x;
+          own.frame.y += to.y - area.y;
+          ({ list, area } = tidy(group, m, own.frame));
+        }
       }
       Object.assign(own, at.found, { asked, area });
       own.solid = true;
@@ -736,7 +805,7 @@
         own.anims.push(
           ...stroke(group, s.d, {
             color: s.color,
-            edge: s.fill ? null : edge,
+            edge: s.fill ? null : s.edge,
             width: s.width,
             fill: s.fill,
             delay,

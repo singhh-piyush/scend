@@ -4,6 +4,8 @@ const {
   arrow,
   ring,
   sketch,
+  fitWords,
+  startAtX,
   curve,
   roundedRect,
 } = require("../app/annotate-shapes");
@@ -102,4 +104,52 @@ test("a curve passes through its points in order", () => {
 
 test("a rounded rectangle closes its path", () => {
   assert.match(roundedRect({ x: 12, y: 18, width: 90, height: 24 }), /[zZ]$/);
+});
+
+// "Draw some images of mitosis" on a 700 px picture: no sizes, no widths, and
+// x meant as the start of the words.
+const BIG = { x: 1130, y: 150, width: 700, height: 700 };
+const text = (text, x, y, more) => ({ shape: "text", text, x, y, ...more });
+
+test("words in a large picture stay a readable size", () => {
+  const sizes = (...strokes) => sketch(strokes, BIG).map((s) => s.size);
+  assert.deepEqual(sizes(text("Prophase: DNA condenses", 45, 20)), [20]);
+  // The title stays larger than a label.
+  const [title, label, tiny] = sizes(
+    text("Mitosis", 50, 5, { size: 10 }),
+    text("Prophase", 50, 20, { size: 5 }),
+    text("Anaphase", 50, 40, { size: 2 }),
+  );
+  assert.deepEqual([title, label, tiny], [32, 16, 12]);
+  // Letters that stand for a thing keep the size of the picture.
+  assert.deepEqual(sizes(text("X  X", 20, 20)), [70]);
+});
+
+test("outlines stay fine in a large picture, wide strokes grow with it", () => {
+  const width = (w) =>
+    sketch([{ shape: "ellipse", x: 50, y: 50, rx: 9, ry: 9, width: w }], BIG)[0]
+      .width;
+  assert.equal(width(undefined), 5);
+  assert.equal(width(3), 7.5);
+  assert.equal(width(10), 70);
+});
+
+test("words go on more lines instead of getting too small", () => {
+  const measure = (t, size) => t.length * size * 0.5;
+  const long = "Chromosomes line up at the equator";
+  const fit = fitWords(long, 20, 120, 1e6, measure);
+  assert.equal(fit.lines.join(" "), long);
+  assert.ok(fit.lines.length > 1 && fit.size >= 12 && fit.width <= 120);
+  assert.deepEqual(fitWords("Cell", 20, 120, 1e6, measure).lines, ["Cell"]);
+  // No spaces to break at, and no room at all.
+  assert.ok(fitWords("染色体排列在细胞中央", 20, 60, 1e6, measure).width <= 60);
+  assert.ok(fitWords("Cell", 20, 0, 1e6, measure).size >= 12);
+});
+
+test("words whose x is meant as their start are read that way", () => {
+  const cell = { x: 5, y: 10, width: 36, height: 17 };
+  const frame = { x: 0, y: 0, width: 100, height: 100 };
+  const w = (x, width) => ({ x, y: 18, width, height: 5 });
+  assert.equal(startAtX([w(12, 24), w(45, 34)], [cell], frame), true);
+  assert.equal(startAtX([w(23, 24), w(72, 34)], [cell], frame), false);
 });
