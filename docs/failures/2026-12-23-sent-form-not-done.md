@@ -14,6 +14,13 @@ The form was sent with the right name and the full message. The page then showed
 
 The notice ends with "Say continue". Someone who does that could send the same message twice.
 
-## Not fixed
+## Cause
 
-A fix would let the review accept a confirmation on screen together with the recorded steps. That makes the review less strict, so the owner decides.
+The review sees the screen and the names of the steps, not what was typed. After sending, nothing it sees shows the message.
+
+## After the fix
+
+The review also gets the typed text, and accepts it together with a confirmation on screen. The real reviewer (GPT-6.1 Terra) judged pictures of a test page, three times each:
+
+- Sent: accepted 3 of 3. With the old text it was turned down 3 of 3 times.
+- Not sent, sent with another message, an error page, and an empty form with no confirmation: turned down 12 of 12.
