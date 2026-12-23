@@ -360,10 +360,12 @@ const ui = (name, data) => {
   if (name === "busy") narrateInput(!data);
   if (name === "busy" && data) {
     narrated = false;
-    for (const [id, text] of texts) narrateDrop(text.begin(), id);
+    for (const text of texts.values()) text.begin();
     drawing.begin();
     warmPhonon();
   }
+  // A card opens where the last answer hangs.
+  if (["review", "paused"].includes(name) && data) lastAnswerGoes();
   if (name === "previewReply") homeResult = data;
   if (
     [
@@ -2328,7 +2330,9 @@ function listeningTip() {
     : tr("Scend · Listening");
 }
 function finish(message, replyProvider, outcome) {
-  const skipped = journal.active?.remaining?.length;
+  // The done check saw the finished work. Steps that were left out along the
+  // way no longer matter then.
+  const skipped = outcome !== "Finished" && journal.active?.remaining?.length;
   const verified = !guard.resultPending && !skipped;
   if (guard.awaitingScreen)
     message = tr(
@@ -2373,6 +2377,7 @@ function finish(message, replyProvider, outcome) {
   disarm();
   busy = false;
   status(message);
+  lastAnswerGoes();
   showReply(message).catch(() => {});
   if (verified && replyProvider) readAnswer(message, replyProvider);
   ui("busy", false);
@@ -2806,6 +2811,21 @@ function narrateDrop(ids, display) {
   for (const id of ids) win.webContents.send("narrate", { op: "remove", id });
   narrateShown();
 }
+// The answer to an earlier request stays while a new one may still be about
+// it: until Scend acts in an app, a card opens or the new answer is there.
+function lastAnswerGoes() {
+  for (const [id, text] of texts) {
+    const gone = text.outdated();
+    if (gone.length) replyGoes = null;
+    narrateDrop(gone, id);
+  }
+}
+// Scend is about to click, type or open something. Scrolling only moves what
+// the answer may be about.
+function startsActing(step) {
+  drawing.acting(scrolls(step));
+  if (!scrolls(step)) lastAnswerGoes();
+}
 // Every block takes the opposite tone of the screen behind it. Task
 // screenshots keep that current; while idle, a tiny look at the screen
 // every few seconds does, only while blocks show (not in recordings mode). It stays in memory; the
@@ -3201,7 +3221,7 @@ async function narrate(step) {
 // it ("make it bigger"), until the model removes it or the person closes it.
 // A task that narrated already said what it had to.
 async function showReply(message, always = false) {
-  const text = clean(message, 360);
+  const text = clean(message, 1500);
   if (
     !text ||
     (narrated && !always) ||
@@ -3224,7 +3244,12 @@ async function showReply(message, always = false) {
   const { at, probe } = replySpot(display);
   const area = display.bounds;
   const view = {
-    ...narrator.reply(text, at, probe),
+    ...narrator.reply(
+      text,
+      at,
+      probe,
+      tr("The full answer is in the Scend app, on Home."),
+    ),
     zone: cardsArea(area),
     ...(picture && { picture, room: replyRoom(display) }),
   };
@@ -3256,9 +3281,12 @@ let answers = 0; // so a slow look can't touch a later answer
 // The answer that goes by itself: { since, stays }, or null.
 let replyGoes = null;
 setInterval(() => {
-  // A new request takes the answer with it.
-  if (busy) replyGoes = null;
   if (!replyGoes) return;
+  // During a request it waits. lastAnswerGoes() takes it when it is old.
+  if (busy) {
+    replyGoes.since = Date.now();
+    return;
+  }
   // Not while nobody is at the computer: they haven't read it yet.
   if (powerMonitor.getSystemIdleTime() > 5) replyGoes.since += 1000;
   if (Date.now() - replyGoes.since < replyGoes.stays) return;
@@ -3619,7 +3647,7 @@ async function executeBound(steps, batch, signal, target) {
       signal.throwIfAborted();
       await workspace.confirmTarget(cua, target, signal);
       signal.throwIfAborted();
-      if (!readTool(toolName(step))) drawing.acting(scrolls(step));
+      if (!readTool(toolName(step))) startsActing(step);
       batch.inputs.push(step);
       journal.dispatch(entry);
       showStep(entry);
@@ -3752,7 +3780,7 @@ async function execute(steps, localOnly, resolveStep, batch) {
     const dispatch = () => {
       signal.throwIfAborted();
       if (!QUIET.has(s.action) && !nativeRead) {
-        drawing.acting(scrolls(s));
+        startsActing(s);
         typedLine = null;
       }
       batch.inputs.push(s);

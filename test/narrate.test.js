@@ -71,7 +71,7 @@ test("narration steps are checked like any other step", () => {
 
 test("narration text drops control and direction characters", () => {
   assert.equal(clean("a\u0007b\u202ec\r\n\n\nd   e"), "abc\nd e");
-  assert.equal(clean("x".repeat(500)).length, 240);
+  assert.equal(clean("x".repeat(900)).length, 480);
 });
 
 test("the box takes the opposite tone of the screen behind it", () => {
@@ -204,17 +204,46 @@ test("the reply is a block the model can change, outside the limit", () => {
   assert.equal(clean("a".repeat(500), 360).length, 360);
 });
 
-test("the answer goes with the next request, other text stays", () => {
+test("text that is too long ends after a whole word", () => {
+  const essay =
+    "Word is open with a short essay on horses. Part of the plan was skipped.";
+  assert.equal(
+    clean(essay, 68),
+    "Word is open with a short essay on horses. Part of the plan was…",
+  );
+  assert.equal(clean(essay, essay.length), essay);
+  for (let max = 20; max < essay.length; max++) {
+    const cut = clean(essay, max);
+    assert.ok(cut.length <= max && cut.endsWith("…"), cut);
+    assert.match(essay.slice(cut.length - 1), /^\s/, cut);
+  }
+  // Without spaces, and never half a character.
+  assert.equal(clean("马".repeat(30), 10), "马".repeat(9) + "…");
+  assert.equal(clean("😀".repeat(9), 6), "😀😀…");
+});
+
+test("the answer stays until Scend acts for a later request", () => {
   const n = new Narration();
+  const area = { x: 0, y: 0, w: 100, h: 50 };
   n.begin();
-  n.reply("Hey!", { x: 1, y: 1 }, { x: 0, y: 0, w: 100, h: 50 });
-  assert.deepEqual(n.begin(), ["reply"]);
+  n.reply("Hey!", { x: 1, y: 1 }, area);
+  // Not old while its own request ends.
+  assert.deepEqual(n.outdated(), []);
+  assert.doesNotMatch(n.describe(), /last answer/);
   n.apply({ action: "narrate", id: "a", text: "x", x: 1, y: 1 });
-  for (let i = 0; i < 5; i++) assert.deepEqual(n.begin(), []);
-  assert.equal(n.size, 1);
-  n.reply("Done", { x: 1, y: 1 }, { x: 0, y: 0, w: 100, h: 50 });
-  assert.deepEqual(n.begin(), ["reply"]);
-  assert.equal(n.size, 1);
+  n.begin();
+  assert.equal(n.size, 2);
+  assert.match(n.describe(), /"reply" is your last answer/);
+  assert.deepEqual(n.outdated(), ["reply"]);
+  assert.deepEqual(n.outdated(), []);
+  assert.deepEqual([...n.blocks.keys()], ["a"]);
+  // One the model changed for this request is part of it.
+  n.reply("Done", { x: 1, y: 1 }, area);
+  n.begin();
+  n.apply({ action: "narrate_resize", id: "reply", size: 30 });
+  assert.deepEqual(n.outdated(), []);
+  n.begin();
+  assert.deepEqual(n.outdated(), ["reply"]);
 });
 
 test("text from earlier requests makes room for new text", () => {
