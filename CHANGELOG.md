@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A form or message that was sent is no longer called "Not done" because the app stopped showing what was in it. The check now knows what Scend typed, and takes the app's own confirmation as proof. Scend also never sends, posts, pays or orders a second time to pass the check, and asks you before it does so after **continue**.
 - "Label the parts of this page" now labels them. Scend took it for its own small command and put your words on the screen instead. `label Look here` still does that.
 - Text longer than about 20 characters arrives whole in Notepad on Windows 11. Notepad couldn't follow keys sent all at once, so letters were repeated and lost. An empty document now gets the whole text at once, and otherwise Scend types there more slowly, about 50 characters a second.
 - A long task that repeats the same thing, such as 40 rounds of a game, no longer stops at 30 steps with "No progress" while it is going fine. The check between rounds now counts a round, page or counter that moved on.

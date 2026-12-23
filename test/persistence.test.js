@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const p = require("../app/persistence");
+const { TaskRun } = require("../app/task-run");
 const { CustomGateway } = require("../app/vercel");
 const { memoryCommand } = require("../app/session-memory");
 
@@ -685,4 +686,43 @@ test("an unmet condition's own full stop isn't doubled", () => {
     "Not done: Chrome is closed. Say continue to keep going.",
   );
   assert.match(p.budget(state), /unmet: Chrome is closed\. Say continue/);
+});
+
+test("the reviewer learns what was typed, and the log doesn't", (t) => {
+  const native = (tool, args) => ({
+    action: "cua",
+    text: JSON.stringify({ tool, arguments: args }),
+  });
+  const typed = [
+    { action: "type", text: "Robin" },
+    native("type_text", { text: "at\nnine" }),
+    native("run_steps", {
+      steps: [{ tool: "set_value", args: { value: "blue" } }, null],
+    }),
+  ];
+  assert.equal(p.typedIn(typed), ' (typed "Robin | at\\nnine | blue")');
+  assert.equal(p.typedIn([{ action: "cua", text: "{" }, drag]), "");
+  const dir = tmp(t);
+  const run = new TaskRun({ persist: { store: new p.TaskStore(dir) } }, "Send");
+  run.intent([typed[0]], "");
+  assert.match(p.judgePrompt(run.state, "Sent."), /1\. type \(typed "Robin"\)/);
+  run.store.save(run.state);
+  for (const file of fs.readdirSync(dir))
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(dir, file), "utf8"),
+      /Robin/,
+      file,
+    );
+});
+
+test("nothing is sent a second time for a check or a continue", () => {
+  assert.match(p.judgeSystem, /a confirmation from the app in the image/);
+  assert.match(
+    p.sendBack({ critique: "- x: y" }),
+    /Never send, submit, post, pay or order anything a second time/,
+  );
+  assert.match(
+    p.resumeRequest({ goal: "Send it", status: "failed" }),
+    /If it may have, ask the person instead of doing it again/,
+  );
 });
