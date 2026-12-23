@@ -6,7 +6,7 @@
     <title>Scend: control Windows by voice or text</title>
     <meta
       name="description"
-      content="Scend opens apps, clicks buttons and types across Windows from a command bar you speak or type into. Free and open source under the MIT license."
+      content="Scend opens apps, clicks, types and draws on your Windows screen when you ask by voice or text. Free and open source under the MIT license."
     />
     <meta name="theme-color" content="#000000" />
     <link rel="canonical" href="https://singhh-piyush.github.io/scend/" />
@@ -26,6 +26,7 @@
       crossorigin
     />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="home.css" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Scend" />
     <meta
@@ -34,7 +35,7 @@
     />
     <meta
       property="og:description"
-      content="Open apps, click buttons and type across Windows by voice or text. Free and open source."
+      content="Scend opens apps, clicks, types and draws on your screen when you ask. Free and open source."
     />
     <meta property="og:url" content="https://singhh-piyush.github.io/scend/" />
     <meta
@@ -54,7 +55,7 @@
     />
     <meta
       name="twitter:description"
-      content="Open apps, click buttons and type across Windows by voice or text. Free and open source."
+      content="Scend opens apps, clicks, types and draws on your screen when you ask. Free and open source."
     />
     <meta
       name="twitter:image"
@@ -68,18 +69,18 @@
       document.documentElement.classList.add("js");
     </script>
   </head>
-  <body>
+  <body class="home">
     <a class="skip" href="#main">Skip to content</a>
 
     <header class="site-header">
       <div class="wrap">
         <a class="brand" href="./" aria-label="Scend home">
-          <img src="assets/icon.svg" alt="" width="32" height="32" />
+          <img src="assets/icon.svg" alt="" width="28" height="28" />
           <span>Scend</span>
         </a>
         <nav class="site-nav" aria-label="Main">
+          <a href="#drawing">Drawing</a>
           <a href="#features">Features</a>
-          <a href="privacy/">Privacy</a>
           <a href="https://github.com/singhh-piyush/scend">GitHub</a>
           <a class="button" href="#download">Download</a>
         </nav>
@@ -89,466 +90,409 @@
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
         <div class="wrap hero-copy">
-          <h1 id="hero-title" class="rise">
-            <span>Meet Scend</span>
-          </h1>
-          <p class="lede rise">A second pair of hands for your desktop.</p>
-          <div class="actions rise">
-            <a class="button" href="#download">Download for Windows</a>
-            <a
-              class="button ghost"
-              href="https://github.com/singhh-piyush/scend"
-              >View on GitHub</a
-            >
+          <h1 id="hero-title">Control Windows by voice or text</h1>
+          <div>
+            <p>
+              Tell Scend what to do. It opens apps, clicks, types and draws on
+              your screen.
+            </p>
+            <div class="actions">
+              <a class="button" href="#download">Download for Windows</a>
+              <a class="plain" href="https://github.com/singhh-piyush/scend"
+                >Source on GitHub</a
+              >
+            </div>
           </div>
         </div>
 
-        <div class="stage rise" data-stage>
-          <p class="sr-only" id="stage-desc">
-            An animation of Scend at work. A command is typed into Scend’s bar,
-            which turns into a small status pill while Scend opens Downloads,
-            types a list in Notepad, exports overdue invoices after you allow
-            it, and works out a sum in Calculator.
+        <!-- Five tasks, played one after the other by main.js -->
+        <div class="stage" data-stage>
+          <p class="sr-only">
+            An animation of Scend at work. It sorts photos into a folder, draws
+            a rocket, sends a message, points at a setting, and exports invoices
+            after asking first.
           </p>
           <div class="scene" aria-hidden="true">
-            <div class="desk">
-              <!-- File Explorer -->
-              <div class="win" data-win="explorer">
-                <div class="win-bar">
-                  <i class="app-ico folder"></i><span>Downloads</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body ex">
-                  <ul class="ex-nav">
-                    <li>Home</li>
-                    <li>Desktop</li>
-                    <li class="on">Downloads</li>
-                    <li>Documents</li>
-                    <li>Pictures</li>
-                  </ul>
-                  <ul class="ex-files">
-                    <li><i class="f csv"></i>invoices-may.csv<em>2 KB</em></li>
-                    <li>
-                      <i class="f exe"></i>Scend-Setup-x64.exe<em>98 MB</em>
-                    </li>
-                    <li><i class="f img"></i>beach-trip.jpg<em>3 MB</em></li>
-                    <li><i class="f doc"></i>lease-2026.pdf<em>412 KB</em></li>
-                    <li><i class="f doc"></i>notes.txt<em>1 KB</em></li>
-                  </ul>
-                </div>
-                <div class="target" data-target="explorer"></div>
+            <div class="win" data-win="photos">
+              <div class="win-bar">
+                <i class="ico yellow"></i>Downloads<span class="caps"
+                  ><i></i><i></i><i></i
+                ></span>
               </div>
-
-              <!-- Notepad -->
-              <div class="win" data-win="notepad">
-                <div class="win-bar">
-                  <i class="app-ico pad"></i><span>Shopping list</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body np">
-                  <div class="np-menu">
-                    <span>File</span><span>Edit</span><span>View</span>
-                  </div>
-                  <div class="np-text">
-                    <p>Coffee beans</p>
-                    <p data-line>Milk</p>
-                    <p data-line>Eggs</p>
-                    <p data-line>Basil</p>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Ledger (the app from the demo video) -->
-              <div class="win" data-win="ledger">
-                <div class="win-bar">
-                  <i class="app-ico led"></i><span>Ledger</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body lg">
-                  <div class="lg-top">
-                    <b>Invoices</b
-                    ><span class="lg-export" data-hit="export"
-                      ><svg viewBox="0 0 24 24">
-                        <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg
-                      >Export CSV</span
-                    >
-                  </div>
-                  <div class="lg-tabs">
-                    <span class="on" data-tab="all">All invoices</span
-                    ><span data-tab="overdue" data-hit="overdue">Overdue</span
-                    ><span>Paid</span>
-                  </div>
-                  <ul class="lg-rows">
-                    <li class="due">Birch Studio<i>Overdue</i><em>$840</em></li>
-                    <li class="paid">Cedar &amp; Co<i>Paid</i><em>$620</em></li>
-                    <li class="due">Northline<i>Overdue</i><em>$1,200</em></li>
-                    <li class="paid">Harbor Lane<i>Paid</i><em>$980</em></li>
-                    <li class="due">Elm Works<i>Overdue</i><em>$410</em></li>
-                  </ul>
-                </div>
-              </div>
-
-              <!-- Calculator -->
-              <div class="win" data-win="calc">
-                <div class="win-bar">
-                  <i class="app-ico calc"></i><span>Calculator</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body cc">
-                  <div class="cc-show">
-                    <small data-calc-expr>&nbsp;</small><b data-calc-out>0</b>
-                  </div>
-                  <div class="cc-keys">
-                    <i>%</i><i>CE</i><i>C</i><i>÷</i> <i>7</i><i>8</i><i>9</i
-                    ><i>×</i> <i>4</i><i>5</i><i>6</i><i>−</i> <i>1</i><i>2</i
-                    ><i>3</i><i>+</i> <i>±</i><i>0</i><i>.</i
-                    ><i class="eq" data-hit="equals">=</i>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Browser, for depth -->
-              <div class="win" data-win="web">
-                <div class="win-bar">
-                  <i class="app-ico web"></i><span>Weekend trains</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body wb">
-                  <div class="wb-url">rail.example.com</div>
-                  <div class="wb-hero"></div>
-                  <div class="wb-lines"><i></i><i></i><i></i></div>
-                </div>
-              </div>
+              <ul class="files">
+                <li data-photo><i class="pic" style="--p: 1"></i>beach.jpg</li>
+                <li data-photo>
+                  <i class="pic" style="--p: 2"></i>harbour.jpg
+                </li>
+                <li><i class="doc">PDF</i>lease.pdf</li>
+                <li data-photo><i class="pic" style="--p: 3"></i>sunset.jpg</li>
+                <li><i class="doc">CSV</i>invoices.csv</li>
+                <li data-photo><i class="pic" style="--p: 4"></i>night.jpg</li>
+                <li><i class="doc">TXT</i>notes.txt</li>
+                <li class="made" data-folder>
+                  <i class="dir"></i><span data-folder-name>New folder</span>
+                </li>
+              </ul>
             </div>
 
-            <!-- The agent pointer, from docs/design Cursor.dc.html -->
-            <div class="agent">
-              <span class="ripple"></span>
-              <svg viewBox="0 0 26 28">
-                <path
-                  d="M4.2 3.1c-.5-.9.4-1.9 1.4-1.5l17.1 7.3c1 .4.9 1.8-.1 2.1l-6.9 2c-.4.1-.7.4-.9.8l-3 6.6c-.4 1-1.8 1-2.2 0L4.2 3.1z"
+            <div class="win" data-win="page">
+              <div class="win-bar">
+                <i class="ico pad"></i>Blank page<span class="caps"
+                  ><i></i><i></i><i></i
+                ></span>
+              </div>
+              <div class="page">
+                <img
+                  src="images/drawn-rocket.webp"
+                  alt=""
+                  width="1180"
+                  height="830"
+                  data-picture
                 />
-              </svg>
-              <span class="agent-tag"><i></i><b data-agent-text></b></span>
-            </div>
-
-            <!-- Narration, as app/narrate.css draws it -->
-            <div class="narr"><span data-narr></span></div>
-
-            <!-- The approval card, as the app shows it -->
-            <div class="review">
-              <div class="rv-head"><i></i>Waiting for you<b></b></div>
-              <small>Scend wants to</small>
-              <strong>Click “Export CSV”</strong>
-              <div class="rv-preview">
-                <span
-                  ><svg viewBox="0 0 24 24">
-                    <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg
-                  >Export CSV</span
-                >
-              </div>
-              <u>Details</u>
-              <div class="rv-foot">
-                <small>Ctrl Shift Enter</small><span class="rv-deny">Deny</span
-                ><span class="rv-allow">Allow once</span>
               </div>
             </div>
 
-            <!-- Scend's bar: app/bar.html and app/bar.css -->
-            <div class="sbar" data-state="input">
-              <div class="sbar-input">
-                <span class="sbar-text"
-                  ><span class="sbar-ph">Control computer</span
-                  ><span class="sbar-typed"></span><span class="caret"></span
-                ></span>
-                <span class="sbar-go"
-                  ><svg class="mic" viewBox="0 0 24 24">
-                    <rect x="9" y="3" width="6" height="12" rx="3" />
-                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
-                  ><svg class="arrow" viewBox="0 0 24 24">
-                    <path d="M12 20V4m-7 7 7-7 7 7" /></svg
+            <div class="win" data-win="mail">
+              <div class="win-bar">
+                <i class="ico red"></i>New message<span class="caps"
+                  ><i></i><i></i><i></i
                 ></span>
               </div>
-              <div class="sbar-run">
-                <span class="water">
-                  <svg class="tide" viewBox="96 0 128 128">
-                    <clipPath id="bar-clip">
-                      <circle cx="160" cy="64" r="58.5" />
-                    </clipPath>
-                    <g clip-path="url(#bar-clip)">
-                      <path class="back" />
-                      <path class="mid" />
-                      <path class="front" />
-                    </g>
-                    <circle class="ring" cx="160" cy="64" r="60.5" />
-                  </svg>
-                  <svg class="tick" viewBox="0 0 22 22">
-                    <circle cx="11" cy="11" r="9" pathLength="1" />
-                    <path d="M7.4 11.3l2.5 2.5 4.8-5" pathLength="1" />
-                  </svg>
-                </span>
-                <span class="sbar-state" data-state-word>Thinking</span>
-                <span class="sbar-stop"><i></i></span>
+              <div class="mail">
+                <p><span>To</span><b data-type="to"></b></p>
+                <p><span>Subject</span><b data-type="subject"></b></p>
+                <div data-type="text"></div>
+                <span class="send" data-hit="send">Send</span>
               </div>
             </div>
+
+            <div class="win" data-win="settings">
+              <div class="win-bar">
+                <i class="ico grey"></i>Settings<span class="caps"
+                  ><i></i><i></i><i></i
+                ></span>
+              </div>
+              <div class="settings">
+                <ul>
+                  <li>System</li>
+                  <li>Bluetooth</li>
+                  <li>Network</li>
+                  <li class="on">Personalization</li>
+                  <li>Apps</li>
+                  <li>Accounts</li>
+                </ul>
+                <div>
+                  <b>Colors</b>
+                  <p>Accent color<span>Automatic</span></p>
+                  <p>Transparency effects<i class="switch"></i></p>
+                  <p>Choose your mode<span data-hit="mode">Light</span></p>
+                </div>
+              </div>
+            </div>
+
+            <div class="win" data-win="ledger">
+              <div class="win-bar">
+                <i class="ico green"></i>Ledger<span class="caps"
+                  ><i></i><i></i><i></i
+                ></span>
+              </div>
+              <div class="ledger">
+                <div class="top">
+                  <b>Invoices</b
+                  ><span class="export" data-hit="export">Export CSV</span>
+                </div>
+                <div class="tabs">
+                  <span class="on">All</span
+                  ><span data-hit="overdue">Overdue</span><span>Paid</span>
+                </div>
+                <ul>
+                  <li>Birch Studio<i class="late">Overdue</i><em>$840</em></li>
+                  <li class="paid">Cedar &amp; Co<i>Paid</i><em>$620</em></li>
+                  <li>Northline<i class="late">Overdue</i><em>$1,200</em></li>
+                  <li class="paid">Harbor Lane<i>Paid</i><em>$980</em></li>
+                  <li>Elm Works<i class="late">Overdue</i><em>$410</em></li>
+                </ul>
+              </div>
+            </div>
+
+            <svg class="marks" data-marks></svg>
+            <span class="mark-label" data-mark-label></span>
+            <div class="agent" data-agent></div>
+            <div data-pill></div>
           </div>
         </div>
 
-        <div class="wrap">
-          <div class="tries rise" role="group" aria-label="Play an example">
-            <button type="button" data-play="0">Open Downloads</button>
-            <button type="button" data-play="1">Add to a list</button>
-            <button type="button" data-play="2">Export invoices</button>
-            <button type="button" data-play="3">Do the maths</button>
+        <div class="wrap tasks">
+          <div class="task-list" role="group" aria-label="Play a task">
+            <button type="button" data-play="0">
+              Put my trip photos in a folder
+            </button>
+            <button type="button" data-play="1">
+              Draw a rocket flying past planets
+            </button>
+            <button type="button" data-play="2">
+              Tell Maya that Friday works
+            </button>
+            <button type="button" data-play="3">
+              Where do I turn on dark mode?
+            </button>
+            <button type="button" data-play="4">
+              Export the overdue invoices
+            </button>
           </div>
+          <button type="button" class="pause" data-pause hidden>Pause</button>
         </div>
       </section>
 
-      <section class="watch" aria-label="Demo video">
+      <section id="drawing" aria-labelledby="drawing-title">
         <div class="wrap">
-          <figure class="demo">
-            <div class="frame tilt-in">
-              <video
-                autoplay
-                muted
-                loop
-                playsinline
-                preload="metadata"
-                poster="images/demo-poster.jpg"
-                width="1280"
-                height="720"
-                aria-label="Scend is asked to export overdue invoices as CSV. It filters the list to Overdue, asks before clicking Export CSV, then saves the file and reports three overdue invoices totalling $2,450."
-              >
-                <source src="images/demo.mp4" type="video/mp4" />
-              </video>
-            </div>
-            <figcaption class="reveal">
-              The real app exports overdue invoices, with one approval on the
-              way.
-            </figcaption>
-          </figure>
+          <div class="intro">
+            <h2 id="drawing-title">Drawing</h2>
+            <p>
+              Ask for a picture, a diagram or a flowchart. Scend draws it on top
+              of whatever is open, and it stays until you close it.
+            </p>
+          </div>
+          <div class="gallery">
+            <figure>
+              <img
+                src="images/drawn-rocket.webp"
+                alt="A red and white rocket flying past three planets and some stars"
+                width="1180"
+                height="830"
+              />
+              <figcaption>
+                <b>Drawn by GPT-6.1 Terra</b> “Draw a detailed rocket on my
+                screen, flying fast past a few planets, with flames and stars.”
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                src="images/drawn-plant-cell.webp"
+                alt="A plant cell with its nucleus, nucleolus, cell wall, membrane, mitochondrion, chloroplast, vacuole and cytoplasm labelled"
+                width="1180"
+                height="830"
+              />
+              <figcaption>
+                <b>Drawn by GPT-6.1 Terra</b> “Draw a large plant cell on my
+                screen and label its main parts.”
+              </figcaption>
+            </figure>
+          </div>
+          <p class="small">
+            Both are first tries in Scend. Other models draw differently.
+          </p>
+          <div class="intro prepared">
+            <h3>More examples</h3>
+            <p>
+              Prepared for this page with the same drawing tools. They are not
+              Scend’s answers to a request. Select one to draw it again.
+            </p>
+          </div>
+          <div class="gallery">
+            <figure data-drawing="water-cycle">
+              <img
+                src="drawings/water-cycle.svg"
+                alt="The water cycle: evaporation from the sea, condensation into clouds, rain on a mountain and a river back to the sea"
+                width="620"
+                height="440"
+              />
+              <figcaption>
+                <button type="button">Water cycle</button>
+              </figcaption>
+            </figure>
+            <figure data-drawing="flowchart">
+              <img
+                src="drawings/flowchart.svg"
+                alt="A flowchart for a lamp that won’t turn on: check the plug, then the bulb"
+                width="520"
+                height="560"
+              />
+              <figcaption><button type="button">Flowchart</button></figcaption>
+            </figure>
+          </div>
         </div>
+        <figure class="wide" data-drawing="lighthouse">
+          <img
+            src="drawings/lighthouse.svg"
+            alt="A lighthouse beside a small house at sunset, with a sailing boat on the water"
+            width="1600"
+            height="680"
+          />
+          <figcaption><button type="button">Lighthouse</button></figcaption>
+        </figure>
       </section>
 
       <section id="features" aria-labelledby="features-title">
         <div class="wrap">
-          <h2 id="features-title" class="reveal">One bar for every app.</h2>
-          <div class="bento">
-            <article class="tile t-voice reveal">
-              <div class="viz">
-                <div class="mini-bar listening">
-                  <span class="lv"><i></i><i></i><i></i><i></i></span
-                  ><span>Listening</span><span class="mini-stop"><i></i></span>
-                </div>
-                <div class="keys"><kbd>Ctrl</kbd><kbd>Space</kbd></div>
+          <h2 id="features-title" class="sr-only">Features</h2>
+          <div class="panels">
+            <article>
+              <div class="view dawn" data-voice aria-hidden="true">
+                <div data-pill></div>
               </div>
-              <h3>Speak or type</h3>
-              <p>From any app, without switching windows.</p>
-            </article>
-
-            <article class="tile t-review reveal">
-              <div class="viz">
-                <div class="mini-review">
-                  <div class="rv-head"><i></i>Waiting for you<b></b></div>
-                  <small>Scend wants to</small>
-                  <strong>Click “Send”</strong>
-                  <div class="rv-foot">
-                    <span class="rv-deny">Deny</span
-                    ><span class="rv-allow">Allow once</span>
-                  </div>
-                </div>
-              </div>
-              <h3>You approve the risky steps</h3>
-              <p><kbd>Esc</kbd> pauses. Stop ends it.</p>
-            </article>
-
-            <article class="tile t-numbers reveal">
-              <div class="viz">
-                <div class="mini-win">
-                  <span class="n" style="--x: 18%; --y: 30%">1</span>
-                  <span class="n" style="--x: 56%; --y: 30%">2</span>
-                  <span class="n" style="--x: 30%; --y: 70%">3</span>
-                  <span class="n" style="--x: 78%; --y: 70%">4</span>
-                  <i class="blk" style="--x: 10%; --y: 22%; --w: 30%"></i>
-                  <i class="blk" style="--x: 48%; --y: 22%; --w: 36%"></i>
-                  <i class="blk" style="--x: 22%; --y: 62%; --w: 26%"></i>
-                  <i class="blk" style="--x: 70%; --y: 62%; --w: 22%"></i>
-                </div>
-              </div>
-              <h3>Show numbers, click 2</h3>
-              <p>Label what’s on screen, then pick by number.</p>
-            </article>
-
-            <article class="tile t-models reveal">
-              <div class="viz">
-                <ul class="chips">
-                  <li class="lit">Built-in · offline</li>
-                  <li>Ollama</li>
-                  <li>OpenRouter</li>
-                  <li>Gemini Live</li>
-                  <li>OpenAI Realtime</li>
-                  <li>ChatGPT via Codex</li>
-                  <li>DeepSeek</li>
-                  <li>Whisper</li>
-                  <li>Vercel AI Gateway</li>
-                </ul>
-              </div>
-              <h3>Your model, or none</h3>
+              <h3>Voice</h3>
               <p>
-                Exact commands run offline. Connect a local or hosted model for
-                voice and questions.
+                Your words appear as you speak. Speech recognition can run on
+                your PC, and Scend can read its answers aloud.
+              </p>
+              <div class="listen">
+                <button type="button" data-audio="everly">Hear Everly</button>
+                <button type="button" data-audio="preston">Hear Preston</button>
+              </div>
+            </article>
+
+            <article>
+              <div class="view day" data-control aria-hidden="true">
+                <div data-pill></div>
+              </div>
+              <h3>Approval</h3>
+              <p data-level-text>
+                Scend asks before steps that could matter, such as sending a
+                message. This is the default.
+              </p>
+              <div class="levels" role="group" aria-label="Approval level">
+                <button type="button" data-level="all">
+                  Ask for everything
+                </button>
+                <button type="button" data-level="risky" aria-pressed="true">
+                  Ask for risky actions
+                </button>
+                <button type="button" data-level="autopilot">Autopilot</button>
+              </div>
+            </article>
+
+            <article>
+              <div class="view screens" data-screens aria-hidden="true">
+                <div class="monitor one">
+                  <div class="tile"><i></i><i></i><i></i></div>
+                </div>
+                <div class="monitor two">
+                  <div class="tile"><i></i><i></i><i></i></div>
+                </div>
+                <div class="agent" data-agent></div>
+              </div>
+              <h3>Two screens</h3>
+              <p>
+                Scend sees and works on all your screens. You can also keep it
+                to one.
+              </p>
+            </article>
+
+            <article>
+              <div class="view night" data-cursor aria-hidden="true">
+                <div class="agent" data-agent></div>
+              </div>
+              <h3>Its own cursor</h3>
+              <p>You can see where Scend is working. Pick its colour.</p>
+              <div
+                class="colours"
+                role="group"
+                aria-label="Cursor colour"
+              ></div>
+            </article>
+          </div>
+
+          <dl class="more">
+            <div>
+              <dt>Models</dt>
+              <dd>
+                Use a ChatGPT plan with Codex, an API key or a
                 <a
                   href="https://github.com/singhh-piyush/scend/blob/main/docs/local.md"
-                  >Local setup</a
-                >
-              </p>
-            </article>
-
-            <article class="tile t-flow reveal">
-              <div class="viz">
-                <ol class="flow">
-                  <li>open ledger</li>
-                  <li>filter <b>{status}</b></li>
-                  <li>export csv</li>
-                </ol>
-              </div>
-              <h3>Save it, run it again</h3>
-              <p>
-                Replay a
+                  >local model</a
+                >. Simple commands like “open downloads” need none.
+              </dd>
+            </div>
+            <div>
+              <dt>Questions</dt>
+              <dd>If a request could mean two things, Scend asks which one.</dd>
+            </div>
+            <div>
+              <dt>Checking</dt>
+              <dd>
+                Longer tasks are checked against a new screenshot before Scend
+                says they are done.
+              </dd>
+            </div>
+            <div>
+              <dt>Numbers</dt>
+              <dd>Type “show numbers”, then “click 2”.</dd>
+            </div>
+            <div>
+              <dt>Workflows</dt>
+              <dd>
                 <a
                   href="https://github.com/singhh-piyush/scend/blob/main/docs/commands.md#save-and-replay-a-workflow"
-                  >workflow</a
+                  >Save a task</a
                 >
-                with new values.
-              </p>
-            </article>
-
-            <article class="tile t-open reveal">
-              <div class="viz">
-                <div class="open-mark">
-                  <svg viewBox="0 0 24 24" aria-hidden="true">
-                    <path
-                      d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.8 9.6.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 2.9.8.1-.7.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5 4-1.3 6.8-5.1 6.8-9.6C22 6.6 17.5 2 12 2Z"
-                    />
-                  </svg>
-                  <span>MIT</span>
-                </div>
-              </div>
-              <h3>Open source</h3>
-              <p>
-                Read it, build it, run the
-                <a
-                  href="https://github.com/singhh-piyush/scend/blob/main/docs/benchmarks/desktop-bench.md"
-                  >desktop bench</a
-                >
-                on your PC. Coding agents can plug in through the
+                and run it again with new values.
+              </dd>
+            </div>
+            <div>
+              <dt>Coding agents</dt>
+              <dd>
+                They can use your desktop through the
                 <a
                   href="https://github.com/singhh-piyush/scend/blob/main/docs/mcp.md"
                   >MCP server</a
-                >.
-              </p>
-            </article>
-          </div>
+                >. It asks before each step.
+              </dd>
+            </div>
+          </dl>
         </div>
       </section>
 
       <section id="privacy" aria-labelledby="privacy-title">
         <div class="wrap">
-          <h2 id="privacy-title" class="reveal">You choose what leaves.</h2>
-          <div class="lanes reveal">
-            <div class="lane">
+          <h2 id="privacy-title">Privacy</h2>
+          <div class="lanes">
+            <div>
               <h3>Stays on your PC</h3>
-              <ul class="chips">
-                <li>Built-in commands</li>
-                <li>Local Whisper speech</li>
-                <li>Settings and workflows</li>
-                <li>Encrypted API keys</li>
-              </ul>
+              <p>
+                Built-in commands, local speech recognition, settings, workflows
+                and API keys.
+              </p>
             </div>
-            <div class="lane-line" aria-hidden="true"><i></i></div>
-            <div class="lane">
+            <div>
               <h3>Goes to a hosted model, if you connect one</h3>
-              <ul class="chips">
-                <li>Your request</li>
-                <li>Screenshots</li>
-                <li>Audio</li>
-                <li>Action results</li>
-              </ul>
+              <p>
+                Your request, screenshots, audio and the results of each step.
+              </p>
+            </div>
+            <div>
+              <h3>Stopping</h3>
+              <p>
+                Muting the mic can leave live screen sharing on.
+                <b>Stop</b> ends it. <a href="privacy/">Privacy details</a>
+              </p>
             </div>
           </div>
-          <p class="note reveal">
-            Muting the mic can leave live screen sharing on. Use
-            <b>Stop</b> to end the session.
-            <a href="privacy/">Privacy details</a>
-          </p>
         </div>
       </section>
 
       <section id="download" aria-labelledby="download-title">
-        <div class="wrap get reveal">
-          <svg
-            class="tide-pill"
-            viewBox="0 0 120 56"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <defs>
-              <clipPath id="pill-clip">
-                <rect x="5" y="5" width="110" height="46" rx="23" />
-              </clipPath>
-            </defs>
-            <g clip-path="url(#pill-clip)">
-              <g class="tide-back">
-                <path
-                  transform="translate(0 6)"
-                  fill="#fafafa"
-                  opacity=".3"
-                  d="M0 27 q15 -10 30 0 q15 6 30 0 q15 -12 30 0 q15 8 30 0 q15 -10 30 0 q15 6 30 0 q15 -12 30 0 q15 8 30 0 q15 -10 30 0 q15 6 30 0 q15 -12 30 0 q15 8 30 0 V80 H0 Z"
-                />
-              </g>
-              <g class="tide-front">
-                <path
-                  transform="translate(0 6)"
-                  fill="#fafafa"
-                  d="M0 31 q12 -8 24 0 q12 12 24 0 q12 -6 24 0 q12 10 24 0 q12 -8 24 0 q12 12 24 0 q12 -6 24 0 q12 10 24 0 q12 -8 24 0 q12 12 24 0 q12 -6 24 0 q12 10 24 0 V80 H0 Z"
-                />
-              </g>
-            </g>
-            <rect
-              x="3"
-              y="3"
-              width="114"
-              height="50"
-              rx="25"
-              fill="none"
-              stroke="#fafafa"
-              stroke-width="3.5"
-            />
-          </svg>
-          <h2 id="download-title">Get Scend</h2>
-          <p>Free for Windows, x64 and ARM64.</p>
+        <div class="wrap">
+          <h2 id="download-title">Download</h2>
+          <p>Free, for Windows on x64 and ARM64.</p>
           <div class="actions">
             <a
               class="button"
               href="https://github.com/singhh-piyush/scend/releases"
-              >Download from GitHub Releases</a
+              >Download from GitHub</a
             >
             <a
-              class="button ghost"
+              class="plain"
               href="https://github.com/singhh-piyush/scend/blob/main/CONTRIBUTING.md"
               >Contribute</a
             >
           </div>
-          <p class="fine">
+          <p class="small">
             The installer is unsigned, so
             <a href="https://github.com/singhh-piyush/scend#download"
               >check its hash</a
             >
-            against <code>SHA256SUMS</code> first. KDE Plasma on Wayland is
-            <a
-              href="https://github.com/singhh-piyush/scend/blob/main/docs/linux.md"
-              >in development</a
-            >.
+            before you open it.
           </p>
           <details class="src">
             <summary>Build from source</summary>
@@ -610,6 +554,7 @@ npm start</code></pre>
       </div>
     </footer>
     <script src="tide.js" defer></script>
+    <script src="pill.js" defer></script>
     <script src="main.js" defer></script>
   </body>
 </html>

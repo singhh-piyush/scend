@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 560" font-family="Geist, system-ui, sans-serif" font-weight="550">
+<path d="M166.2 82.4C166.2 111 174.1 111 174.1 139.6" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:90ms;--ms:320ms" pathLength="1"></path>
+<path d="M165 127.8L174.1 139.6L183.2 127.8" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:370ms;--ms:100ms" pathLength="1"></path>
+<path d="M157.2 216.3C157.2 233.8 119.3 233.8 119.3 251.4C119.3 265.7 119.3 265.7 119.3 280C119.3 301.5 73.9 301.5 73.9 322.9" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:180ms;--ms:320ms" pathLength="1"></path>
+<path d="M64.8 311.1L73.9 322.9L83 311.1" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:460ms;--ms:100ms" pathLength="1"></path>
+<path d="M105 251.4H133.6a6 6 0 0 1 6 6V274a6 6 0 0 1 -6 6H105a6 6 0 0 1 -6 -6V257.4a6 6 0 0 1 6 -6Z" fill="#fafafa" class="show" style="--at:340ms;--ms:220ms"></path>
+<text fill="#0b0b0b" font-size="16.9" font-weight="500" text-anchor="middle" dominant-baseline="central" class="show" style="--at:340ms;--ms:220ms"><tspan x="119.3" y="265.7">No</tspan></text>
+<path d="M191 216.3C191 233.8 242.4 233.8 242.4 251.4C242.4 265.7 242.4 265.7 242.4 280C242.4 294.3 320.1 294.3 320.1 308.6" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:180ms;--ms:320ms" pathLength="1"></path>
+<path d="M311 296.8L320.1 308.6L329.2 296.8" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:460ms;--ms:100ms" pathLength="1"></path>
+<path d="M225.6 251.4H259.3a6 6 0 0 1 6 6V274a6 6 0 0 1 -6 6H225.6a6 6 0 0 1 -6 -6V257.4a6 6 0 0 1 6 -6Z" fill="#fafafa" class="show" style="--at:340ms;--ms:220ms"></path>
+<text fill="#0b0b0b" font-size="16.9" font-weight="500" text-anchor="middle" dominant-baseline="central" class="show" style="--at:340ms;--ms:220ms"><tspan x="242.4" y="265.7">Yes</tspan></text>
+<path d="M303.2 387C303.2 403.7 251.6 403.7 251.6 420.4C251.6 434.7 251.6 434.7 251.6 449C251.6 463.3 188.3 463.3 188.3 477.6" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:360ms;--ms:320ms" pathLength="1"></path>
+<path d="M179.2 465.8L188.3 477.6L197.4 465.8" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:640ms;--ms:100ms" pathLength="1"></path>
+<path d="M234.8 420.4H268.5a6 6 0 0 1 6 6V443a6 6 0 0 1 -6 6H234.8a6 6 0 0 1 -6 -6V426.4a6 6 0 0 1 6 -6Z" fill="#fafafa" class="show" style="--at:520ms;--ms:220ms"></path>
+<text fill="#0b0b0b" font-size="16.9" font-weight="500" text-anchor="middle" dominant-baseline="central" class="show" style="--at:520ms;--ms:220ms"><tspan x="251.6" y="434.7">Yes</tspan></text>
+<path d="M337 387C337 403.7 364.5 403.7 364.5 420.4C364.5 434.7 364.5 434.7 364.5 449C364.5 463.3 414 463.3 414 477.6" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:360ms;--ms:320ms" pathLength="1"></path>
+<path d="M404.9 465.8L414 477.6L423.1 465.8" fill="none" stroke="#0b0b0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="line" style="--at:640ms;--ms:100ms" pathLength="1"></path>
+<path d="M350.2 420.4H378.7a6 6 0 0 1 6 6V443a6 6 0 0 1 -6 6H350.2a6 6 0 0 1 -6 -6V426.4a6 6 0 0 1 6 -6Z" fill="#fafafa" class="show" style="--at:520ms;--ms:220ms"></path>
+<text fill="#0b0b0b" font-size="16.9" font-weight="500" text-anchor="middle" dominant-baseline="central" class="show" style="--at:520ms;--ms:220ms"><tspan x="364.5" y="434.7">No</tspan></text>
+<path d="M85.5 27.8H246.9a24 24 0 0 1 24 24V58.4a24 24 0 0 1 -24 24H85.5a24 24 0 0 1 -24 -24V51.8a24 24 0 0 1 24 -24Z" fill="#0b0b0b" stroke="#fafafa" stroke-width="1.5" class="show" style="--at:0ms;--ms:220ms"></path>
+<text fill="#fafafa" font-size="19.5" text-anchor="middle" dominant-baseline="central" class="show" style="--at:0ms;--ms:220ms"><tspan x="166.2" y="55.1">Lamp won’t turn on</tspan></text>
+<path d="M174.1 139.6L281.8 181.2L174.1 222.8L66.4 181.2Z" fill="#2f7ff0" stroke="#fafafa" stroke-width="1.5" class="show" style="--at:90ms;--ms:220ms"></path>
+<text fill="#fafafa" font-size="19.5" text-anchor="middle" dominant-baseline="central" class="show" style="--at:90ms;--ms:220ms"><tspan x="174.1" y="181.2">Plugged in?</tspan></text>
+<path d="M26.1 322.9H121.7a8 8 0 0 1 8 8V369.5a8 8 0 0 1 -8 8H26.1a8 8 0 0 1 -8 -8V330.9a8 8 0 0 1 8 -8Z" fill="#22a652" stroke="#fafafa" stroke-width="1.5" class="show" style="--at:180ms;--ms:220ms"></path>
+<text fill="#fafafa" font-size="19.5" text-anchor="middle" dominant-baseline="central" class="show" style="--at:180ms;--ms:220ms"><tspan x="73.9" y="350.2">Plug it in</tspan></text>
+<path d="M320.1 308.6L466.2 350.2L320.1 391.8L173.9 350.2Z" fill="#2f7ff0" stroke="#fafafa" stroke-width="1.5" class="show" style="--at:270ms;--ms:220ms"></path>
+<text fill="#fafafa" font-size="19.5" text-anchor="middle" dominant-baseline="central" class="show" style="--at:270ms;--ms:220ms"><tspan x="320.1" y="350.2">Bulb burned out?</tspan></text>
+<path d="M102.8 477.6H273.8a8 8 0 0 1 8 8V524.2a8 8 0 0 1 -8 8H102.8a8 8 0 0 1 -8 -8V485.6a8 8 0 0 1 8 -8Z" fill="#22a652" stroke="#fafafa" stroke-width="1.5" class="show" style="--at:360ms;--ms:220ms"></path>
+<text fill="#fafafa" font-size="19.5" text-anchor="middle" dominant-baseline="central" class="show" style="--at:360ms;--ms:220ms"><tspan x="188.3" y="504.9">Replace the bulb</tspan></text>
+<path d="M334 477.6H493.9a8 8 0 0 1 8 8V524.2a8 8 0 0 1 -8 8H334a8 8 0 0 1 -8 -8V485.6a8 8 0 0 1 8 -8Z" fill="#e5342b" stroke="#fafafa" stroke-width="1.5" class="show" style="--at:450ms;--ms:220ms"></path>
+<text fill="#fafafa" font-size="19.5" text-anchor="middle" dominant-baseline="central" class="show" style="--at:450ms;--ms:220ms"><tspan x="414" y="504.9">Buy a new lamp</tspan></text>
+</svg>
