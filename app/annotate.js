@@ -6,8 +6,18 @@
 //  - A mark is tied to a control or to words on screen where possible, so it
 //    lands on them exactly and follows their window.
 //  - Text the model writes, or reads on screen, stays data.
-const { COLORS, color, ink, against, contrast, textTone } = require("./ink");
-const { clean, tone } = require("./narrate");
+const fs = require("node:fs");
+const {
+  COLORS,
+  color,
+  ink,
+  against,
+  contrast,
+  outline,
+  alike,
+  textTone,
+} = require("./ink");
+const { clean, greys, tone } = require("./narrate");
 
 const KINDS = [
   "point",
@@ -39,6 +49,7 @@ const MAX = {
   links: 40,
   parts: 60,
   label: 80,
+  step: 200, // words in a step of a flowchart
   text: 240,
 };
 const NODES = ["box", "round", "diamond", "circle"];
@@ -47,6 +58,13 @@ const MIDDLE = { x: 500, y: 450 };
 const WIDE = { x: 200, y: 110, w: 600, h: 700 };
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,23}$/;
 
+// Text cut to a length ends at a word, and shows that it was cut.
+function short(text, max) {
+  const all = clean(text, 2000);
+  if (all.length <= max) return all;
+  const cut = all.slice(0, max - 1);
+  return cut.replace(/\s+\S{0,24}$/u, "").trimEnd() + "…";
+}
 const finite = (v, min, max) => Number.isFinite(v) && v >= min && v <= max;
 const object = (v) => v && typeof v === "object" && !Array.isArray(v);
 
@@ -195,7 +213,7 @@ function chart(value) {
   const nodes = list.map((v, i) => {
     const node = typeof v === "string" ? { text: v } : v;
     if (!object(node)) throw Error("Each node has an id and text.");
-    const text = clean(node.text ?? node.label ?? node.id ?? "", MAX.label);
+    const text = short(node.text ?? node.label ?? node.id ?? "", MAX.step);
     if (!text) throw Error(`Node ${i + 1} needs text.`);
     const name = String(node.id ?? text);
     if (byName.has(name))
@@ -263,16 +281,17 @@ function stroke(value) {
   if (s.fill != null && s.fill !== false && s.fill !== "none")
     out.fill = s.fill === true ? out.color || "accent" : color(s.fill);
   if (s.width != null) {
-    if (!finite(s.width, 0.5, 20)) throw Error("Stroke width is 0.5 to 20.");
-    out.width = s.width;
+    if (!finite(s.width, 0, 100)) throw Error("Stroke width is 0.5 to 20.");
+    // A little too thin or thick is no reason to send the drawing again.
+    out.width = Math.max(0.5, Math.min(20, s.width));
   }
   if (shape === "text") {
-    out.text = clean(s.text, 40);
+    out.text = short(s.text, MAX.label);
     if (!out.text || !box(s.x) || !box(s.y))
       throw Error("A text stroke needs text, x and y.");
     Object.assign(out, { x: s.x, y: s.y });
     if (s.size != null) out.size = Math.max(2, Math.min(40, +s.size || 10));
-    if (s.align === "left") out.align = "left";
+    if (["left", "center"].includes(s.align)) out.align = s.align;
   } else if (shape === "ellipse" || shape === "arc") {
     // Models often give a round shape the box around it, like a rect.
     if (s.rx == null && s.w > 0) {
@@ -301,7 +320,7 @@ function stroke(value) {
     // Words inside a rectangle, for buttons and fields.
     if (s.rect) {
       out.rect = s.rect;
-      const text = clean(s.text ?? "", 40);
+      const text = short(s.text ?? "", MAX.label);
       if (text) out.text = text;
       if (text && s.size != null)
         out.size = Math.max(2, Math.min(40, +s.size || 6));
@@ -338,8 +357,14 @@ function mark(value, index) {
   out.until ??= "auto";
   // The picture this one is meant to lie on.
   if (PICTURES.has(kind) && value.on != null) out.on = String(value.on);
-  if (value.label != null && kind !== "text" && kind !== "path") {
-    const label = clean(value.label, MAX.label);
+  // A picture's title is its label, above it.
+  const titled =
+    value.label == null &&
+    value.title != null &&
+    ["sketch", "diagram"].includes(kind);
+  if (titled) out.side = "above";
+  if (titled || (value.label != null && kind !== "text" && kind !== "path")) {
+    const label = short(value.label ?? value.title, MAX.label);
     if (label) out.label = label;
   }
   if (value.width != null) {
@@ -378,7 +403,7 @@ function mark(value, index) {
   out.target =
     kind === "sketch" && place == null ? { ...MIDDLE } : target(place);
   if (kind === "text") {
-    out.text = clean(value.text ?? value.label, MAX.text);
+    out.text = short(value.text ?? value.label, MAX.text);
     if (!out.text) throw Error("A text mark needs text.");
     if (value.size != null) {
       if (!finite(value.size, 12, 72)) throw Error("Text size is 12 to 72.");
@@ -416,10 +441,19 @@ function mark(value, index) {
   return out;
 }
 
+// For development: with SCEND_DRAWINGS set to a local file, every call is kept
+// there as the model sent it, one JSON line each, to draw it again later.
+function keep(marks, file = process.env.SCEND_DRAWINGS) {
+  if (!file) return;
+  try {
+    fs.appendFileSync(file, JSON.stringify(marks) + "\n");
+  } catch {}
+}
 // Shape checks, shared with the command validator (app/commands.js). Safe to
 // run twice on the same step.
 function check(step) {
   if (step.action !== "annotate" || step.checked) return;
+  keep(step.marks);
   const list = Array.isArray(step.marks) ? step.marks : [step.marks];
   if (!list[0] || list.length > MAX.call)
     throw Error(`Send 1 to ${MAX.call} marks.`);
@@ -439,9 +473,10 @@ function check(step) {
 // something else, such as red for a problem.
 const POINTER = "blue";
 
-// The colours a mark is drawn with. Lines get a thin edge in the opposite
-// tone, so they show on any background.
-function paint(m, grid, area, part) {
+// The colours a mark is drawn with. A line gets an edge only where the screen
+// behind it would hide it.
+// `picture` is the mark it points into, if any.
+function paint(m, grid, area, part, picture) {
   const shade = tone(grid, area);
   const plain = POINTING.has(m.kind) && !part ? POINTER : undefined;
   const hex = ink(m.color || plain, shade);
@@ -452,14 +487,33 @@ function paint(m, grid, area, part) {
       tone: box,
     };
   }
-  const out = { ink: hex, edge: against(hex), on: against(hex) };
+  const behind = greys(grid, area, POINTING.has(m.kind) ? 60 : 0);
+  const out = { ink: hex, edge: outline(hex, behind), on: against(hex) };
+  // Scend's own black gives way to white where white needs no edge, and in the
+  // arrows of a flowchart always: thin black lines look blurred in white ones.
+  const light = ink("accent", "light");
+  const own =
+    (!m.color && !plain) || (m.kind === "diagram" && out.edge === light);
+  if (
+    own &&
+    out.edge &&
+    (m.kind === "diagram" || !behind || !outline(light, behind))
+  )
+    Object.assign(out, {
+      ink: light,
+      edge: outline(light, behind),
+      on: against(light),
+    });
+  const under = picture?.strokes && fillAt(picture, area, grid);
+  if (under && alike(out.ink, under)) out.edge = against(out.ink);
+  if (m.nodes) out.chip = against(out.ink);
   if (m.fill) out.fill = ink(m.fill, shade);
   if (m.strokes) {
     out.strokes = [];
     for (const s of m.strokes) {
       const next = {
         ...s,
-        color: ink(s.color || m.color, shade),
+        color: s.color ? ink(s.color, shade) : out.ink,
         ...(s.fill && { fill: ink(s.fill, shade) }),
       };
       if (s.text) {
@@ -470,6 +524,7 @@ function paint(m, grid, area, part) {
         const below = out.strokes.findLast((o) => o.fill && inside(o, at));
         const under = next.fill || below?.fill;
         if (!s.rect && below?.rect) next.within = below.rect;
+        next.under = !!under;
         const wanted = s.rect ? null : next.color;
         next.words = !under
           ? next.color
@@ -477,6 +532,12 @@ function paint(m, grid, area, part) {
             ? wanted
             : against(under);
       }
+      // A line on a shape is seen against that shape, not the screen.
+      const at = s.points ? s.points[s.points.length >> 1] : { x: s.x, y: s.y };
+      const below = s.text
+        ? null
+        : out.strokes.findLast((o) => o.fill && inside(o, at));
+      next.edge = outline(next.color, below ? [below.fill] : behind);
       out.strokes.push(next);
     }
   }
@@ -490,6 +551,16 @@ function paint(m, grid, area, part) {
       return { fill, on: against(fill) };
     });
   return out;
+}
+// The colour a picture has in the middle of an area, or undefined.
+function fillAt({ strokes, place }, area, grid) {
+  if (!place?.w || !place.h) return undefined;
+  const at = {
+    x: ((area.x + (area.w || 0) / 2 - place.x) * 100) / place.w,
+    y: ((area.y + (area.h || 0) / 2 - place.y) * 100) / place.h,
+  };
+  const top = strokes.findLast((s) => s.fill && inside(s, at));
+  return top && ink(top.fill, tone(grid, place));
 }
 // Whether a point is in the box around a filled stroke.
 function inside(s, at) {
@@ -893,7 +964,7 @@ const annotateTool = {
               type: "array",
               maxItems: MAX.strokes,
               description:
-                "For sketch: the picture in its own 100 by 100 frame, y down, drawn in order, so big filled shapes first and details last. Work out where each part goes so that parts meet, such as a head on its body. Draw everything the user named. Use the whole frame, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes. Name parts with arrow marks, not text strokes. A text stroke must fit inside its shape or stand clear of every shape and other text. Steps of a process are a diagram, not a sketch.",
+                "For sketch: the picture in its own 100 by 100 frame, y down, drawn in order, so big filled shapes first and details last. Work out where each part goes so that parts meet, such as a head on its body. Draw everything the user named. Use the whole frame, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes. Draw things with shapes, never with letters or signs such as X or <. Name parts with arrow marks, not text strokes. A text stroke must fit inside its shape or stand clear of every shape and other text; beside a shape, give it align left and an x just past the shape. For several stages, put one under the other, each with its words to its right: side by side there is little room for words. Steps of a process are a diagram, not a sketch.",
               items: {
                 type: "object",
                 required: ["shape"],
@@ -903,7 +974,7 @@ const annotateTool = {
                   x: {
                     type: "number",
                     description:
-                      "Left edge of a rect or ellipse. Centre of an arc or text",
+                      "Left edge of a rect, an ellipse or a text with align left. Centre of an arc or any other text",
                   },
                   y: {
                     type: "number",
@@ -925,9 +996,14 @@ const annotateTool = {
                   text: { type: "string", description: "text, rect" },
                   size: {
                     type: "number",
-                    description: "Text height, normally 4 to 10",
+                    description:
+                      "Text height: 3 to 4 for a label, 6 for a title",
                   },
-                  align: { type: "string", enum: ["center", "left"] },
+                  align: {
+                    type: "string",
+                    enum: ["center", "left"],
+                    description: "What x means for a text. center if left out",
+                  },
                   smooth: { type: "boolean" },
                   color: { type: "string" },
                   fill: { type: "string" },
@@ -973,7 +1049,8 @@ const annotateTool = {
             },
             title: {
               type: "string",
-              description: "For mockup: the name in its title bar",
+              description:
+                "mockup: the name in its title bar. sketch, diagram: a heading above it",
             },
             parts: {
               type: "array",

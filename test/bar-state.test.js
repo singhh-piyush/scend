@@ -7,6 +7,8 @@ const {
   isWaiting,
   writingStep,
   SpokenWords,
+  SteadyView,
+  LongWait,
 } = require("../app/bar-state");
 const { Spring, TideMotion, voiceLines, penAt } = require("../app/bar-motion");
 const { translate } = require("../app/i18n");
@@ -113,6 +115,8 @@ test("bar controls and states have all three translations", () => {
       "Unmute microphone",
       "Thinking",
       "Working",
+      "Still thinking",
+      "Still thinking · {minutes} min",
       "Drawing",
       "Listening",
       "Paused",
@@ -182,8 +186,8 @@ test("Drawing shows while the drawing is written or drawn, not while it thinks",
   const during = (tool) =>
     barState({ busy: true, progress: writingStep(tool) });
   assert.equal(during("annotate"), "drawing");
-  assert.equal(during("desktop"), "working");
-  for (const tool of ["plan", "", undefined])
+  // Named once it runs. Until then nothing happened yet.
+  for (const tool of ["desktop", "run_steps", "plan", "", undefined])
     assert.equal(during(tool), "thinking");
   assert(isWaiting("Thinking…"));
   assert(isWaiting("Looking…"));
@@ -247,4 +251,70 @@ test("your last words go before Thinking, but never before a question or a pause
   assert.equal(barState({ ...task, busy: false, paused: true }), "paused");
   assert.equal(barState({ ...task, speaking: true }), "listening");
   assert.equal(barState({ ...task, heard: false }), "thinking");
+});
+
+const mocked = (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  return (ms) => t.mock.timers.tick(ms);
+};
+test("a word stays long enough to read, and the newest one comes next", (t) => {
+  const tick = mocked(t);
+  const seen = [];
+  let want;
+  const steady = new SteadyView(() => say(want));
+  const say = (text, sign = "") => {
+    want = text;
+    const { text: shown } = steady.show({ state: text, text, sign });
+    if (seen.at(-1) !== shown) seen.push(shown);
+  };
+  say("Thinking");
+  tick(50);
+  // The first word gives way at once, so a quick command names its step.
+  say("Opening Notepad");
+  // Then the work changes every 100 ms for two seconds.
+  for (let i = 0; i < 20; i++) {
+    say(i % 2 ? "Thinking" : "Typing");
+    tick(100);
+  }
+  assert.deepEqual(seen, ["Thinking", "Opening Notepad", "Thinking"]);
+  say("Drawing");
+  tick(SteadyView.least);
+  assert.equal(seen.at(-1), "Drawing");
+  // A countdown shows each second on time.
+  say("Sending in 4", "wait");
+  assert.equal(seen.at(-1), "Sending in 4");
+  say("Sending in 3", "wait");
+  assert.equal(seen.at(-1), "Sending in 3");
+  say("Clicking");
+  assert.equal(seen.at(-1), "Clicking");
+  steady.clear();
+  say("Thinking");
+  assert.equal(seen.at(-1), "Thinking");
+});
+test("a long wait says that it still thinks, and for how long", (t) => {
+  const tick = mocked(t);
+  const tr = (text) => text;
+  const seen = [];
+  const wait = new LongWait(() => seen.push(wait.text(tr)));
+  wait.start();
+  tick(LongWait.long - 1);
+  assert.equal(wait.text(tr), "Thinking");
+  wait.start();
+  tick(1);
+  tick(60000 - LongWait.long);
+  tick(60000);
+  tick(60000);
+  assert.deepEqual(seen, [
+    "Still thinking",
+    "Still thinking · 1 min",
+    "Still thinking · 2 min",
+    "Still thinking · 3 min",
+  ]);
+  // Anything else in between starts the count again.
+  wait.stop();
+  tick(600000);
+  assert.equal(seen.length, 4);
+  wait.start();
+  assert.equal(wait.text(tr), "Thinking");
+  wait.stop();
 });

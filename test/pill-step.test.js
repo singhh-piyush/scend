@@ -61,9 +61,15 @@ test("the pill never shows typed text, also when it is typed key by key", () => 
   );
 });
 
-test("looking, waiting and pointing are not steps to show", () => {
+test("looking says so and names no app", () => {
+  for (const tool of ["get_window_state", "get_browser_state", "verify_state"])
+    assert.equal(
+      says(cua(tool, { pid: 1 }), "claude"),
+      "Looking at the screen",
+    );
+});
+test("waiting, lists and pointing are not steps to show", () => {
   for (const step of [
-    cua("get_window_state", { pid: 1 }),
     cua("list_windows"),
     { action: "cua", text: "{" },
     { action: "wait" },
@@ -90,31 +96,32 @@ test("every step has Korean and Chinese words", () => {
       assert.notEqual(translate(locale, text), text, locale + ": " + text);
 });
 
-test("a step stays for the next one, never flickers, and goes when it is old", (t) => {
-  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  const seen = [];
-  const line = new StepLine(() => seen.push(line.now?.text ?? null));
-  const step = (text) => line.set({ sign: "point", text });
-  step("a");
-  t.mock.timers.tick(100);
-  step("b");
-  t.mock.timers.tick(100);
-  step("c");
-  assert.deepEqual(seen, ["a"]);
-  t.mock.timers.tick(500);
-  assert.deepEqual(seen, ["a", "c"]);
-  t.mock.timers.tick(5000);
-  assert.equal(line.now.text, "c");
-  // The same step again keeps it up.
-  step("c");
-  t.mock.timers.tick(5900);
-  assert.equal(line.now.text, "c");
-  t.mock.timers.tick(200);
+test("a step stays while it runs, then for the next one, and goes when it is old", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const line = new StepLine(() => {});
+  const text = () => line.now?.text;
+  const look = { sign: "", text: "Looking at the screen", look: true };
+  line.set({ sign: "keys", text: "Typing" });
+  // Typing a long text takes a while.
+  t.mock.timers.tick(20000);
+  assert.equal(text(), "Typing");
+  line.rest();
+  t.mock.timers.tick(3000);
+  // Looking in between is not news, and does not keep old words up.
+  line.set(look);
+  line.rest();
+  assert.equal(text(), "Typing");
+  t.mock.timers.tick(StepLine.most - 3000);
   assert.equal(line.now, null);
-  step("d");
-  step("e");
-  line.clear();
+  line.set(look);
+  assert.equal(text(), "Looking at the screen");
+  line.set({ sign: "point", text: "Clicking" });
+  assert.equal(text(), "Clicking");
+  line.rest();
+  // The next step starts over.
+  line.set({ sign: "point", text: "Clicking" });
   t.mock.timers.tick(9000);
-  assert.equal(seen.at(-1), "d");
+  assert.equal(text(), "Clicking");
+  line.clear();
   assert.equal(line.now, null);
 });

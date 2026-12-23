@@ -113,6 +113,21 @@ function tone(grid, rect, previous) {
   return mean >= 128 ? "dark" : "light";
 }
 
+// The greys behind an area, each once, as colours. `by` widens the area. null
+// when the screen wasn't seen.
+function greys(grid, rect, by = 0) {
+  if (!grid?.luma?.length || !rect) return null;
+  const cell = (v, n) =>
+    Math.max(0, Math.min(n - 1, Math.floor((v / 1000) * n)));
+  const found = new Set();
+  const right = cell(rect.x + (rect.w || 0) + by, grid.width),
+    bottom = cell(rect.y + (rect.h || 0) + by, grid.height);
+  for (let y = cell(rect.y - by, grid.height); y <= bottom; y++)
+    for (let x = cell(rect.x - by, grid.width); x <= right; x++)
+      found.add(grid.luma[y * grid.width + x]);
+  return [...found].map((v) => "#" + v.toString(16).padStart(2, "0").repeat(3));
+}
+
 // The part of the screen a block covers, in thousandths, for its tone.
 // The box's tone, kept readable under coloured text.
 function boxTone(grid, b) {
@@ -311,6 +326,7 @@ module.exports = {
   readingTime,
   check,
   clean,
+  greys,
   lumaGrid,
   tone,
   ACTIONS,

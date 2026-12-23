@@ -162,18 +162,53 @@
       left,
       x: left ? a.x + pad : a.x + box.width / 2,
       y: a.y + box.height / 2,
-      size: Math.min((s.size ?? 5) * down, box.height * 0.62),
+      size: Math.min(
+        (s.size ?? 5) * down,
+        box.height * 0.62,
+        wordy(s.text) ? WORDS.most : Infinity,
+      ),
       room: w * across - 2 * pad,
     };
   }
+  // Letters that say something, unlike an "X X" that stands for a thing.
+  const wordy = (text) => /\p{L}{2}/u.test(text) && !/^(\p{L})\1*$/u.test(text);
+  const WORDS = { least: 12, usual: 20, most: 32 }; // px
+  // Models size words for a small picture. In a large one the biggest words
+  // get `most` and the others keep their proportion, but stay readable.
+  function sizes(strokes, down) {
+    const big = Math.max(
+      0,
+      ...strokes.map((s) =>
+        s.shape === "text" && s.size && wordy(s.text) ? s.size * down : 0,
+      ),
+    );
+    const k = big > WORDS.most ? WORDS.most / big : 1;
+    return (s) =>
+      !wordy(s.text)
+        ? (s.size ?? 10) * down
+        : Math.max(
+            WORDS.least,
+            s.size ? s.size * down * k : Math.min(10 * down, WORDS.usual),
+          );
+  }
+  // Outlines stay fine in a large picture. A wide stroke is a shape of its
+  // own, such as an arm, and grows with the picture.
+  function pen(width, scale) {
+    const fine = Math.min(scale, 2.5);
+    const part = Math.max(0, Math.min(1, (width - 3) / 3));
+    return Math.max(1.5, width * (fine + (scale - fine) * part));
+  }
   function sketch(strokes, box, aspect) {
+    const sized = sizes(strokes, fit(box, aspect).down);
     const { scale, across, down, point } = fit(box, aspect);
     return strokes.map((s) => {
       const base = {
         color: s.color,
         fill: s.fill,
         // A mock-up has thin lines, a picture bold ones.
-        width: Math.max(1.5, (s.width ?? (aspect ? 0.6 : 2)) * scale),
+        width: pen(s.width ?? (aspect ? 0.6 : 2), scale),
+        edge: s.edge,
+        under: s.under,
       };
       if (s.shape === "text") {
         const left = s.align === "left";
@@ -184,8 +219,10 @@
           text: s.text,
           words: s.words,
           left,
+          align: s.align,
+          within: !!s.within,
           ...point(s),
-          size: (s.size ?? 10) * down,
+          size: sized(s),
           room: (left ? to - s.x : 2 * Math.min(s.x - from, to - s.x)) * across,
         };
       }
@@ -216,6 +253,8 @@
     roundedRect,
     fit,
     sketch,
+    wordy,
+    WORDS,
   };
   if (typeof module !== "undefined") module.exports = api;
   else globalThis.shapes = api;

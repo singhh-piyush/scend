@@ -57,6 +57,11 @@ let reviewing = false,
   restTimer,
   doneTimer;
 const stepLine = new StepLine(() => refresh());
+const steady = new SteadyView(() => refresh());
+const longWait = new LongWait(() => refresh());
+// The model has been asked in this task. Before that, and in a built-in
+// command, a step without words of its own is "Working".
+let asked = false;
 const spokenWords = new SpokenWords(() => refresh());
 function cancelResult() {
   clearTimeout(doneTimer);
@@ -154,9 +159,15 @@ function muteMic(value) {
 function refresh() {
   const text = !!input.value.trim();
   if (text || !invoked || voice) $("command").classList.remove("submitted");
-  const state = barState({
+  let state = barState({
     busy: busy || released,
-    progress: progress ?? (stepLine.now && { action: "step" }),
+    progress: draws(progress?.action)
+      ? progress
+      : stepLine.now
+        ? { action: "step" }
+        : asked
+          ? null
+          : progress,
     voice,
     hearing: hearing && !released,
     heard: spokenWords.held,
@@ -166,6 +177,22 @@ function refresh() {
     notice,
     asking,
   });
+  if (state === "thinking" && !reviewing) longWait.start();
+  else longWait.stop();
+  let view = null;
+  if (["thinking", "working", "drawing"].includes(state)) {
+    const step = state === "working" ? stepLine.now : null;
+    view = steady.show({
+      state,
+      sign: step?.sign || "",
+      text:
+        step?.text ??
+        (state === "thinking"
+          ? longWait.text(tr)
+          : tr(state === "working" ? "Working" : "Drawing")),
+    });
+    state = view.state;
+  } else steady.clear();
   $("go").hidden = !text && !!prefs?.wayland;
   $("go").classList.toggle(
     "text",
@@ -177,24 +204,23 @@ function refresh() {
       ? tr("End voice")
       : tr("Start voice");
   $("go").setAttribute("aria-label", $("go").title);
-  const label = {
-    input: "",
-    listening: playback.active
-      ? tr(playback.pending ? "Preparing voice…" : "Speaking")
-      : muted
-        ? tr("Mic off")
-        : !audioReady
-          ? tr("Starting mic…")
-          : wording?.listening || tr("Listening"),
-    thinking: tr("Thinking"),
-    working: stepLine.now?.text ?? tr("Working"),
-    drawing: tr("Drawing"),
-    paused: tr("Paused"),
-    asking: tr("Waiting for you"),
-    done: wording?.done || tr("Done"),
-    result: outcome && tr(outcomeLabel(outcome)),
-    notice,
-  }[state];
+  const label =
+    view?.text ??
+    {
+      input: "",
+      listening: playback.active
+        ? tr(playback.pending ? "Preparing voice…" : "Speaking")
+        : muted
+          ? tr("Mic off")
+          : !audioReady
+            ? tr("Starting mic…")
+            : wording?.listening || tr("Listening"),
+      paused: tr("Paused"),
+      asking: tr("Waiting for you"),
+      done: wording?.done || tr("Done"),
+      result: outcome && tr(outcomeLabel(outcome)),
+      notice,
+    }[state];
   // Hearing you is shown by the lines. Everything else is said in words.
   const hears =
     state === "listening" &&
@@ -203,7 +229,7 @@ function refresh() {
   bar.dataset.sign = playback.active ? "speaks" : "hears";
   // A new step rolls in from below, and so does the word after the last one.
   const before = bar.dataset.step || motion.wrote();
-  bar.dataset.step = (state === "working" && stepLine.now?.sign) || "";
+  bar.dataset.step = view?.sign || "";
   $("lines").hidden = !hears;
   $("lines").classList.toggle("waiting", !hearing || released);
   motion.words(hears ? spokenWords.words : []);
@@ -808,9 +834,12 @@ scend.on("ui", async (name, data, token) => {
       if (!data && busy && outcome) break;
       progress = data;
       if (data?.pill) stepLine.set(data.pill);
-      else if (barState({ busy: true, progress }) === "drawing")
-        stepLine.clear();
+      else if (draws(data?.action)) stepLine.clear();
+      else stepLine.rest();
       refresh();
+      break;
+    case "stepDone":
+      stepLine.rest();
       break;
     case "scope":
       updateScope(data);
@@ -833,11 +862,16 @@ scend.on("ui", async (name, data, token) => {
       break;
     case "writing":
       if (!busy) break;
+      asked = true;
       progress = writingStep(data);
       refresh();
       break;
     case "status":
-      if (busy && isWaiting(data, tr)) progress = null;
+      if (busy && isWaiting(data, tr)) {
+        asked = true;
+        progress = null;
+        stepLine.rest();
+      }
       status(data);
       break;
     case "whisperUnavailable":
@@ -852,6 +886,7 @@ scend.on("ui", async (name, data, token) => {
 
     case "busy":
       stepLine.clear();
+      asked = false;
       if (data) {
         if (playback.reading) silenceReply();
         cancelResult();

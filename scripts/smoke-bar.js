@@ -24,7 +24,8 @@ module.exports = async function recordBar({
   ipcMain.on("resize", collect);
   await run('wording=null;input.value="";refresh();input.blur()');
   const sample = async (name, js, ms = 730) => {
-    await run(js + ";refresh()");
+    // Take each state at once, without the time the last one is kept.
+    await run("steady.clear();" + js + ";refresh()");
     await wait(ms);
     const shape = await run(
       '(()=>{const r=bar.getBoundingClientRect();return [bar.dataset.state,r.width,r.height,r.x+r.width/2,innerWidth/2,$("details").offsetWidth]})()',

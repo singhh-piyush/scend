@@ -1,7 +1,7 @@
 // What the pill says while Scend acts, such as "Going to youtube.com", and the
 // sign beside it. It comes from the action itself, so it costs no tokens. It
 // never holds typed text: the pill can appear in screenshots and recordings.
-const { chord, keys, reads, site } = require("./approvals");
+const { chord, keys, pressed, reads, site } = require("./approvals");
 
 // Windows names a program by its file. These are the names people know.
 const programs = {
@@ -42,6 +42,7 @@ const point = ["Clicking", "Clicking in {app}", "point"];
 const drag = ["Dragging", "Dragging in {app}", "point"];
 const scroll = ["Scrolling", "Scrolling in {app}", "point"];
 const type = ["Typing", "Typing in {app}", "keys"];
+const record = ["Recording the screen", "Recording the screen", "app"];
 const work = ["Working", "Working in {app}", "app"];
 const kinds = {
   __proto__: null,
@@ -57,10 +58,16 @@ const kinds = {
   set_value: type,
   browser_type: type,
   run_steps: work,
+  record,
 };
 
+// Tools that only look at a window or the screen. Others that read, such as
+// the list of tools, don't look at anything.
+const looks = /^(?:get_window_state|get_browser_state|verify_state)$/;
+
 // app: the program the action goes to, if known. Null for a step that isn't
-// worth showing, such as reading the screen or waiting.
+// worth showing, such as waiting. Looking names no app: with a name it reads as
+// if Scend changed something there.
 function pillStep(step, app, tr = (text) => text) {
   let action = step?.action;
   let args = step || {};
@@ -72,7 +79,10 @@ function pillStep(step, app, tr = (text) => text) {
     } catch {
       return null;
     }
-    if (reads(action)) return null;
+    if (reads(action))
+      return looks.test(action)
+        ? { sign: "", text: tr("Looking at the screen"), look: true }
+        : null;
   }
   const say = (sign, text, values = {}) => ({
     sign,
@@ -91,8 +101,7 @@ function pillStep(step, app, tr = (text) => text) {
       : say("app", "Opening an app");
   }
   if (["press", "press_key", "hotkey"].includes(action)) {
-    const text =
-      action === "press" ? String(args.text) : chord(args.keys ?? args.key);
+    const text = action === "press" ? String(args.text) : chord(pressed(args));
     return namedKeys(text)
       ? say("keys", "Pressing {keys}", { keys: keys(text) })
       : say("keys", "Pressing keys");
