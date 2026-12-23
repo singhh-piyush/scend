@@ -121,81 +121,38 @@
   function tidy(group, m, frame) {
     const list = shapes.sketch(m.paint.strokes, frame, m.aspect);
     const drawn = list.map((s) => s.box).filter(Boolean);
-    const loose = list.filter((s) => !s.d);
-    // Words and letters that stand for a thing are each read their own way.
-    for (const says of [true, false]) {
-      const free = loose.filter(
-        (s) => !s.align && shapes.wordy(s.text) === says,
-      );
-      const read = free.map((s) => ({
-        x: s.x,
-        y: s.y,
-        width: measure(s.text, s.size),
-        height: s.size,
-      }));
-      if (!shapes.startAtX(read, drawn, frame)) continue;
-      for (const s of free) {
-        s.left = true;
-        s.room = frame.x + frame.width - s.x;
-      }
-    }
+    const fixed = [];
     for (const s of list) {
       if (!s.d || !s.text) continue;
-      // In a field or a button: smaller still, if nothing else fits.
-      const fit = shapes.fitWords(
-        s.text,
-        s.size,
-        s.room,
-        s.box.height * 0.9,
-        measure,
-      );
-      const k = Math.min(
-        1,
-        s.room / fit.width,
-        (s.box.height * 0.9) / fit.height,
-      );
-      Object.assign(s, { lines: fit.lines, size: fit.size * k });
-    }
-    const boxes = loose.map((s) => {
-      const says = shapes.wordy(s.text);
-      // Near an edge words may move over instead of getting tiny.
-      const room =
-        says && !s.within ? Math.max(s.room, frame.width * 0.4) : s.room;
-      let fit = { size: s.size, width: measure(s.text, s.size) };
-      if (says) fit = shapes.fitWords(s.text, s.size, room, 1e6, measure);
-      else if (room > 0 && fit.width > room)
-        fit = { size: (s.size * room) / fit.width, width: room };
-      Object.assign(s, { size: fit.size, lines: fit.lines });
-      const height = fit.height ?? fit.size;
-      const x = s.left ? s.x : s.x - fit.width / 2;
-      const inFrame = Math.max(
-        frame.x,
-        Math.min(x, frame.x + frame.width - fit.width),
-      );
-      const at = says && !s.within ? inFrame : x;
-      const box = {
+      const tall = s.box.height * 0.9;
+      const fit = sketchWords.fitWords(s.text, s.size, s.room, tall, measure);
+      Object.assign(s, { lines: fit.lines, size: fit.size });
+      fixed.push({
         text: s.text,
-        x: at,
-        y: s.y - height / 2,
+        x: s.left ? s.x : s.x - fit.width / 2,
+        y: s.y - fit.height / 2,
         width: fit.width,
-        height,
-      };
-      const home = says ? box : placement.within(box, drawn);
-      s.x += home.x - x;
-      s.y += home.y - box.y;
-      return home;
-    });
+        height: fit.height,
+      });
+    }
+    const loose = list.filter((s) => !s.d);
     let area = frame;
-    placement.apart(boxes, drawn).forEach((box, i) => {
-      area = union(area, box);
-      if (box === boxes[i]) return;
-      const s = loose[i];
-      s.x += box.x - boxes[i].x;
-      s.y += box.y - boxes[i].y;
-      // Off the shape, so in its own colour.
-      s.words = s.color;
-      s.under = false;
-    });
+    sketchWords
+      .arrange(loose, drawn, frame, measure, fixed)
+      .forEach((box, i) => {
+        const s = loose[i];
+        area = union(area, box);
+        const left = box.start || box.lines.length === 1;
+        Object.assign(s, {
+          left,
+          x: left ? box.x : box.x + box.width / 2,
+          y: box.y + box.height / 2,
+          size: box.size,
+          lines: box.lines,
+        });
+        // Off the shape, so in its own colour.
+        if (box.moved) Object.assign(s, { words: s.color, under: false });
+      });
     return { list, area };
   }
   function fade(el, delay, duration = 220) {
@@ -771,9 +728,29 @@
       });
     } else if (m.kind === "sketch") {
       const { point } = shapes.fit(target, m.aspect);
-      const asked = bounds([point({ x: 0, y: 0 }), point({ x: 100, y: 100 })]);
+      const wanted = bounds([point({ x: 0, y: 0 }), point({ x: 100, y: 100 })]);
+      let asked = wanted;
       let { list, area } = tidy(group, m, asked);
-      const at = settle(own, { ...area, scale: 1 }, screen, 0.5);
+      let at = settle(own, { ...area, scale: 1 }, screen, 0.5);
+      // Words that had to get small: a larger picture gives them room, if the
+      // screen has it.
+      const small = (l) =>
+        l.some((s) => !s.d && shapes.wordy(s.text) && s.size < 15);
+      if (!m.still && !m.over && at.free && at.k === 1 && small(list))
+        for (const k of [1.3, 1.6, 2]) {
+          const more = {
+            x: asked.x - (asked.width * (k - 1)) / 2,
+            y: asked.y - (asked.height * (k - 1)) / 2,
+            width: asked.width * k,
+            height: asked.height * k,
+          };
+          const next = tidy(group, m, more);
+          const spot = settle(own, { ...next.area, scale: 1 }, screen, 0.5);
+          if (!spot.free || spot.k < 1 || !placement.onScreen(spot, screen))
+            break;
+          [asked, list, area, at] = [more, next.list, next.area, spot];
+          if (!small(list)) break;
+        }
       own.frame = asked;
       if (at.x !== area.x || at.y !== area.y) {
         own.frame = {
@@ -791,7 +768,7 @@
           ({ list, area } = tidy(group, m, own.frame));
         }
       }
-      Object.assign(own, at.found, { asked, area });
+      Object.assign(own, at.found, { asked: wanted, area });
       own.solid = true;
       const total = list.reduce((sum, s) => sum + (s.length || 60), 0);
       const pace = Math.min(1.1, 2600 / total); // the whole picture in 2.6 s
@@ -1021,7 +998,17 @@
     return out;
   };
 
-  scend.on("annotate", (m) => {
+  // Nothing is measured before the font is there: a first drawing comes right
+  // after the page. Until then messages wait in their order.
+  let waiting = [];
+  const start = () => {
+    const list = waiting;
+    waiting = null;
+    list.forEach(receive);
+  };
+  document.fonts.load("600 15px " + fontFamily()).then(start, start);
+  scend.on("annotate", (m) => (waiting ? waiting.push(m) : receive(m)));
+  function receive(m) {
     if (m.zone !== undefined) state.zone = m.zone;
     if (m.cursor !== undefined) state.cursor = m.cursor;
     if (m.op === "draw") {
@@ -1038,5 +1025,5 @@
         requestAnimationFrame(() => scend.send("layer:placed", m.seq, [])),
       );
     }
-  });
+  }
 })();

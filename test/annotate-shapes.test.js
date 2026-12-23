@@ -4,8 +4,6 @@ const {
   arrow,
   ring,
   sketch,
-  fitWords,
-  startAtX,
   curve,
   roundedRect,
 } = require("../app/annotate-shapes");
@@ -132,24 +130,4 @@ test("outlines stay fine in a large picture, wide strokes grow with it", () => {
   assert.equal(width(undefined), 5);
   assert.equal(width(3), 7.5);
   assert.equal(width(10), 70);
-});
-
-test("words go on more lines instead of getting too small", () => {
-  const measure = (t, size) => t.length * size * 0.5;
-  const long = "Chromosomes line up at the equator";
-  const fit = fitWords(long, 20, 120, 1e6, measure);
-  assert.equal(fit.lines.join(" "), long);
-  assert.ok(fit.lines.length > 1 && fit.size >= 12 && fit.width <= 120);
-  assert.deepEqual(fitWords("Cell", 20, 120, 1e6, measure).lines, ["Cell"]);
-  // No spaces to break at, and no room at all.
-  assert.ok(fitWords("染色体排列在细胞中央", 20, 60, 1e6, measure).width <= 60);
-  assert.ok(fitWords("Cell", 20, 0, 1e6, measure).size >= 12);
-});
-
-test("words whose x is meant as their start are read that way", () => {
-  const cell = { x: 5, y: 10, width: 36, height: 17 };
-  const frame = { x: 0, y: 0, width: 100, height: 100 };
-  const w = (x, width) => ({ x, y: 18, width, height: 5 });
-  assert.equal(startAtX([w(12, 24), w(45, 34)], [cell], frame), true);
-  assert.equal(startAtX([w(23, 24), w(72, 34)], [cell], frame), false);
 });

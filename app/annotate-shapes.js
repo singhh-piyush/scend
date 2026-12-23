@@ -198,66 +198,6 @@
     const part = Math.max(0, Math.min(1, (width - 3) / 3));
     return Math.max(1.5, width * (fine + (scale - fine) * part));
   }
-  // Words in the room they have: smaller first, then on more lines, never
-  // under a readable size. measure(text, size) is their width.
-  function fitWords(text, size, room, tall, measure) {
-    const wide = (lines, at) => Math.max(...lines.map((l) => measure(l, at)));
-    const wrap = (at) => {
-      const lines = [""];
-      for (const word of text
-        .split(/(?<=\s)/)
-        .flatMap((w) => (measure(w.trim(), at) > room ? [...w] : [w]))) {
-        if (lines.at(-1) && measure((lines.at(-1) + word).trim(), at) > room)
-          lines.push("");
-        lines[lines.length - 1] += word;
-      }
-      return lines.map((l) => l.trim()).filter(Boolean);
-    };
-    const made = (lines, at) => ({
-      lines,
-      size: at,
-      width: wide(lines, at),
-      height: lines.length === 1 ? at : lines.length * at * 1.2,
-    });
-    const least = Math.min(size, WORDS.least);
-    const one = (size * room) / (wide([text], size) || 1);
-    if (one >= Math.min(size, Math.max(least, size * 0.8)))
-      return made([text], Math.min(size, one));
-    let last;
-    for (let at = size; ; at = Math.max(least, at - 1)) {
-      last = made(wrap(at), at);
-      if (last.height <= tall || at <= least) return last;
-    }
-  }
-  // Whether the loose words of a sketch start at their x instead of having
-  // their middle there. Models often mean that and don't say it. Then, read
-  // as middles, words stick out of the picture or lie half on a shape.
-  // Words: {x, y, width, height}, x as given. All in one unit.
-  function startAtX(words, boxes, frame) {
-    const shared = (a, b) =>
-      Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
-      Math.max(
-        0,
-        Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y),
-      );
-    const all = { x: frame.x, y: -1e6, width: frame.width, height: 2e6 };
-    const cost = (left) =>
-      words.reduce((sum, w) => {
-        const b = {
-          ...w,
-          x: left ? w.x : w.x - w.width / 2,
-          y: w.y - w.height / 2,
-        };
-        const part = (o) => shared(b, o) / (b.width * b.height || 1);
-        return (
-          sum +
-          1 -
-          part(all) +
-          Math.max(0, ...boxes.map(part).map((f) => 2 * Math.min(f, 1 - f)))
-        );
-      }, 0);
-    return cost(true) + 0.1 * words.length < cost(false);
-  }
   function sketch(strokes, box, aspect) {
     const sized = sizes(strokes, fit(box, aspect).down);
     const { scale, across, down, point } = fit(box, aspect);
@@ -314,8 +254,7 @@
     fit,
     sketch,
     wordy,
-    fitWords,
-    startAtX,
+    WORDS,
   };
   if (typeof module !== "undefined") module.exports = api;
   else globalThis.shapes = api;

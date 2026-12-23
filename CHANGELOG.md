@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-- Large drawings are readable. Words in a drawing are 12 to 32 pixels high, go on more lines when they need to and stay on the screen. Before, they grew with the drawing, could run off the screen, and a title could be tiny. Outlines stay fine too, and words land beside or inside their shape when the model gives the place where they start.
+- Large drawings are readable. Words in a drawing are 12 to 32 pixels high, stay on the screen and stay over or beside their part. Where they have little room they get smaller together or go on more lines, and the drawing gets larger if the screen has space. Before, words grew with the drawing, ran off the screen or were scattered. Letters used as a part of a picture stay inside their shape, and outlines stay fine.
 - Arrows and other marks no longer have a blurry pale outline. They have none where they stand out from the screen, and a crisp one, nearly always dark, where they would be hard to see.
+- The pill's words are steadier. They no longer flip between "Thinking" and "Working" each time Scend waits or looks something up, and each one stays for at least 1.2 seconds. A step that takes long keeps its name until it is over.
+- After 12 seconds of thinking the pill says "Still thinking", and after a minute for how long, so a slow answer doesn't look stuck.
+- The pill names an app only when Scend does something in it, and then the right one. It could name the app in front, such as "Working in Claude" while Scend typed in Notepad. When Scend only reads a window, it says "Looking at the screen".
 - Asked to delete a file for good, Scend no longer tries Shift+Delete in File Explorer again and again, where it does nothing. It uses a terminal command that names the one file, and asks you before it runs, on Autopilot too.
 - A form or message that was sent is no longer called "Not done" because the app stopped showing what was in it. The check now knows what Scend typed, and takes the app's own confirmation as proof. Scend also never sends, posts, pays or orders a second time to pass the check, and asks you before it does so after **continue**.
 - The agent cursor looks sharp. It is now Cua Driver's arrow, black with a thin white outline and without a glow. Pick another colour, or your own, in Settings > Look > **Cursor colour**. A glow colour you picked before is now the colour of the arrow.

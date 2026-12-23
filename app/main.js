@@ -161,7 +161,7 @@ const {
   stepLabel,
   reads: readTool,
 } = require("./approvals");
-const { pillStep } = require("./pill-step");
+const { pillStep, titled } = require("./pill-step");
 const { Numbers, numberCommand } = require("./controls/numbers");
 const { platformAccess } = require("./controls/platform");
 const { pointTarget } = require("./controls/map");
@@ -490,13 +490,25 @@ function targetName() {
 // one that waits for approval or is refused was never done.
 function pillOf(entry, step, name) {
   if (!step || entry.state !== "Dispatching") return null;
-  if (step.action === "cua" && !name && !readTool(toolName(step)))
-    try {
-      name = toolWindow(JSON.parse(step.text).arguments)?.app?.name;
-    } catch {
-      // The words then leave the app out.
-    }
   return pillStep(step, name, tr);
+}
+// The name of the app a step acts in, or "" if that isn't certain. The window
+// in front is only a guess for a call that names another one or none.
+function actsIn(step) {
+  try {
+    let app;
+    if (step.action === "cua") {
+      if (readTool(toolName(step))) return "";
+      app = namedWindow(JSON.parse(step.text).arguments)?.app;
+    } else if (!["open", "visit", "launch"].includes(step.action))
+      app = stepWindow(step, working().bounds)?.app;
+    // The taskbar and the desktop aren't apps, and neither is Scend's bar.
+    return !app || ["taskbar", "desktop"].includes(app.id) || ownMark(app).self
+      ? ""
+      : app.name || "";
+  } catch {
+    return "";
+  }
 }
 // Home shows the current step in full.
 const stepOf = new WeakMap();
@@ -510,12 +522,7 @@ function showStep(entry) {
     });
     return;
   }
-  const name =
-    targetName() ||
-    (!["cua", "open", "visit", "launch"].includes(entry.action)
-      ? require("./controls/front").frontApp()?.name
-      : "") ||
-    "";
+  const name = targetName() || (step ? actsIn(step) : "");
   ui("progress", {
     name,
     index: journal.active.steps.length,
@@ -970,6 +977,14 @@ function toolWindow(args = {}) {
     return { app: { id: args.app, name: args.app } };
   }
   return front.frontWindow() ?? { app: front.frontApp() };
+}
+// The window a Cua call names itself, also by its title. Null if it names none,
+// or if more than one app has a window with that title.
+function namedWindow(args = {}) {
+  if (args.window_id || args.pid || args.app) return toolWindow(args);
+  return titled(args.window, () =>
+    (front.topWindows() || []).map((id) => front.windowInfo(id)),
+  );
 }
 let simulation = false,
   recovery = new Recovery(),
@@ -3602,6 +3617,7 @@ async function dispatchBatch(steps, localOnly, resolveStep) {
   } finally {
     if (journal.active === task) {
       journal.finishStep(batch.entry);
+      ui("stepDone");
       if (!localOnly && !resolveStep) journal.checkpoint(task, start, steps);
     }
     if (executing === token) executing = undefined;

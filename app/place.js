@@ -335,6 +335,7 @@
     MARGIN,
     GAP,
     overlap,
+    shared,
     inside,
     onScreen,
     clamp,

@@ -1,5 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const path = require("node:path");
+const os = require("node:os");
+const fs = require("node:fs");
 const {
   Annotations,
   asksToClear,
@@ -383,4 +386,27 @@ test("a line gets an edge only where the screen would hide it, never a pale one"
     paint(arrow, screen(250), { x, y: 500, w: 0, h: 0 }, "cell", picture).edge;
   assert.equal(into(500), light);
   assert.equal(into(100), null);
+});
+
+test("SCEND_DRAWINGS keeps a drawing as the model sent it", (t) => {
+  const file = path.join(
+    fs.mkdtempSync(path.join(os.tmpdir(), "drawings-")),
+    "kept.jsonl",
+  );
+  process.env.SCEND_DRAWINGS = file;
+  t.after(() => {
+    delete process.env.SCEND_DRAWINGS;
+    fs.rmSync(path.dirname(file), { recursive: true, force: true });
+  });
+  const marks = [
+    { kind: "sketch", strokes: [{ shape: "text", text: "X X", x: 1, y: 2 }] },
+  ];
+  const step = { action: "annotate", marks: structuredClone(marks) };
+  check(step);
+  check(step);
+  const lines = fs.readFileSync(file, "utf8").trim().split("\n");
+  assert.deepEqual(
+    lines.map((l) => JSON.parse(l)),
+    [marks],
+  );
 });

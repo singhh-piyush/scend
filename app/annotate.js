@@ -6,6 +6,7 @@
 //  - A mark is tied to a control or to words on screen where possible, so it
 //    lands on them exactly and follows their window.
 //  - Text the model writes, or reads on screen, stays data.
+const fs = require("node:fs");
 const {
   COLORS,
   color,
@@ -425,10 +426,19 @@ function mark(value, index) {
   return out;
 }
 
+// For development: with SCEND_DRAWINGS set to a local file, every call is kept
+// there as the model sent it, one JSON line each, to draw it again later.
+function keep(marks, file = process.env.SCEND_DRAWINGS) {
+  if (!file) return;
+  try {
+    fs.appendFileSync(file, JSON.stringify(marks) + "\n");
+  } catch {}
+}
 // Shape checks, shared with the command validator (app/commands.js). Safe to
 // run twice on the same step.
 function check(step) {
   if (step.action !== "annotate" || step.checked) return;
+  keep(step.marks);
   const list = Array.isArray(step.marks) ? step.marks : [step.marks];
   if (!list[0] || list.length > MAX.call)
     throw Error(`Send 1 to ${MAX.call} marks.`);
@@ -938,7 +948,7 @@ const annotateTool = {
               type: "array",
               maxItems: MAX.strokes,
               description:
-                "For sketch: the picture in its own 100 by 100 frame, y down, drawn in order, so big filled shapes first and details last. Work out where each part goes so that parts meet, such as a head on its body. Draw everything the user named. Use the whole frame, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes. Draw things with shapes, never with letters or signs such as X or <. Name parts with arrow marks, not text strokes. A text stroke must fit inside its shape or stand clear of every shape and other text; beside a shape, give it align left and an x just past the shape. Steps of a process are a diagram, not a sketch.",
+                "For sketch: the picture in its own 100 by 100 frame, y down, drawn in order, so big filled shapes first and details last. Work out where each part goes so that parts meet, such as a head on its body. Draw everything the user named. Use the whole frame, join the parts, and give each part a color and fill. Aim for 6 to 16 strokes. Draw things with shapes, never with letters or signs such as X or <. Name parts with arrow marks, not text strokes. A text stroke must fit inside its shape or stand clear of every shape and other text; beside a shape, give it align left and an x just past the shape. For several stages, put one under the other, each with its words to its right: side by side there is little room for words. Steps of a process are a diagram, not a sketch.",
               items: {
                 type: "object",
                 required: ["shape"],
