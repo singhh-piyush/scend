@@ -1080,6 +1080,38 @@ app
       Math.round(performance.now() - t),
       "ms",
     );
+    if (fixture) {
+      // The window has closed and the bar still has the focus: a typed
+      // command must pause, not go to whatever app is next.
+      const { gone: closed, nextWindow } = driver;
+      const { blur, setFocusable } = bar;
+      let moved = 0;
+      try {
+        invokeBar();
+        assert(bar.isFocused());
+        driver.gone = () => true;
+        driver.nextWindow = () => {
+          moved++;
+          return null;
+        };
+        bar.blur = bar.setFocusable = () => {};
+        await send("type Hello");
+        await check(
+          'message==="Paused · Switch to the right window and try again."',
+        );
+        assert.equal(moved, 0);
+      } finally {
+        driver.gone = closed;
+        driver.nextWindow = nextWindow;
+        bar.blur = blur;
+        bar.setFocusable = setFocusable;
+      }
+      await run('scend.send("stop")');
+      fixture.focus();
+      invokeBar();
+      await send("label Hello");
+      await check('message==="Done"');
+    }
     const overlay = BrowserWindow.getAllWindows().find((w) =>
       w.webContents.getURL().endsWith("overlay.html"),
     );

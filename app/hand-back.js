@@ -54,6 +54,13 @@ class HandBack {
     if (this.driver.mouseDown() || this.driver.typing()) return false;
     return this.next();
   }
+  // A request was sent, and the bar let go of the focus. If the window it was
+  // for (`target`) is gone, the bar can still hold it (`held`). The model
+  // looks at the screen first, so it can start at the next app. A built-in
+  // command types or presses at once, so it must not land in another app.
+  release({ target, held, builtIn }) {
+    return !target && held && !builtIn && this.next();
+  }
   // The next app, or the desktop when no app has a window left.
   next() {
     const target = this.driver.nextWindow();
