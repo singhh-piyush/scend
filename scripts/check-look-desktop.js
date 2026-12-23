@@ -367,13 +367,13 @@ async function run() {
     thinking = null;
     await next;
     await picture("long-answer-with-table");
-    const after = await texts();
+    const whole = await texts();
     report(
       "a long answer replaces it and shows whole",
-      after.length === 1 &&
-        after[0].startsWith([boats, boats, boats].join(" ")) &&
-        after[0].endsWith("BoatLeaves First07:30 Last17:40"),
-      JSON.stringify(after),
+      whole.length === 1 &&
+        whole[0].startsWith([boats, boats, boats].join(" ")) &&
+        whole[0].endsWith("BoatLeaves First07:30 Last17:40"),
+      JSON.stringify(whole),
     );
     const short = await reply("At 07:30.", "and the first one?");
     await picture("short-answer-over-text");
