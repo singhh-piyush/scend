@@ -8,7 +8,7 @@ const q=new URLSearchParams(location.search),box=document.getElementById('f'),o=
 const ts=q.get('t')?q.get('t').split(',').map(Number):[null];const crop=q.get('crop')?.split('x').map(Number);
 const list=[];for(const p of q.get('f').split(','))for(const t of ts)list.push([...p.split(':'),t]);
 let ready=0;const done=()=>{st.textContent=++ready==list.length?'ALL READY':'ready '+ready};
-list.forEach(([sha,w,h,s,t],n)=>{s=+s||1;const d=document.createElement('div'),i=document.createElement('iframe');
+setTimeout(()=>list.forEach(([sha,w,h,s,t],n)=>{s=+s||1;const d=document.createElement('div'),i=document.createElement('iframe');
  const [cw,ch]=crop||[+w,+h];d.style.cssText=`width:${cw*s}px;height:${ch*s}px;overflow:hidden;flex:none;position:relative`;i.width=w;i.height=h;i.style.transform=`scale(${s})`;
  i.src=`/singhh-piyush/scend/${sha}/site/${q.get('page')||'index.html'}`;d.append(i);box.append(d);
  i.onload=()=>{const W=i.contentWindow,D=W.document;const y=q.get('y');
@@ -20,5 +20,5 @@ list.forEach(([sha,w,h,s,t],n)=>{s=+s||1;const d=document.createElement('div'),i
     t!=null?stop():setTimeout(stop,900)}},t!=null?4:50)}else setTimeout(done,1500);
   if(q.get('report'))setTimeout(()=>{const r=W.performance.getEntriesByType('resource');const cs=e=>W.getComputedStyle(e);
    const over=[...D.querySelectorAll('body *')].filter(e=>!e.closest('.view,.stage,.sr-only,pre,svg')&&(e.getBoundingClientRect().right>D.documentElement.clientWidth+1||e.getBoundingClientRect().left<-1)).map(e=>e.className||e.tagName).slice(0,8);
-   o.textContent+=`#${n} ${W.innerWidth} client ${D.documentElement.clientWidth} scrollW ${D.documentElement.scrollWidth} over [${over}] h1 ${cs(D.querySelector('h1')).fontSize} h2 ${[...new Set([...D.querySelectorAll('h2')].map(e=>cs(e).fontSize))]} text ${[...new Set([...D.querySelectorAll('p,li,figcaption')].filter(e=>!e.closest('.stage,.viz')).map(e=>cs(e).fontSize))]} imgs ${[...D.images].map(m=>m.src.split('/').pop()+':'+m.naturalWidth)} files ${r.map(e=>e.name.split('/').pop())}\n`},2500)}});
+   o.textContent+=`#${n} ${W.innerWidth} client ${D.documentElement.clientWidth} scrollW ${D.documentElement.scrollWidth} over [${over}] h1 ${cs(D.querySelector('h1')).fontSize} h2 ${[...new Set([...D.querySelectorAll('h2')].map(e=>cs(e).fontSize))]} text ${[...new Set([...D.querySelectorAll('p,li,figcaption')].filter(e=>!e.closest('.stage,.viz')).map(e=>cs(e).fontSize))]} imgs ${[...D.images].map(m=>m.src.split('/').pop()+':'+m.naturalWidth)} files ${r.map(e=>e.name.split('/').pop())}\n`},2500)}}),9000);
 </script>
