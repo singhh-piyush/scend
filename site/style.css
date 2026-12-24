@@ -312,11 +312,9 @@ h3 {
   left: 50%;
   top: calc(var(--art) * -0.0844 - var(--peek));
   translate: -50% 0;
-  pointer-events: none;
-}
-.art img {
   width: var(--art);
-  max-width: none;
+  aspect-ratio: 16 / 9;
+  background: url("images/moon.webp") center / cover;
   -webkit-mask-image: linear-gradient(
     transparent,
     #000 15%,
@@ -324,28 +322,26 @@ h3 {
     transparent
   );
   mask-image: linear-gradient(transparent, #000 15%, #000 60%, transparent);
+  pointer-events: none;
 }
+/* Phones only see the middle of it, so they get a smaller cut. */
 @media (max-width: 30rem) {
-  .art img {
+  .art {
     width: calc(var(--art) * 0.6);
+    aspect-ratio: 16 / 15;
+    background-image: url("images/moon-phone.webp");
   }
 }
 @media (min-width: 1800px) {
   .art {
-    -webkit-mask-image: linear-gradient(
-      90deg,
-      transparent,
-      #000 25%,
-      #000 75%,
-      transparent
-    );
-    mask-image: linear-gradient(
-      90deg,
-      transparent,
-      #000 25%,
-      #000 75%,
-      transparent
-    );
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+    -webkit-mask-image:
+      linear-gradient(transparent, #000 15%, #000 60%, transparent),
+      linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+    mask-image:
+      linear-gradient(transparent, #000 15%, #000 60%, transparent),
+      linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
   }
 }
 
