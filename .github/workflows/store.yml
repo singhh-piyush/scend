@@ -56,7 +56,7 @@ jobs:
           compression-level: 0
           retention-days: 14
   submit:
-    if: github.event_name == 'release' && vars.MS_STORE_PUBLISH == 'true'
+    if: github.event_name != 'pull_request' && vars.MS_STORE_PUBLISH == 'true'
     needs: msix
     runs-on: windows-latest
     environment: microsoft-store
@@ -68,10 +68,12 @@ jobs:
           name: store-x64
           path: package
       - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0
-      - name: Submit the verified package for certification
+        with:
+          version: v0.4.5
+      - name: Submit a release for certification, or only check the connection on a manual run
         shell: pwsh
         env:
-          PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID }}
+          PRODUCT_ID: ${{ vars.MS_STORE_PRODUCT_ID || '9NS3MW6CHMXF' }}
           TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
           SELLER: ${{ secrets.SELLER_ID }}
           CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
@@ -83,4 +85,15 @@ jobs:
           if ($package.Count -ne 1) { throw 'Expected one package' }
           msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:CLIENT_SECRET
           if ($LASTEXITCODE) { throw 'Store authentication failed' }
-          msstore publish $package[0].FullName -id $env:PRODUCT_ID
+          $json = msstore apps get $env:PRODUCT_ID
+          if ($LASTEXITCODE) { throw 'Could not read the app from Partner Center' }
+          $app = $json | Out-String | ConvertFrom-Json
+          if (!$app.Id -or !$app.LastPublishedApplicationSubmission.Id) { throw 'The app is not live in the Store yet' }
+          $open = $app.PendingApplicationSubmission.Id
+          if ($env:GITHUB_EVENT_NAME -cne 'release') {
+            Write-Host "Connected to $($app.PrimaryName). Open submission: $(if ($open) { 'yes' } else { 'no' }). Nothing was submitted."
+            exit 0
+          }
+          # msstore publish deletes an open submission, including edits made in Partner Center.
+          if ($open) { throw 'A submission is already open in Partner Center. Finish or delete it, then re-run this job.' }
+          msstore publish $package[0].FullName -id $env:PRODUCT_ID --replacePackages
