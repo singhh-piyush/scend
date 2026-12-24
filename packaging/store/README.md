@@ -3,7 +3,7 @@
 | Channel | How an update reaches users |
 | --- | --- |
 | [GitHub releases](https://github.com/singhh-piyush/scend/releases) | Desktop release downloads |
-| Microsoft Store | A separate MSIX submission and Microsoft certification |
+| [Microsoft Store](https://apps.microsoft.com/detail/9NS3MW6CHMXF) | A separate MSIX submission and Microsoft certification |
 
 ## Build and inspect the package
 

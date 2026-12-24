@@ -49,6 +49,6 @@ System encryption protects stored API keys where available. Settings, preference
 
 From a clean clone, run `npm ci` and `npm run audit:deps`. CI checks the locked registry and integrity fields, the installed tree, npm advisories, and package signatures. The audit includes development dependencies such as Electron. The build uses NSIS and ZIP. [npm configuration](.npmrc) skips the unused Squirrel.Windows peer, and [the dependency check](scripts/check-dependencies.js) handles that specific missing peer.
 
-Use the Scend GitHub release for desktop downloads. The Windows installer is unsigned. Verify the downloaded file against the release's `SHA256SUMS`. The unsigned Windows release does not include automatic Windows update metadata. Update checks notify before a user decides whether to proceed.
+Download Scend from the [Microsoft Store](https://apps.microsoft.com/detail/9NS3MW6CHMXF) or the Scend GitHub release. Microsoft signs the Store version. The Windows installer on GitHub is unsigned. Verify the downloaded file against the release's `SHA256SUMS`. The unsigned Windows release does not include automatic Windows update metadata. Update checks notify before a user decides whether to proceed.
 
 Windows only for now, Linux on hold. If you run Scend from source on Linux, it uses the permissions of your desktop session. See the [Linux notes](docs/linux.md) for limitations. Run Scend as your regular user with the Chromium sandbox enabled.

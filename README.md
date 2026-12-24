@@ -2,14 +2,22 @@
 
 <p align="center">Open apps, click buttons and type across Windows by voice or text.</p>
 
+<p align="center"><a href="https://apps.microsoft.com/detail/9NS3MW6CHMXF"><img src="https://get.microsoft.com/images/en-us%20dark.svg" width="180" alt="Download from the Microsoft Store"></a></p>
+
 [![Scend at work: the command "Export overdue invoices as CSV" is typed in the bar, Scend clicks Overdue and Export CSV in an invoice app, narrates the $2,450 total and finishes with Done](docs/images/demo.gif)](docs/images/demo.mp4)
 <p align="center"><a href="https://singhh-piyush.github.io/scend/">Website</a> · <a href="https://singhh-piyush.github.io/scend/privacy/">Privacy</a></p>
 
 ## Download
 
-Get Scend for Windows from the [latest release](https://github.com/singhh-piyush/scend/releases/latest). Choose the file ending in `win-x64-Setup.exe` for most PCs or `win-arm64-Setup.exe` for Arm PCs. The same release has portable ZIPs. Download `SHA256SUMS` too. Windows only for now, Linux on hold.
+[![Scend is on the Microsoft Store, free for Windows on x64 PCs](docs/images/store.png)](https://apps.microsoft.com/detail/9NS3MW6CHMXF)
 
-The Windows installer is **unsigned**. Check its SHA256 hash before opening it.
+**[Get Scend from the Microsoft Store](https://apps.microsoft.com/detail/9NS3MW6CHMXF)**, where it is listed as **Scend Desktop**. Microsoft signs the Store version, so there is no checksum to verify. Microsoft reviews each update first, so the Store can be behind the latest release here.
+
+### Download from GitHub
+
+For the newest version or an Arm PC, use the [latest release](https://github.com/singhh-piyush/scend/releases/latest). Choose the file ending in `win-x64-Setup.exe` for most PCs or `win-arm64-Setup.exe` for Arm PCs. The same release has portable ZIPs. Download `SHA256SUMS` too. Windows only for now, Linux on hold.
+
+The Windows installer on GitHub is **unsigned**. Check its SHA256 hash before opening it.
 
 <details>
 <summary>Verify the installer in PowerShell</summary>
@@ -29,8 +37,6 @@ Open PowerShell in the download folder. Replace the example filename with the ex
 Run the installer only if you see **Checksum matches**. If verification fails, check the version and architecture and download both files again.
 
 </details>
-
-<!-- Add the Microsoft Store download when published. -->
 
 ### Build from source
 
