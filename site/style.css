@@ -262,6 +262,7 @@ h3 {
   margin-top: 2.5rem;
 }
 .hero .button.ghost {
+  min-height: 49px;
   background: #0a0a0a99;
 }
 /* Microsoft's badge, unchanged. */
@@ -281,6 +282,29 @@ h3 {
   --peek: 2.25rem;
   position: relative;
   margin-top: clamp(5.5rem, 9vw, 7.5rem);
+}
+/* The light around the moon goes on above the picture's top edge. The
+   steps are the picture's own greys, measured outwards from the moon. */
+.view::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: 50%;
+  top: calc(var(--art) * -0.3474 - var(--peek));
+  width: var(--art);
+  height: calc(var(--art) * 0.5);
+  translate: -50% 0;
+  background: radial-gradient(
+    circle farthest-side at 50% 100%,
+    #525252 32%,
+    #404040 39%,
+    #323232 47%,
+    #272727 55%,
+    #1d1d1d 66%,
+    #151515 82%,
+    var(--bg)
+  );
+  pointer-events: none;
 }
 .art {
   position: absolute;
