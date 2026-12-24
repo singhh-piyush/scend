@@ -1,0 +1,15 @@
+<!doctype html><meta charset=utf-8><title>look</title>
+<style>body{margin:0;background:#357;color:#fff;font:14px sans-serif}#f{display:flex;gap:10px;align-items:start}iframe{border:0;background:#000;transform-origin:0 0;display:block}pre{white-space:pre-wrap}</style>
+<div id=f></div><pre id=o></pre>
+<script>
+// ?f=sha:w:h:scale,...&y=scroll or #id&page=index.html&report=1
+const q=new URLSearchParams(location.search);const box=document.getElementById('f');const o=document.getElementById('o');
+const frames=q.get('f').split(',').map(p=>{const [sha,w,h,s=1]=p.split(':');const d=document.createElement('div');d.style.cssText=`width:${w*s}px;height:${h*s}px;overflow:hidden;flex:none`;const i=document.createElement('iframe');i.width=w;i.height=h;i.style.transform=`scale(${s})`;i.src=`/singhh-piyush/scend/${sha}/site/${q.get('page')||'index.html'}`;d.append(i);box.append(d);return i});
+frames.forEach((i,n)=>i.onload=()=>{const w=i.contentWindow,d=w.document;
+ const y=q.get('y');if(y){d.documentElement.style.scrollBehavior='auto';if(y[0]=='.'){d.querySelector(y.replace('~','#').replace('.~','#')).scrollIntoView()}else w.scrollTo(0,+y);}
+ if(q.get('show'))d.querySelectorAll('.reveal').forEach(e=>e.classList.add('in'));
+ if(q.get('report'))setTimeout(()=>{const r=[...w.performance.getEntriesByType('resource')];const nav=w.performance.getEntriesByType('navigation')[0];
+  const over=[...d.querySelectorAll('body *')].filter(e=>!e.closest('.view,.stage,.sr-only,pre')&&(e.getBoundingClientRect().right>w.innerWidth+1||e.getBoundingClientRect().left<-1)).map(e=>e.className||e.tagName).slice(0,8);
+  o.textContent+=`#${n} ${w.innerWidth}x${w.innerHeight} scrollW ${d.documentElement.scrollWidth} over [${over}] h1 ${d.querySelector('h1')&&w.getComputedStyle(d.querySelector('h1')).fontSize} body ${[...new Set([...d.querySelectorAll('p,li,figcaption')].filter(e=>!e.closest('.stage,.viz')).map(e=>w.getComputedStyle(e).fontSize))]}\n html ${nav.decodedBodySize} total ${r.reduce((a,e)=>a+e.decodedBodySize,nav.decodedBodySize)}\n`+r.map(e=>'  '+e.name.split('/site/')[1]+' '+e.decodedBodySize).join('\n')+'\n';
+ },3000)});
+</script>
