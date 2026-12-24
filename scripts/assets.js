@@ -3,7 +3,7 @@
 // tiles.
 //   node scripts/assets.js          render app, tray and Store icons
 //   node scripts/assets.js --check  fail if assets/icon.svg is out of date
-//   node scripts/assets.js --readme render the README hero and social preview
+//   node scripts/assets.js --readme render the README Store banner and social preview
 const fs = require("node:fs");
 const path = require("node:path");
 const { wave } = require("../app/tide");
@@ -78,8 +78,8 @@ if (process.argv.includes("--check")) {
 }
 
 const { Resvg } = require("@resvg/resvg-js");
-// home-v2.png is the Electron Home view from the isolated smoke session,
-// captured at 2x with "Open Downloads" entered after the local label task.
+// home-v2.png is app/desktop.html in the dark theme at 980 × 640, captured at
+// 2x with example tasks in place of a real history.
 function readmeImages() {
   const directory = path.join(root, "docs/images");
   const home = fs.readFileSync(path.join(directory, "home-v2.png"));
@@ -92,42 +92,60 @@ function readmeImages() {
     path.join(fonts, `Geist-${weight}.ttf`),
   );
 
-  function save(name, width, height, content) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}">
-      <rect width="100%" height="100%" fill="${black}"/>
+  function save(name, width, height, scale, content) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
       ${content}
     </svg>`;
     const image = new Resvg(svg, {
+      fitTo: { mode: "zoom", value: scale },
       font: { loadSystemFonts: false, fontFiles, defaultFontFamily: "Geist" },
     }).render();
-    fs.writeFileSync(
-      path.join(directory, `${name}-${width}x${height}.png`),
-      image.asPng(),
-    );
+    fs.writeFileSync(path.join(directory, name), image.asPng());
   }
 
+  // The rounded corners stay transparent, so the banner fits GitHub's light
+  // and dark themes.
   save(
-    "hero",
-    1920,
-    1080,
+    "store.png",
+    1280,
+    440,
+    2,
     `
-    <clipPath id="home"><rect x="120" y="80" width="1680" height="920" rx="24"/></clipPath>
-    <image x="120" y="80" width="1680" height="920" clip-path="url(#home)"
-      xlink:href="data:image/png;base64,${home.toString("base64")}"/>
-    <rect x="120" y="80" width="1680" height="920" rx="24" stroke="${edge}" stroke-width="2" fill="none"/>`,
+    <clipPath id="banner"><rect width="1280" height="440" rx="24"/></clipPath>
+    <clipPath id="home"><rect x="640" y="64" width="784" height="512" rx="14"/></clipPath>
+    <radialGradient id="light" cx=".72" cy=".5" r=".6">
+      <stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#0a0a0a"/>
+    </radialGradient>
+    <g clip-path="url(#banner)">
+      <rect width="1280" height="440" fill="url(#light)"/>
+      ${pill(72, 92, 86, 40, white, 3.4)}
+      <g font-family="Geist">
+        <g font-size="52" font-weight="600" letter-spacing="-2" fill="${white}">
+          <text x="70" y="212">Scend is on the</text>
+          <text x="70" y="270">Microsoft Store</text>
+        </g>
+        <text x="72" y="326" font-size="24" letter-spacing="-.4" fill="#a3a3a3">Free for Windows on x64 PCs.</text>
+      </g>
+      <image x="640" y="64" width="784" height="512" clip-path="url(#home)"
+        xlink:href="data:image/png;base64,${home.toString("base64")}"/>
+      <rect x="640" y="64" width="784" height="512" rx="14" stroke="${edge}" fill="none"/>
+    </g>
+    <rect x=".5" y=".5" width="1279" height="439" rx="23.5" stroke="${edge}" fill="none"/>`,
   );
 
   save(
-    "social",
+    "social-1280x640.png",
     1280,
     640,
+    1,
     `
+    <rect width="1280" height="640" fill="${black}"/>
     ${pill(300, 190, 186, 87, white, 7)}
     <g font-family="Geist">
       <text x="525" y="292" font-size="164" font-weight="600" letter-spacing="-8" fill="${white}">Scend</text>
       <g text-anchor="middle" font-size="44" letter-spacing="-1.2" fill="#a1a1a1">
-        <text x="640" y="394">Desktop control by voice or text,</text>
-        <text x="640" y="451">built for Windows and KDE Plasma.</text>
+        <text x="640" y="394">Control Windows by voice or text.</text>
+        <text x="640" y="451">On the Microsoft Store.</text>
       </g>
     </g>`,
   );
