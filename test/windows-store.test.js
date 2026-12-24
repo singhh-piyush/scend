@@ -44,10 +44,18 @@ test("Store builds use Scend identity and keep submission separate from PR check
   assert.ok(workflow.includes("vars.MS_STORE_IDENTITY || 'app.scend.desktop'"));
   assert.ok(
     workflow.includes(
-      "github.event_name == 'release' && vars.MS_STORE_PUBLISH == 'true'",
+      "github.event_name != 'pull_request' && vars.MS_STORE_PUBLISH == 'true'",
     ),
   );
   assert.match(workflow, /msstore publish .* -id \$env:PRODUCT_ID/);
+  const publish = workflow.indexOf("msstore publish $package");
+  for (const guard of [
+    "$env:GITHUB_EVENT_NAME -cne 'release'",
+    "if ($open) { throw",
+  ]) {
+    const at = workflow.indexOf(guard);
+    assert.ok(at > 0 && at < publish, guard);
+  }
   const manifest = read("packaging/store/Manifest.xml");
   assert.match(manifest, /EntryPoint="Scend.WidgetApp"/);
   assert.match(manifest, /Id="ScendControls"/);
