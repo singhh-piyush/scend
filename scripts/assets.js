@@ -79,10 +79,16 @@ if (process.argv.includes("--check")) {
 
 const { Resvg } = require("@resvg/resvg-js");
 // home-v2.png is app/desktop.html in the dark theme at 980 × 640, captured at
-// 2x with example tasks in place of a real history.
+// 2x with example tasks in place of a real history. backdrop.jpg is the Store's
+// backdrop art, scaled down.
 function readmeImages() {
   const directory = path.join(root, "docs/images");
   const home = fs.readFileSync(path.join(directory, "home-v2.png"));
+  const backdrop = fs.readFileSync(path.join(directory, "backdrop.jpg"));
+  const art = `data:image/jpeg;base64,${backdrop.toString("base64")}`;
+  const shade = `<linearGradient id="shade">
+      <stop offset="0" stop-color="#0a0a0a" stop-opacity=".8"/><stop offset=".5" stop-color="#0a0a0a" stop-opacity="0"/>
+    </linearGradient>`;
   // The pinned geist package includes these static TTFs and its OFL license.
   const fonts = path.join(
     path.dirname(require.resolve("geist/font/sans")),
@@ -112,12 +118,11 @@ function readmeImages() {
     2,
     `
     <clipPath id="banner"><rect width="1280" height="440" rx="24"/></clipPath>
-    <clipPath id="home"><rect x="640" y="64" width="784" height="512" rx="14"/></clipPath>
-    <radialGradient id="light" cx=".72" cy=".5" r=".6">
-      <stop offset="0" stop-color="#262626"/><stop offset="1" stop-color="#0a0a0a"/>
-    </radialGradient>
+    <clipPath id="home"><rect x="640" y="104" width="784" height="512" rx="14"/></clipPath>
+    ${shade}
     <g clip-path="url(#banner)">
-      <rect width="1280" height="440" fill="url(#light)"/>
+      <image y="-122" width="1920" height="1080" xlink:href="${art}"/>
+      <rect width="1280" height="440" fill="url(#shade)"/>
       ${pill(72, 92, 86, 40, white, 3.4)}
       <g font-family="Geist">
         <g font-size="52" font-weight="600" letter-spacing="-2" fill="${white}">
@@ -126,9 +131,9 @@ function readmeImages() {
         </g>
         <text x="72" y="326" font-size="24" letter-spacing="-.4" fill="#a3a3a3">Free for Windows on x64 PCs.</text>
       </g>
-      <image x="640" y="64" width="784" height="512" clip-path="url(#home)"
+      <image x="640" y="104" width="784" height="512" clip-path="url(#home)"
         xlink:href="data:image/png;base64,${home.toString("base64")}"/>
-      <rect x="640" y="64" width="784" height="512" rx="14" stroke="${edge}" fill="none"/>
+      <rect x="640" y="104" width="784" height="512" rx="14" stroke="${edge}" fill="none"/>
     </g>
     <rect x=".5" y=".5" width="1279" height="439" rx="23.5" stroke="${edge}" fill="none"/>`,
   );
@@ -139,14 +144,17 @@ function readmeImages() {
     640,
     1,
     `
-    <rect width="1280" height="640" fill="${black}"/>
-    ${pill(300, 190, 186, 87, white, 7)}
+    ${shade}
+    <image y="-40" width="1920" height="1080" xlink:href="${art}"/>
+    <rect width="1280" height="640" fill="url(#shade)"/>
+    ${pill(82, 142, 120, 56, white, 4.6)}
     <g font-family="Geist">
-      <text x="525" y="292" font-size="164" font-weight="600" letter-spacing="-8" fill="${white}">Scend</text>
-      <g text-anchor="middle" font-size="44" letter-spacing="-1.2" fill="#a1a1a1">
-        <text x="640" y="394">Control Windows by voice or text.</text>
-        <text x="640" y="451">On the Microsoft Store.</text>
+      <text x="76" y="318" font-size="124" font-weight="600" letter-spacing="-6" fill="${white}">Scend</text>
+      <g font-size="38" letter-spacing="-.8" fill="#c4c4c4">
+        <text x="82" y="388">A second pair of hands</text>
+        <text x="82" y="436">for your desktop.</text>
       </g>
+      <text x="82" y="506" font-size="30" font-weight="600" letter-spacing="-.5" fill="${white}">On the Microsoft Store</text>
     </g>`,
   );
 }
