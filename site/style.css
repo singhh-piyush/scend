@@ -10,8 +10,8 @@
 
 :root {
   color-scheme: dark;
-  --bg: #000000;
-  --surface: #0e0e0e;
+  --bg: #0a0a0a;
+  --surface: #121212;
   --raised: #1a1a1a;
   --fg: #fafafa;
   --muted: #a3a3a3;
@@ -106,7 +106,7 @@ a:hover {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: #000000b8;
+  background: #0a0a0ab8;
   -webkit-backdrop-filter: blur(14px) saturate(1.4);
   backdrop-filter: blur(14px) saturate(1.4);
   border-bottom: 1px solid #ffffff12;
@@ -220,9 +220,9 @@ section {
 }
 h2 {
   margin: 0;
-  font-size: clamp(1.75rem, 4vw, 2.75rem);
-  line-height: 1.1;
-  letter-spacing: -0.035em;
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
   font-weight: 700;
   text-wrap: balance;
 }
@@ -236,51 +236,113 @@ h3 {
 /* ───────────── Hero ───────────── */
 .hero {
   position: relative;
-  padding-top: clamp(3rem, 7vw, 5.25rem);
+  padding: clamp(4rem, 9vw, 7rem) 0 clamp(3rem, 8vw, 7rem);
   overflow: hidden;
   isolation: isolate;
-}
-/* A soft light from above. */
-.hero::before {
-  content: "";
-  position: absolute;
-  z-index: -2;
-  left: 50%;
-  top: -10rem;
-  width: min(80rem, 160vw);
-  height: 52rem;
-  translate: -50% 0;
-  background: radial-gradient(
-    closest-side,
-    #ffffff1c,
-    #ffffff08 55%,
-    transparent
-  );
-  pointer-events: none;
 }
 .hero-copy {
   text-align: center;
 }
 .hero h1 {
   margin: 0 auto;
-  font-size: clamp(2.5rem, 6vw, 4.25rem);
-  line-height: 1;
-  letter-spacing: -0.045em;
-  font-weight: 700;
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  font-weight: 600;
   text-wrap: balance;
 }
-.hero h1 span {
-  background: linear-gradient(180deg, #ffffff 35%, #a8a8a8);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-}
 .hero .lede {
-  margin: 1.25rem auto 0;
-  color: var(--muted);
-  font-size: clamp(1.0625rem, 2vw, 1.1875rem);
+  margin: 1rem auto 0;
+  color: #d0d0d0;
+  font-size: 1rem;
+}
+.hero .actions {
+  align-items: center;
+  gap: 1rem 1.25rem;
+  margin-top: 2.5rem;
+}
+.hero .button.ghost {
+  min-height: 49px;
+  background: #0a0a0a99;
+}
+/* Microsoft's badge, unchanged. */
+.store {
+  display: block;
+  border-radius: 6px;
+}
+.store img {
+  width: 180px;
+}
+
+/* The moon and waves of the README and the Store page. In the picture the
+   moon's top edge is 8.4 % of its width down; --peek is how far that edge
+   stands above the stage. */
+.view {
+  --art: clamp(800px, 100vw, 1800px);
+  --peek: 2.25rem;
+  position: relative;
+  margin-top: clamp(5.5rem, 9vw, 7.5rem);
+}
+/* The light around the moon goes on above the picture's top edge. The
+   steps are the picture's own greys, measured outwards from the moon. */
+.view::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  left: 50%;
+  top: calc(var(--art) * -0.3474 - var(--peek));
+  width: var(--art);
+  height: calc(var(--art) * 0.5);
+  translate: -50% 0;
+  background: radial-gradient(
+    circle farthest-side at 50% 100%,
+    #525252 32%,
+    #404040 39%,
+    #323232 47%,
+    #272727 55%,
+    #1d1d1d 66%,
+    #151515 82%,
+    var(--bg)
+  );
+  pointer-events: none;
+}
+.art {
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: calc(var(--art) * -0.0844 - var(--peek));
+  translate: -50% 0;
+  width: var(--art);
+  aspect-ratio: 16 / 9;
+  background: url("images/moon.webp") center / cover;
+  -webkit-mask-image: linear-gradient(
+    transparent,
+    #000 15%,
+    #000 60%,
+    transparent
+  );
+  mask-image: linear-gradient(transparent, #000 15%, #000 60%, transparent);
+  pointer-events: none;
+}
+/* Phones only see the middle of it, so they get a smaller cut. */
+@media (max-width: 30rem) {
+  .art {
+    width: calc(var(--art) * 0.6);
+    aspect-ratio: 16 / 15;
+    background-image: url("images/moon-phone.webp");
+  }
+}
+@media (min-width: 1800px) {
+  .art {
+    -webkit-mask-composite: source-in;
+    mask-composite: intersect;
+    -webkit-mask-image:
+      linear-gradient(transparent, #000 15%, #000 60%, transparent),
+      linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+    mask-image:
+      linear-gradient(transparent, #000 15%, #000 60%, transparent),
+      linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+  }
 }
 
 /* The 3D stage. main.js scales the fixed-size scene to fit. */
@@ -288,7 +350,6 @@ h3 {
   --fit: 1;
   position: relative;
   height: calc(var(--h, 640px) * var(--fit));
-  margin-top: clamp(1.75rem, 3vw, 1.5rem);
   perspective: 1600px;
   perspective-origin: 50% 20%;
 }
@@ -755,7 +816,7 @@ h3 {
   }
 }
 
-/* The reply (app/narrate.css): light, because the page behind it is dark. */
+/* The reply (app/narrate.css): dark, because the moon behind it is light. */
 .reply {
   position: absolute;
   left: 50%;
@@ -763,7 +824,7 @@ h3 {
   width: max-content;
   padding: 0.53em 0.94em;
   border-radius: 0.82em;
-  color: #0b0b0b;
+  color: #fafafa;
   font-size: calc(17 * var(--u));
   font-weight: 500;
   line-height: 1.4;
@@ -784,7 +845,8 @@ h3 {
   width: 100%;
   height: 100%;
   border-radius: inherit;
-  background: #fafafa;
+  background: #0a0a0a;
+  box-shadow: 0 0 0 1px #80808047;
 }
 .reply span {
   position: relative;
@@ -990,7 +1052,9 @@ h3 {
   visibility: visible;
 }
 
-/* Scend's bar (app/bar.css). --u is one of the app's pixels. */
+/* Scend's bar (app/bar.css). --u is one of the app's pixels. It has no soft
+   shadow here: the bar and the reply share one depth, so the shadow fell on
+   top of the reply and its edge showed as a line across the words. */
 .sbar {
   position: absolute;
   left: 50%;
@@ -1004,8 +1068,6 @@ h3 {
   font-size: calc(12 * var(--u));
   font-weight: 500;
   line-height: 1.4;
-  box-shadow: 0 calc(10 * var(--u)) calc(30 * var(--u)) calc(-10 * var(--u))
-    #000000;
   overflow: clip;
   transform: translateZ(200px);
   z-index: 9;
@@ -1333,39 +1395,6 @@ h3 {
   animation-play-state: paused;
 }
 
-/* Example buttons under the stage */
-.tries {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
-}
-.tries button {
-  font: inherit;
-  font-size: 0.9375rem;
-  color: var(--muted);
-  background: #ffffff08;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 0.5rem 1rem;
-  min-height: 2.5rem;
-  cursor: pointer;
-  transition:
-    color 0.2s ease,
-    border-color 0.2s ease,
-    background 0.2s ease;
-}
-.tries button:hover {
-  color: var(--fg);
-  border-color: var(--edge);
-}
-.tries button[aria-pressed="true"] {
-  color: var(--bg);
-  background: var(--fg);
-  border-color: var(--fg);
-}
-
 /* ───────────── Bento ───────────── */
 #features h2,
 #drawing h2,
@@ -1549,13 +1578,13 @@ h3 {
   display: flex;
   align-items: center;
   gap: 0.9rem;
-  font-size: 2.25rem;
+  font-size: 1.75rem;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
 .open-mark svg {
-  width: 3rem;
-  height: 3rem;
+  width: 2.5rem;
+  height: 2.5rem;
   fill: var(--fg);
 }
 
@@ -1731,12 +1760,35 @@ h3 {
 .get > p {
   margin: 1rem auto 0;
   color: var(--muted);
-  font-size: 1.0625rem;
 }
-.get .fine {
-  max-width: 34rem;
+.ways {
+  display: grid;
+  gap: 3.5rem clamp(2rem, 6vw, 5rem);
+  max-width: 46rem;
+  margin: 3.5rem auto 4rem;
+}
+@media (min-width: 44rem) {
+  .ways {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.way {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.way .button {
+  min-height: 49px;
+}
+.way h3 {
   margin-top: 1.5rem;
-  font-size: 0.875rem;
+  font-size: 1rem;
+}
+.way p {
+  max-width: 20rem;
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
 }
 .tide-pill {
   width: clamp(6rem, 14vw, 8rem);
@@ -1839,8 +1891,8 @@ pre.cmd code {
 }
 .prose h1 {
   margin: 0;
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  line-height: 1.1;
+  font-size: clamp(1.75rem, 3vw, 2.25rem);
+  line-height: 1.15;
   letter-spacing: -0.03em;
 }
 .prose h2 {
@@ -1875,9 +1927,6 @@ pre.cmd code {
   transform: translateY(40px);
   animation-delay: 0.3s;
   animation-duration: 1.4s;
-}
-.js .tries.rise {
-  animation-delay: 0.6s;
 }
 @keyframes rise {
   to {
@@ -1930,24 +1979,10 @@ pre.cmd code {
   }
 }
 
-/* Phones: the two hero buttons sit side by side, and the bar gets room. */
+/* Phones: the two hero buttons stand one above the other. */
 @media (max-width: 30rem) {
   .hero .actions {
-    flex-wrap: nowrap;
-    gap: 0.5rem;
-    padding: 0 0.75rem;
-  }
-  .hero .actions .button {
-    padding: 0.6rem 1rem;
-    white-space: nowrap;
-  }
-  .stage {
-    margin-top: 2.5rem;
-  }
-}
-@media (max-width: 22rem) {
-  .hero .actions {
-    flex-wrap: wrap;
+    flex-direction: column;
   }
 }
 

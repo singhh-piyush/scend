@@ -8,7 +8,7 @@
       name="description"
       content="Scend opens apps, clicks buttons and types across Windows from a command bar you speak or type into. Free and open source under the MIT license."
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0a0a0a" />
     <link rel="canonical" href="https://singhh-piyush.github.io/scend/" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
     <link
@@ -39,13 +39,13 @@
     <meta property="og:url" content="https://singhh-piyush.github.io/scend/" />
     <meta
       property="og:image"
-      content="https://singhh-piyush.github.io/scend/images/social-1280x640.png"
+      content="https://singhh-piyush.github.io/scend/images/social-moon.jpg"
     />
     <meta property="og:image:width" content="1280" />
     <meta property="og:image:height" content="640" />
     <meta
       property="og:image:alt"
-      content="The Scend mark and name on black, with the line: desktop control by voice or text."
+      content="A white moon over dark waves beside the Scend name, with the lines: A second pair of hands for your desktop. On the Microsoft Store."
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
@@ -58,11 +58,11 @@
     />
     <meta
       name="twitter:image"
-      content="https://singhh-piyush.github.io/scend/images/social-1280x640.png"
+      content="https://singhh-piyush.github.io/scend/images/social-moon.jpg"
     />
     <meta
       name="twitter:image:alt"
-      content="The Scend mark and name on black, with the line: desktop control by voice or text."
+      content="A white moon over dark waves beside the Scend name, with the lines: A second pair of hands for your desktop. On the Microsoft Store."
     />
     <script>
       document.documentElement.classList.add("js");
@@ -89,358 +89,364 @@
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
         <div class="wrap hero-copy">
-          <h1 id="hero-title" class="rise">
-            <span>Meet Scend</span>
-          </h1>
+          <h1 id="hero-title" class="rise">Meet Scend</h1>
           <p class="lede rise">A second pair of hands for your desktop.</p>
           <div class="actions rise">
-            <a class="button" href="#download">Download for Windows</a>
             <a
-              class="button ghost"
-              href="https://github.com/singhh-piyush/scend"
-              >View on GitHub</a
-            >
+              class="store"
+              href="https://apps.microsoft.com/detail/9NS3MW6CHMXF"
+              ><img
+                src="images/microsoft-store-badge.svg"
+                alt="Download from the Microsoft Store"
+                width="180"
+                height="49"
+            /></a>
+            <a class="button ghost" href="#download">Download from GitHub</a>
           </div>
         </div>
 
-        <div class="stage rise" data-stage>
-          <p class="sr-only" id="stage-desc">
-            An animation of Scend at work. A request is typed or spoken into
-            Scend’s bar, which shows each step while Scend opens Downloads,
-            types a list in Notepad, exports overdue invoices after you allow
-            it, and draws a rocket.
-          </p>
-          <div class="scene" aria-hidden="true">
-            <div class="desk">
-              <!-- File Explorer -->
-              <div class="win" data-win="explorer">
-                <div class="win-bar">
-                  <i class="app-ico folder"></i><span>Downloads</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
+        <div class="view">
+          <div class="art"></div>
+          <div class="stage rise" data-stage>
+            <p class="sr-only" id="stage-desc">
+              An animation of Scend at work. A request is typed or spoken into
+              Scend’s bar, which shows each step while Scend opens Downloads,
+              types a list in Notepad, exports overdue invoices after you allow
+              it, and draws a rocket.
+            </p>
+            <div class="scene" aria-hidden="true">
+              <div class="desk">
+                <!-- File Explorer -->
+                <div class="win" data-win="explorer">
+                  <div class="win-bar">
+                    <i class="app-ico folder"></i><span>Downloads</span
+                    ><span class="caps"><i></i><i></i><i></i></span>
+                  </div>
+                  <div class="win-body ex">
+                    <ul class="ex-nav">
+                      <li>Home</li>
+                      <li>Desktop</li>
+                      <li class="on">Downloads</li>
+                      <li>Documents</li>
+                      <li>Pictures</li>
+                    </ul>
+                    <ul class="ex-files">
+                      <li>
+                        <i class="f csv"></i>invoices-may.csv<em>2 KB</em>
+                      </li>
+                      <li>
+                        <i class="f exe"></i>Scend-Setup-x64.exe<em>98 MB</em>
+                      </li>
+                      <li><i class="f img"></i>beach-trip.jpg<em>3 MB</em></li>
+                      <li>
+                        <i class="f doc"></i>lease-2026.pdf<em>412 KB</em>
+                      </li>
+                      <li><i class="f doc"></i>notes.txt<em>1 KB</em></li>
+                    </ul>
+                  </div>
+                  <div class="target" data-target="explorer"></div>
                 </div>
-                <div class="win-body ex">
-                  <ul class="ex-nav">
-                    <li>Home</li>
-                    <li>Desktop</li>
-                    <li class="on">Downloads</li>
-                    <li>Documents</li>
-                    <li>Pictures</li>
-                  </ul>
-                  <ul class="ex-files">
-                    <li><i class="f csv"></i>invoices-may.csv<em>2 KB</em></li>
-                    <li>
-                      <i class="f exe"></i>Scend-Setup-x64.exe<em>98 MB</em>
-                    </li>
-                    <li><i class="f img"></i>beach-trip.jpg<em>3 MB</em></li>
-                    <li><i class="f doc"></i>lease-2026.pdf<em>412 KB</em></li>
-                    <li><i class="f doc"></i>notes.txt<em>1 KB</em></li>
-                  </ul>
+
+                <!-- Notepad -->
+                <div class="win" data-win="notepad">
+                  <div class="win-bar">
+                    <i class="app-ico pad"></i><span>Shopping list</span
+                    ><span class="caps"><i></i><i></i><i></i></span>
+                  </div>
+                  <div class="win-body np">
+                    <div class="np-menu">
+                      <span>File</span><span>Edit</span><span>View</span>
+                    </div>
+                    <div class="np-text">
+                      <p>Coffee beans</p>
+                      <p data-line>Milk</p>
+                      <p data-line>Eggs</p>
+                      <p data-line>Basil</p>
+                    </div>
+                  </div>
                 </div>
-                <div class="target" data-target="explorer"></div>
+
+                <!-- Ledger, a made-up app -->
+                <div class="win" data-win="ledger">
+                  <div class="win-bar">
+                    <i class="app-ico led"></i><span>Ledger</span
+                    ><span class="caps"><i></i><i></i><i></i></span>
+                  </div>
+                  <div class="win-body lg">
+                    <div class="lg-top">
+                      <b>Invoices</b
+                      ><span class="lg-export" data-hit="export"
+                        ><svg viewBox="0 0 24 24">
+                          <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg
+                        >Export CSV</span
+                      >
+                    </div>
+                    <div class="lg-tabs">
+                      <span class="on" data-tab="all">All invoices</span
+                      ><span data-tab="overdue" data-hit="overdue">Overdue</span
+                      ><span>Paid</span>
+                    </div>
+                    <ul class="lg-rows">
+                      <li class="due">
+                        Birch Studio<i>Overdue</i><em>$840</em>
+                      </li>
+                      <li class="paid">
+                        Cedar &amp; Co<i>Paid</i><em>$620</em>
+                      </li>
+                      <li class="due">
+                        Northline<i>Overdue</i><em>$1,200</em>
+                      </li>
+                      <li class="paid">Harbor Lane<i>Paid</i><em>$980</em></li>
+                      <li class="due">Elm Works<i>Overdue</i><em>$410</em></li>
+                    </ul>
+                  </div>
+                </div>
               </div>
 
-              <!-- Notepad -->
-              <div class="win" data-win="notepad">
-                <div class="win-bar">
-                  <i class="app-ico pad"></i><span>Shopping list</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body np">
-                  <div class="np-menu">
-                    <span>File</span><span>Edit</span><span>View</span>
-                  </div>
-                  <div class="np-text">
-                    <p>Coffee beans</p>
-                    <p data-line>Milk</p>
-                    <p data-line>Eggs</p>
-                    <p data-line>Basil</p>
-                  </div>
-                </div>
+              <!-- The agent cursor (app/cursor-theme.js). The arrow is Cua Driver's,
+                   https://github.com/trycua/cua, MIT License,
+                   Copyright (c) 2025 Cua AI, Inc. -->
+              <div class="agent">
+                <span class="ripple"><i></i><i></i></span>
+                <svg viewBox="0 0 128 128">
+                  <path
+                    d="M55,30C49.11,25.73 41.76,28.37 39.96,36.23L40.2,96.98C40.28,105.52 45.92,107.57 52.07,102.36L67.37,86.65C70.62,83.58 74.47,81.78 78.91,81.27L93.52,79.14C101.47,77.78 102.57,71.79 97.02,66.58Z"
+                  />
+                </svg>
               </div>
 
-              <!-- Ledger, a made-up app -->
-              <div class="win" data-win="ledger">
-                <div class="win-bar">
-                  <i class="app-ico led"></i><span>Ledger</span
-                  ><span class="caps"><i></i><i></i><i></i></span>
-                </div>
-                <div class="win-body lg">
-                  <div class="lg-top">
-                    <b>Invoices</b
-                    ><span class="lg-export" data-hit="export"
+              <!-- What Scend draws on the screen -->
+              <svg class="drawing" viewBox="190 0 800 830">
+                <path
+                  style="--i: 0; --f: #dce8f4"
+                  pathLength="1"
+                  stroke="#fff"
+                  stroke-width="16"
+                  d="M478 288L552 165L626 288L634 400L632 500L590 545H512L470 500L468 400Z"
+                />
+                <path
+                  style="--i: 1; --f: #f25252"
+                  pathLength="1"
+                  stroke="#ff8585"
+                  stroke-width="16"
+                  d="M552 165L617 280H486Z"
+                />
+                <path
+                  style="--i: 2; --f: #f25252"
+                  pathLength="1"
+                  stroke="#ff8585"
+                  stroke-width="16"
+                  d="M460 404L468 517L396 576L388 518Z"
+                />
+                <path
+                  style="--i: 3; --f: #f25252"
+                  pathLength="1"
+                  stroke="#ff8585"
+                  stroke-width="16"
+                  d="M642 404L634 517L707 576L715 518Z"
+                />
+                <path
+                  style="--i: 4; --f: #49c8f7"
+                  pathLength="1"
+                  stroke="#fff"
+                  stroke-width="16"
+                  d="M551 313a41 41 0 1 0 .1 0Z"
+                />
+                <path
+                  style="--i: 5; --f: #fff"
+                  pathLength="1"
+                  stroke="#fff"
+                  stroke-width="1"
+                  d="M539 320a22 22 0 1 0 .1 0Z"
+                />
+                <path
+                  style="--i: 6; --f: #ff6b22"
+                  pathLength="1"
+                  stroke="#ff9a33"
+                  stroke-width="17"
+                  d="M494 552H609L625 640L551 772L478 640Z"
+                />
+                <path
+                  style="--i: 7; --f: #ffd24d"
+                  pathLength="1"
+                  stroke="#ffee99"
+                  stroke-width="16"
+                  d="M518 568H585L592 640L551 724L510 640Z"
+                />
+                <path
+                  style="--i: 8; --f: #9d6ede"
+                  pathLength="1"
+                  stroke="#d9b8ff"
+                  stroke-width="16"
+                  d="M272 444a66 66 0 1 0 .1 0Z"
+                />
+                <path
+                  style="--i: 9; --f: #4aa9d4"
+                  pathLength="1"
+                  stroke="#a0e8ff"
+                  stroke-width="16"
+                  d="M822 560a49 49 0 1 0 .1 0Z"
+                />
+                <path
+                  style="--i: 10; --f: #f7ad58"
+                  pathLength="1"
+                  stroke="#ffe0a0"
+                  stroke-width="16"
+                  d="M826 84a70 70 0 1 0 .1 0Z"
+                />
+                <path
+                  style="--i: 11; --f: none"
+                  pathLength="1"
+                  stroke="#ffe0a0"
+                  stroke-width="17"
+                  d="M826 124a110 33 0 1 0 .1 0Z"
+                />
+                <path
+                  style="--i: 12; --f: #ffd24d"
+                  pathLength="1"
+                  stroke="#ffd24d"
+                  stroke-width="1"
+                  d="M289 8Q310 63 365 84Q310 105 289 160Q268 105 213 84Q268 63 289 8Z"
+                />
+                <path
+                  style="--i: 13; --f: #ffd24d"
+                  pathLength="1"
+                  stroke="#ffd24d"
+                  stroke-width="1"
+                  d="M683 9Q699 51 741 67Q699 83 683 125Q667 83 625 67Q667 51 683 9Z"
+                />
+                <path
+                  style="--i: 14; --f: #fff"
+                  pathLength="1"
+                  stroke="#fff"
+                  stroke-width="1"
+                  d="M330 616Q348 665 397 683Q348 701 330 750Q312 701 263 683Q312 665 330 616Z"
+                />
+                <path
+                  style="--i: 15; --f: none"
+                  pathLength="1"
+                  stroke="#fff"
+                  stroke-width="16"
+                  d="M904 254Q920 298 964 314Q920 330 904 374Q888 330 844 314Q888 298 904 254Z"
+                />
+                <path
+                  style="--i: 16; --f: none"
+                  pathLength="1"
+                  stroke="#ffe8a0"
+                  stroke-width="14"
+                  d="M420 128Q432 162 466 174Q432 186 420 220Q408 186 374 174Q408 162 420 128Z"
+                />
+                <path
+                  style="--i: 17; --f: none"
+                  pathLength="1"
+                  stroke="#ffe8a0"
+                  stroke-width="14"
+                  d="M699 697Q713 735 751 749Q713 763 699 801Q685 763 647 749Q685 735 699 697Z"
+                />
+                <path
+                  style="--i: 18; --f: none"
+                  pathLength="1"
+                  stroke="#75d9ff"
+                  stroke-width="16"
+                  d="M264 247H330M240 288H354M748 371H888M781 412H913"
+                />
+              </svg>
+
+              <!-- The reply under the bar, as app/narrate.css draws it -->
+              <div class="reply"></div>
+
+              <!-- The approval card, as app/controls/review.css draws it -->
+              <div class="review">
+                <div class="rv-in">
+                  <div class="rv-row"><i></i>Waiting for you<b></b></div>
+                  <small>Scend wants to</small>
+                  <strong>Click “Export CSV”</strong>
+                  <div class="rv-preview">
+                    <span
                       ><svg viewBox="0 0 24 24">
                         <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg
                       >Export CSV</span
                     >
                   </div>
-                  <div class="lg-tabs">
-                    <span class="on" data-tab="all">All invoices</span
-                    ><span data-tab="overdue" data-hit="overdue">Overdue</span
-                    ><span>Paid</span>
+                  <u>Details</u>
+                  <div class="rv-foot">
+                    <small>Ctrl Shift Enter</small
+                    ><span class="rv-deny">Deny</span
+                    ><span class="rv-allow">Allow once</span>
                   </div>
-                  <ul class="lg-rows">
-                    <li class="due">Birch Studio<i>Overdue</i><em>$840</em></li>
-                    <li class="paid">Cedar &amp; Co<i>Paid</i><em>$620</em></li>
-                    <li class="due">Northline<i>Overdue</i><em>$1,200</em></li>
-                    <li class="paid">Harbor Lane<i>Paid</i><em>$980</em></li>
-                    <li class="due">Elm Works<i>Overdue</i><em>$410</em></li>
-                  </ul>
                 </div>
               </div>
-            </div>
 
-            <!-- The agent cursor (app/cursor-theme.js). The arrow is Cua Driver's,
-                 https://github.com/trycua/cua, MIT License,
-                 Copyright (c) 2025 Cua AI, Inc. -->
-            <div class="agent">
-              <span class="ripple"><i></i><i></i></span>
-              <svg viewBox="0 0 128 128">
-                <path
-                  d="M55,30C49.11,25.73 41.76,28.37 39.96,36.23L40.2,96.98C40.28,105.52 45.92,107.57 52.07,102.36L67.37,86.65C70.62,83.58 74.47,81.78 78.91,81.27L93.52,79.14C101.47,77.78 102.57,71.79 97.02,66.58Z"
-                />
-              </svg>
-            </div>
-
-            <!-- What Scend draws on the screen -->
-            <svg class="drawing" viewBox="190 0 800 830">
-              <path
-                style="--i: 0; --f: #dce8f4"
-                pathLength="1"
-                stroke="#fff"
-                stroke-width="16"
-                d="M478 288L552 165L626 288L634 400L632 500L590 545H512L470 500L468 400Z"
-              />
-              <path
-                style="--i: 1; --f: #f25252"
-                pathLength="1"
-                stroke="#ff8585"
-                stroke-width="16"
-                d="M552 165L617 280H486Z"
-              />
-              <path
-                style="--i: 2; --f: #f25252"
-                pathLength="1"
-                stroke="#ff8585"
-                stroke-width="16"
-                d="M460 404L468 517L396 576L388 518Z"
-              />
-              <path
-                style="--i: 3; --f: #f25252"
-                pathLength="1"
-                stroke="#ff8585"
-                stroke-width="16"
-                d="M642 404L634 517L707 576L715 518Z"
-              />
-              <path
-                style="--i: 4; --f: #49c8f7"
-                pathLength="1"
-                stroke="#fff"
-                stroke-width="16"
-                d="M551 313a41 41 0 1 0 .1 0Z"
-              />
-              <path
-                style="--i: 5; --f: #fff"
-                pathLength="1"
-                stroke="#fff"
-                stroke-width="1"
-                d="M539 320a22 22 0 1 0 .1 0Z"
-              />
-              <path
-                style="--i: 6; --f: #ff6b22"
-                pathLength="1"
-                stroke="#ff9a33"
-                stroke-width="17"
-                d="M494 552H609L625 640L551 772L478 640Z"
-              />
-              <path
-                style="--i: 7; --f: #ffd24d"
-                pathLength="1"
-                stroke="#ffee99"
-                stroke-width="16"
-                d="M518 568H585L592 640L551 724L510 640Z"
-              />
-              <path
-                style="--i: 8; --f: #9d6ede"
-                pathLength="1"
-                stroke="#d9b8ff"
-                stroke-width="16"
-                d="M272 444a66 66 0 1 0 .1 0Z"
-              />
-              <path
-                style="--i: 9; --f: #4aa9d4"
-                pathLength="1"
-                stroke="#a0e8ff"
-                stroke-width="16"
-                d="M822 560a49 49 0 1 0 .1 0Z"
-              />
-              <path
-                style="--i: 10; --f: #f7ad58"
-                pathLength="1"
-                stroke="#ffe0a0"
-                stroke-width="16"
-                d="M826 84a70 70 0 1 0 .1 0Z"
-              />
-              <path
-                style="--i: 11; --f: none"
-                pathLength="1"
-                stroke="#ffe0a0"
-                stroke-width="17"
-                d="M826 124a110 33 0 1 0 .1 0Z"
-              />
-              <path
-                style="--i: 12; --f: #fff"
-                pathLength="1"
-                stroke="#fff"
-                stroke-width="1"
-                d="M289 8Q310 63 365 84Q310 105 289 160Q268 105 213 84Q268 63 289 8Z"
-              />
-              <path
-                style="--i: 13; --f: #fff"
-                pathLength="1"
-                stroke="#fff"
-                stroke-width="1"
-                d="M683 9Q699 51 741 67Q699 83 683 125Q667 83 625 67Q667 51 683 9Z"
-              />
-              <path
-                style="--i: 14; --f: #fff"
-                pathLength="1"
-                stroke="#fff"
-                stroke-width="1"
-                d="M330 616Q348 665 397 683Q348 701 330 750Q312 701 263 683Q312 665 330 616Z"
-              />
-              <path
-                style="--i: 15; --f: none"
-                pathLength="1"
-                stroke="#fff"
-                stroke-width="16"
-                d="M904 254Q920 298 964 314Q920 330 904 374Q888 330 844 314Q888 298 904 254Z"
-              />
-              <path
-                style="--i: 16; --f: none"
-                pathLength="1"
-                stroke="#ffe8a0"
-                stroke-width="14"
-                d="M420 128Q432 162 466 174Q432 186 420 220Q408 186 374 174Q408 162 420 128Z"
-              />
-              <path
-                style="--i: 17; --f: none"
-                pathLength="1"
-                stroke="#ffe8a0"
-                stroke-width="14"
-                d="M699 697Q713 735 751 749Q713 763 699 801Q685 763 647 749Q685 735 699 697Z"
-              />
-              <path
-                style="--i: 18; --f: none"
-                pathLength="1"
-                stroke="#75d9ff"
-                stroke-width="16"
-                d="M264 247H330M240 288H354M748 371H888M781 412H913"
-              />
-            </svg>
-
-            <!-- The reply under the bar, as app/narrate.css draws it -->
-            <div class="reply"></div>
-
-            <!-- The approval card, as app/controls/review.css draws it -->
-            <div class="review">
-              <div class="rv-in">
-                <div class="rv-row"><i></i>Waiting for you<b></b></div>
-                <small>Scend wants to</small>
-                <strong>Click “Export CSV”</strong>
-                <div class="rv-preview">
-                  <span
+              <!-- Scend's bar: app/bar.html and app/bar.css -->
+              <div class="sbar" data-state="input">
+                <div class="sbar-input">
+                  <span class="sbar-text"
+                    ><span class="sbar-ph">Control computer</span
+                    ><span class="sbar-typed"></span><span class="caret"></span
+                  ></span>
+                  <span class="sbar-go"
+                    ><svg class="mic" viewBox="0 0 24 24">
+                      <rect x="9" y="3" width="6" height="12" rx="3" />
+                      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
+                    ><svg class="arrow" viewBox="0 0 24 24">
+                      <path d="M12 20V4m-7 7 7-7 7 7" /></svg
+                  ></span>
+                </div>
+                <div class="sbar-run">
+                  <span class="water">
+                    <svg class="tide" viewBox="96 0 128 128">
+                      <clipPath id="bar-clip">
+                        <circle cx="160" cy="64" r="58.5" />
+                      </clipPath>
+                      <g clip-path="url(#bar-clip)">
+                        <path class="back" />
+                        <path class="mid" />
+                        <path class="front" />
+                      </g>
+                      <circle class="ring" cx="160" cy="64" r="60.5" />
+                    </svg>
+                    <svg class="pen" viewBox="0 0 22 22">
+                      <path
+                        d="M1.5 17.6C3 12.6 5 12 4.9 15.2 4.8 18.6 7 17.6 8 15.2 8.8 13.4 10.2 13.8 9.9 15.8 9.7 17.6 11.4 17.8 13.4 16.6"
+                      />
+                      <path
+                        d="M0 0 1.1-3.7 7-9.6a1.75 1.75 0 0 1 2.5 2.5L3.7-1.1Z"
+                      />
+                    </svg>
+                    <svg class="step app" viewBox="0 0 22 22">
+                      <rect x="2.5" y="3.5" width="17" height="15" rx="2.6" />
+                      <path d="M2.5 8h17" />
+                    </svg>
+                    <svg class="step point" viewBox="0 0 22 22">
+                      <path d="M5 3.5l12.5 7.2-5.7 1.5-2.9 5.3Z" />
+                    </svg>
+                    <svg class="step keys" viewBox="0 0 22 22">
+                      <rect x="1.8" y="5" width="18.4" height="12" rx="2.6" />
+                      <path
+                        d="M5.5 9h.01M9.2 9h.01M12.9 9h.01M16.6 9h.01M7.5 13.2h7"
+                      />
+                    </svg>
+                    <svg class="hears" viewBox="0 0 24 24">
+                      <rect x="9" y="3" width="6" height="12" rx="3" />
+                      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                    </svg>
+                    <svg class="tick" viewBox="0 0 22 22">
+                      <circle cx="11" cy="11" r="9" pathLength="1" />
+                      <path d="M7.4 11.3l2.5 2.5 4.8-5" pathLength="1" />
+                    </svg>
+                  </span>
+                  <span class="sbar-middle"
+                    ><span class="sbar-state">Thinking</span
+                    ><span class="said"></span><span class="lines"></span
+                  ></span>
+                  <span class="sbar-stop"><i></i></span>
+                  <span class="sbar-home"
                     ><svg viewBox="0 0 24 24">
-                      <path d="M12 4v11m-5-5 5 5 5-5M5 20h14" /></svg
-                    >Export CSV</span
-                  >
-                </div>
-                <u>Details</u>
-                <div class="rv-foot">
-                  <small>Ctrl Shift Enter</small
-                  ><span class="rv-deny">Deny</span
-                  ><span class="rv-allow">Allow once</span>
+                      <path d="M5 19L19 5M6 5h13v13" /></svg
+                  ></span>
                 </div>
               </div>
             </div>
-
-            <!-- Scend's bar: app/bar.html and app/bar.css -->
-            <div class="sbar" data-state="input">
-              <div class="sbar-input">
-                <span class="sbar-text"
-                  ><span class="sbar-ph">Control computer</span
-                  ><span class="sbar-typed"></span><span class="caret"></span
-                ></span>
-                <span class="sbar-go"
-                  ><svg class="mic" viewBox="0 0 24 24">
-                    <rect x="9" y="3" width="6" height="12" rx="3" />
-                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg
-                  ><svg class="arrow" viewBox="0 0 24 24">
-                    <path d="M12 20V4m-7 7 7-7 7 7" /></svg
-                ></span>
-              </div>
-              <div class="sbar-run">
-                <span class="water">
-                  <svg class="tide" viewBox="96 0 128 128">
-                    <clipPath id="bar-clip">
-                      <circle cx="160" cy="64" r="58.5" />
-                    </clipPath>
-                    <g clip-path="url(#bar-clip)">
-                      <path class="back" />
-                      <path class="mid" />
-                      <path class="front" />
-                    </g>
-                    <circle class="ring" cx="160" cy="64" r="60.5" />
-                  </svg>
-                  <svg class="pen" viewBox="0 0 22 22">
-                    <path
-                      d="M1.5 17.6C3 12.6 5 12 4.9 15.2 4.8 18.6 7 17.6 8 15.2 8.8 13.4 10.2 13.8 9.9 15.8 9.7 17.6 11.4 17.8 13.4 16.6"
-                    />
-                    <path
-                      d="M0 0 1.1-3.7 7-9.6a1.75 1.75 0 0 1 2.5 2.5L3.7-1.1Z"
-                    />
-                  </svg>
-                  <svg class="step app" viewBox="0 0 22 22">
-                    <rect x="2.5" y="3.5" width="17" height="15" rx="2.6" />
-                    <path d="M2.5 8h17" />
-                  </svg>
-                  <svg class="step point" viewBox="0 0 22 22">
-                    <path d="M5 3.5l12.5 7.2-5.7 1.5-2.9 5.3Z" />
-                  </svg>
-                  <svg class="step keys" viewBox="0 0 22 22">
-                    <rect x="1.8" y="5" width="18.4" height="12" rx="2.6" />
-                    <path
-                      d="M5.5 9h.01M9.2 9h.01M12.9 9h.01M16.6 9h.01M7.5 13.2h7"
-                    />
-                  </svg>
-                  <svg class="hears" viewBox="0 0 24 24">
-                    <rect x="9" y="3" width="6" height="12" rx="3" />
-                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                  </svg>
-                  <svg class="tick" viewBox="0 0 22 22">
-                    <circle cx="11" cy="11" r="9" pathLength="1" />
-                    <path d="M7.4 11.3l2.5 2.5 4.8-5" pathLength="1" />
-                  </svg>
-                </span>
-                <span class="sbar-middle"
-                  ><span class="sbar-state">Thinking</span
-                  ><span class="said"></span><span class="lines"></span
-                ></span>
-                <span class="sbar-stop"><i></i></span>
-                <span class="sbar-home"
-                  ><svg viewBox="0 0 24 24">
-                    <path d="M5 19L19 5M6 5h13v13" /></svg
-                ></span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="wrap">
-          <div class="tries rise" role="group" aria-label="Play an example">
-            <button type="button" data-play="0">Open Downloads</button>
-            <button type="button" data-play="1">Add to a list</button>
-            <button type="button" data-play="2">Export invoices</button>
-            <button type="button" data-play="3">Draw a rocket</button>
           </div>
         </div>
       </section>
@@ -635,6 +641,8 @@
             </li>
           </ul>
           <p class="note reveal">
+            New versions come to GitHub first, and to the Microsoft Store after
+            its review.
             <a
               href="https://github.com/singhh-piyush/scend/blob/main/CHANGELOG.md"
               >All changes</a
@@ -717,30 +725,47 @@
             />
           </svg>
           <h2 id="download-title">Get Scend</h2>
-          <p>Free for Windows, x64 and ARM64.</p>
-          <div class="actions">
-            <a
-              class="button"
-              href="https://github.com/singhh-piyush/scend/releases"
-              >Download from GitHub Releases</a
-            >
-            <a
-              class="button ghost"
-              href="https://github.com/singhh-piyush/scend/blob/main/CONTRIBUTING.md"
-              >Contribute</a
-            >
-          </div>
-          <p class="fine">
-            The installer is unsigned, so
-            <a href="https://github.com/singhh-piyush/scend#download"
-              >check its hash</a
-            >
-            against <code>SHA256SUMS</code> first. Windows only for now,
+          <p>
+            Free for Windows.
             <a
               href="https://github.com/singhh-piyush/scend/blob/main/docs/linux.md"
-              >Linux on hold</a
+              >Linux is on hold</a
             >.
           </p>
+          <div class="ways">
+            <div class="way">
+              <a
+                class="store"
+                href="https://apps.microsoft.com/detail/9NS3MW6CHMXF"
+                ><img
+                  src="images/microsoft-store-badge.svg"
+                  alt="Download from the Microsoft Store"
+                  width="180"
+                  height="49"
+              /></a>
+              <h3>For x64 PCs</h3>
+              <p>
+                Listed as Scend Desktop and signed by Microsoft. New versions
+                arrive here after Microsoft’s review.
+              </p>
+            </div>
+            <div class="way">
+              <a
+                class="button ghost"
+                href="https://github.com/singhh-piyush/scend/releases/latest"
+                >Download from GitHub</a
+              >
+              <h3>For x64 and Arm PCs</h3>
+              <p>
+                The newest version. This installer is unsigned, so Windows may
+                show a warning.
+                <a href="https://github.com/singhh-piyush/scend#download"
+                  >Check its hash</a
+                >
+                against <code>SHA256SUMS</code> first.
+              </p>
+            </div>
+          </div>
           <details class="src">
             <summary>Build from source</summary>
             <p>Needs Git, Node.js 24, npm and curl.</p>
@@ -774,6 +799,10 @@ npm start</code></pre>
           >
           <a href="https://github.com/singhh-piyush/scend/issues/new/choose"
             >Report a bug</a
+          >
+          <a
+            href="https://github.com/singhh-piyush/scend/blob/main/CONTRIBUTING.md"
+            >Contribute</a
           >
         </nav>
         <p>
