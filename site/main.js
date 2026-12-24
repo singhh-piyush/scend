@@ -609,10 +609,8 @@
       },
     ];
 
-    const tries = $$("[data-play]");
     async function play(i) {
       const my = ++run;
-      tries.forEach((b, j) => b.setAttribute("aria-pressed", String(j === i)));
       resetScene();
       try {
         await scenarios[i](my);
@@ -628,9 +626,6 @@
     fit();
     addEventListener("resize", fit);
     document.fonts?.ready.then(aim);
-    tries.forEach((b) =>
-      b.addEventListener("click", () => play(Number(b.dataset.play))),
-    );
     movers.push({ el: stage, tick });
     play(reduce ? 2 : 0);
     if (reduce) tide.settle();
