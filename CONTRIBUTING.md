@@ -84,6 +84,6 @@ Much of the code is written with Claude and reviewed by the maintainer. AI-assis
 
 Run [Build desktop downloads](.github/workflows/desktop-downloads.yml) on the release commit. Put the artifacts in separate `win-x64`, `win-arm64`, `linux-x64` and `linux-arm64` folders under a clean directory. Run `node scripts/prepare-downloads.js <directory>` to check Linux manifests and generate `SHA256SUMS`.
 
-Match the tag to the package version and verify the eight packages and both Linux manifests against the checksums. Windows downloads are unsigned. Omit automatic Windows update metadata. For a Windows-only release, build `win-x64` and `win-arm64` on main, then run `scripts/publish-windows.ps1` from an up-to-date checkout. Add `-Check` to try it without publishing. See [Store packaging](packaging/store/README.md) for the separate Store build.
+Match the tag to the package version and verify the eight packages and both Linux manifests against the checksums. Windows downloads are unsigned. Omit automatic Windows update metadata. For a Windows-only release, build `win-x64` and `win-arm64` on main, then run `scripts/publish-windows.ps1` from an up-to-date checkout. Add `-Check` to try it without publishing. To sign the files first, add `-Thumbprint` with the thumbprint of a code signing certificate that Windows lists for your account, and update the texts that call the installer unsigned. Never put a key, certificate file or password in the repository. See [Store packaging](packaging/store/README.md) for the separate Store build.
 
 </details>

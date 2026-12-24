@@ -2,13 +2,16 @@
 # Run "Build desktop downloads" on main first, for win-x64 and win-arm64.
 #   powershell -ExecutionPolicy Bypass -File scripts\publish-windows.ps1
 # Add -Check to download and verify everything without publishing.
-param([switch]$Check)
+# Add -Thumbprint <certificate thumbprint> to sign the downloads first. This
+# needs npm ci, and the certificate has to be available in this Windows account.
+param([switch]$Check, [string]$Thumbprint)
 $ErrorActionPreference = 'Stop'
 $repo = 'singhh-piyush/scend'
 $root = Split-Path $PSScriptRoot
 $version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
 $notes = Join-Path $root "docs/releases/$version.md"
 if (!(Test-Path $notes)) { throw "Missing $notes" }
+if ($Thumbprint -and (Get-Content $notes -Raw) -match 'installer is (\*\*)?(not signed|unsigned)') { throw "$notes still says that the installer is unsigned" }
 
 $commit = gh api "repos/$repo/commits/main" --jq .sha
 if ($LASTEXITCODE) { throw 'Could not reach GitHub. Is gh signed in?' }
@@ -32,6 +35,12 @@ $files = foreach ($arch in 'x64', 'arm64') {
   if (!$run) { throw "No finished win-$arch build of the latest main" }
   gh run download $run --repo $repo --dir (Join-Path $dir $arch) --name "win-$arch" | Out-Host
   if ($LASTEXITCODE) { throw "Could not download win-$arch" }
+  if ($Thumbprint) {
+    $built = Join-Path $dir $arch
+    $signed = Join-Path $dir "signed-$arch"
+    & (Join-Path $PSScriptRoot 'sign-windows.ps1') -Zip (Join-Path $built "Scend-$version-win-$arch.zip") -Arch $arch -Thumbprint $Thumbprint -Output $signed | Out-Host
+    Remove-Item -LiteralPath $built -Recurse -Force
+  }
   foreach ($name in "Scend-$version-win-$arch-Setup.exe", "Scend-$version-win-$arch.zip") {
     $file = @(Get-ChildItem $dir -Recurse -File -Filter $name)
     if ($file.Count -ne 1) { throw "Missing $name" }

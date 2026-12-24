@@ -35,7 +35,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.targets.outputs.builds) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       ARCH: ${{ matrix.arch }}
       TARGET: ${{ matrix.target }}
@@ -144,6 +144,38 @@ jobs:
             win) cp "$prefix-Setup.exe" "$prefix.zip" ../downloads/ ;;
             linux) cp "$prefix.AppImage" "$prefix.tar.gz" latest-linux*.yml ../downloads/ ;;
           esac
+      # The published files stay as built above. This only proves that
+      # scripts/sign-windows.ps1 works, with a certificate made for this run.
+      - name: Try the signing script with a throwaway certificate
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=Scend CI test' -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
+          $public = Join-Path $env:RUNNER_TEMP 'scend-test.cer'
+          Export-Certificate -Cert $certificate -FilePath $public | Out-Null
+          Import-Certificate -FilePath $public -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $signed = Join-Path $env:RUNNER_TEMP 'signed'
+          # publish-windows.ps1 runs in Windows PowerShell on a laptop, so test that one.
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-windows.ps1 -Zip (Get-Item "downloads/*-win-$env:ARCH.zip").FullName -Arch $env:ARCH -Thumbprint $certificate.Thumbprint -Output $signed
+          if ($LASTEXITCODE) { throw 'The signing script failed' }
+          $setup = Start-Process -FilePath (Get-Item "$signed/*-Setup.exe").FullName -ArgumentList '/S' -Wait -PassThru -WindowStyle Hidden
+          if ($setup.ExitCode) { throw 'The signed installer failed' }
+          $exe = @(Get-ChildItem "$env:LOCALAPPDATA/Programs" -Recurse -Filter Scend.exe -File)
+          if ($exe.Count -ne 1) { throw 'Expected one installation' }
+          $portable = Join-Path $env:RUNNER_TEMP 'signed-zip'
+          Expand-Archive -Path "$signed/*.zip" -DestinationPath $portable
+          foreach ($path in $exe[0].FullName, (Join-Path $exe[0].DirectoryName 'Uninstall Scend.exe'), (Join-Path $portable 'Scend.exe')) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $path
+            if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ne $certificate.Thumbprint) { throw "$path is not signed" }
+          }
+          foreach ($file in Get-ChildItem $portable -Recurse -File) {
+            $relative = [IO.Path]::GetRelativePath($portable, $file.FullName)
+            if ((Get-FileHash $file.FullName).Hash -ne (Get-FileHash (Join-Path $exe[0].DirectoryName $relative)).Hash) { throw "Installed file differs from ZIP at $relative" }
+          }
+          Start-Process -FilePath $exe[0].FullName
+          Start-Sleep 20
+          if (!(Get-Process Scend -ErrorAction SilentlyContinue)) { throw 'The signed Scend did not stay open' }
+          Get-Process Scend | Stop-Process -Force
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}-${{ matrix.arch }}
