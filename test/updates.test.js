@@ -123,6 +123,37 @@ test("download and restart are separate user choices", async () => {
   assert.equal(events.filter((e) => e === "download").length, 1);
   assert.deepEqual(events.slice(-2), ["stop", "install"]);
 });
+test("Korean update prompts explain both ways to update and show the installed version", async () => {
+  for (const [isPackaged, action, detail] of [
+    [
+      true,
+      "업데이트 다운로드",
+      "현재 버전은 0.6.2입니다. 지금 업데이트를 다운로드할까요? 다시 시작할 시점은 직접 선택할 수 있습니다.",
+    ],
+    [
+      false,
+      "릴리스 보기",
+      "현재 버전은 0.6.2입니다. 수동으로 업데이트하려면 릴리스 페이지를 여세요.",
+    ],
+  ]) {
+    let prompt;
+    const { client, events } = fixture([], {
+      app: { getVersion: () => "0.6.2", isPackaged },
+      tr: (text, values) => translate("ko", text, values),
+      dialog: {
+        showMessageBox: async (options) => {
+          prompt = options;
+          return { response: 1 };
+        },
+      },
+    });
+    await client.check();
+    assert.equal(prompt.detail, detail);
+    assert.deepEqual(prompt.buttons, [action, "나중에"]);
+    assert.deepEqual(events, []);
+  }
+});
+
 test("Chinese update prompts preserve version numbers and the choice to defer", async () => {
   for (const [locale, download, later] of [
     ["zh-Hans", "下载更新", "稍后"],

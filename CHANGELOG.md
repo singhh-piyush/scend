@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- In Korean, Scend now explains how to download an update or open the release page to update manually.
+
 ## 0.2.0
 
 - With **Show Scend in recordings** on, Scend no longer disappears from a recording for good once you use voice. Its bar, text and drawings now stay visible while you talk. Gemini Live and MiniCPM Live get the screen all the time, so with those Scend is hidden until voice ends, and then shows again. Windows only.

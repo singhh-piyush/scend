@@ -783,6 +783,10 @@ const korean = {
   "Scend {version} is available": "Scend {version}을(를) 사용할 수 있습니다",
   "Install it now or later from the tray.":
     "지금 설치하거나 나중에 트레이에서 설치하세요.",
+  "Current version {version}. Download the update now? You’ll choose when to restart.":
+    "현재 버전은 {version}입니다. 지금 업데이트를 다운로드할까요? 다시 시작할 시점은 직접 선택할 수 있습니다.",
+  "Current version {version}. Open the release page to update this installation manually.":
+    "현재 버전은 {version}입니다. 수동으로 업데이트하려면 릴리스 페이지를 여세요.",
   "Download update": "업데이트 다운로드",
   "View release": "릴리스 보기",
   "Update downloaded": "업데이트 다운로드됨",
